@@ -41,6 +41,14 @@ export type MemoryStore = {
  */
 const DEFAULT_STORE_CAP = 500;
 
+/**
+ * A remembered fact is a slug and a sentence or two. These bound what the `remember` tool accepts and what one entry may add to a
+ * turn: the memory layer is a single layer, and the context builder drops a layer that does not fit, so one oversized value would
+ * switch every other remembered fact off with it.
+ */
+const MAX_KEY_CHARS = 100;
+const MAX_VALUE_CHARS = 2000;
+
 /** Most-recently-updated first, so a cap-and-slice keeps the freshest facts. */
 function byRecency(a: MemoryEntry, b: MemoryEntry): number {
   return b.updatedAt - a.updatedAt;
@@ -75,9 +83,10 @@ export function createLocalMemoryStore(storageKey = "superchat:memory", opts: { 
     try {
       const raw = globalThis.localStorage?.getItem(storageKey) ?? null;
       const parsed = raw ? (JSON.parse(raw) as unknown) : {};
-      return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, MemoryEntry>) : {};
+      // No prototype: a fact keyed "__proto__" must be stored like any other, not set the object's prototype and vanish.
+      return typeof parsed === "object" && parsed !== null ? Object.assign(Object.create(null) as Record<string, MemoryEntry>, parsed) : Object.create(null);
     } catch {
-      return {};
+      return Object.create(null);
     }
   };
   const write = (all: Record<string, MemoryEntry>) => {
@@ -117,6 +126,13 @@ export type MemorySourceOptions = {
   maxEntries?: number;
 };
 
+/** A fact is one line of the layer: a newline inside it would read as further entries or as instructions. */
+const oneLine = (text: unknown): string => String(text).replace(/\s*[\r\n]+\s*/g, " ");
+const clip = (text: unknown): string => {
+  const value = String(text);
+  return value.length > MAX_VALUE_CHARS ? `${value.slice(0, MAX_VALUE_CHARS)}…` : value;
+};
+
 /** The read half: remembered facts as a context layer, every turn. */
 export function createMemorySource(store: MemoryStore, opts: MemorySourceOptions = {}): ContextSource {
   return {
@@ -126,7 +142,7 @@ export function createMemorySource(store: MemoryStore, opts: MemorySourceOptions
       if (!entries.length) return {};
       const text = [
         "Things you remember about this user, from earlier conversations:",
-        ...entries.map((e) => `- ${e.key}: ${e.value}`),
+        ...entries.map((e) => `- ${oneLine(e.key)}: ${oneLine(clip(e.value))}`),
         "Apply them without re-asking. Update them with the `remember` tool when they change.",
       ].join("\n");
       return {
@@ -163,8 +179,14 @@ export function createRememberTool(store: MemoryStore): ToolDefinition {
       additionalProperties: false,
     },
     async execute(input, ctx) {
-      const { key, value } = (input ?? {}) as { key?: string; value?: string | null };
-      if (!key) return { output: { ok: false, error: "`key` is required." }, failure: "invalid-input" as const };
+      const { key, value } = (input ?? {}) as { key?: unknown; value?: unknown };
+      const invalid = (error: string) => ({ output: { ok: false, error }, failure: "invalid-input" as const });
+      if (typeof key !== "string" || !key.trim()) return invalid("`key` is required.");
+      if (key.length > MAX_KEY_CHARS) return invalid(`\`key\` is too long (${key.length} characters, at most ${MAX_KEY_CHARS}). Use a short slug.`);
+      if (value != null && typeof value !== "string") return invalid("`value` must be a string, or null to forget the key.");
+      if (typeof value === "string" && value.length > MAX_VALUE_CHARS) {
+        return invalid(`\`value\` is too long (${value.length} characters, at most ${MAX_VALUE_CHARS}). Remember the fact in a sentence or two.`);
+      }
       if (value == null || value === "") {
         await store.remove(key, ctx.vars);
         return { output: { ok: true, forgot: key } };

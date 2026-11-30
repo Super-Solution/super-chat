@@ -16,6 +16,8 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 - **A tool that returns a value JSON cannot hold no longer ends the run** (`@supersolutions/super-chat-core`). An output with a cycle, a BigInt, a getter that throws or a function used to reach the next model request, fail there with "Converting circular structure to JSON" and end the turn; the `tool-result` event it left behind also could not be serialised, which breaks a server that streams events. It is now an `execution-error` result that says so ("Tool "x" returned a value that cannot be sent as JSON (…)"), so the model can react and the stream stays valid.
 
+- **The `remember` tool and the memory layer hold up to careless or hostile facts** (`@supersolutions/super-chat-core`). A fact keyed `__proto__` was reported as remembered by the localStorage store and never saved. The tool accepted a non-string `value` (it was shown to the model as `[object Object]`) and any length, and the memory layer is one layer that the context builder drops whole when it does not fit, so a single 2 MB fact switched every remembered fact off. The tool now refuses a non-string value, a key over 100 characters and a value over 2,000 with a message the model can act on; the layer clips a longer stored value and joins a fact that has line breaks onto one line, so it cannot forge further entries.
+
 ### Tests
 
 - `packages/core/src/providers/stream-malformed.test.ts`.
