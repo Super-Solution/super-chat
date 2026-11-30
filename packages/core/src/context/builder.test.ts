@@ -182,6 +182,20 @@ describe("compaction", () => {
     expect(result.messages.length).toBeGreaterThan(0);
   });
 
+  it("falls back to trimming when the summary alone would fill the limit", async () => {
+    const filler = "word ".repeat(60);
+    const messages = Array.from({ length: 20 }, (_, i) => (i % 2 ? asst(`reply ${i} ${filler}`) : user(`ask ${i} ${filler}`)));
+    const result = await compactHistory(messages, {
+      limitTokens: 600,
+      keepRecent: 4,
+      summarizer: async () => "long ".repeat(20_000),
+    });
+    // A model that ignored "brief" must not leave a one-message history that is still over the limit.
+    expect(result.strategy).toBe("trim");
+    expect(result.tokensAfter).toBeLessThanOrEqual(600);
+    expect(result.messages.length).toBeGreaterThan(1);
+  });
+
   it("does nothing when history already fits", async () => {
     const messages = [user("short")];
     const result = await compactHistory(messages, { limitTokens: 10_000 });

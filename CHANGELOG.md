@@ -6,6 +6,8 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 ### Fixed
 
+- **History compaction no longer returns a history over the limit when the summary is long** (`@supersolutions/super-chat-core`). A summarizer that ignored "brief" and wrote more than the limit left only the summary (the recent turns were trimmed to nothing) and the next request was still too large. Now a summary that alone fills the limit is dropped and the history is trimmed instead.
+
 - **The Super Router gateway raises `GatewayError('bad_response')` for a success reply that is not JSON, or a stream frame whose data is not JSON** (`@supersolutions/super-chat-router`). It used to leak a bare `SyntaxError` (an `unknown` agent error with a parser message). An error body whose `code` or `request_id` is not a string no longer becomes the error's code.
 
 - **The playground's demo API answers 404 for an experience, and falls back to OpenAI for a provider, named `constructor` or `toString`** (apps only). They were checked with `in`, which also finds `Object.prototype` members, and the provider case ended in a 500.

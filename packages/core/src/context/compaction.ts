@@ -155,16 +155,19 @@ export async function compactHistory(
   // artifact we just paid a model call to produce.
   if (tokensAfter > opts.limitTokens) {
     const summaryTokens = countMessageTokens(summaryMessage, counter);
+    // A summary that alone fills the limit (a model that ignored "brief") would leave no room for the recent turns,
+    // and the request would still be too large: the plain trim of the original history is the better answer.
+    if (summaryTokens >= opts.limitTokens) return trimHistory(messages, opts.limitTokens, counter, tokensBefore);
     // tokensAfter already accounts for summaryMessage + recent, so recent's
     // token count falls out for free instead of a second scan.
     const trimmed = trimHistory(recent, Math.max(0, opts.limitTokens - summaryTokens), counter, tokensAfter - summaryTokens);
-    const messages = [summaryMessage, ...trimmed.messages];
+    const fitted = [summaryMessage, ...trimmed.messages];
     return {
-      messages,
+      messages: fitted,
       strategy: "summarize",
       droppedCount: older.length + trimmed.droppedCount,
       tokensBefore,
-      tokensAfter: countMessagesTokens(messages, counter),
+      tokensAfter: countMessagesTokens(fitted, counter),
       summary,
     };
   }
