@@ -11,7 +11,7 @@
 // whose `rows` is a string is a crash, so that is what we reject.
 
 import { estimateJsonTokens } from "../tokens/estimate.js";
-import { check, failed, isObj, type CardKindDefinition, type CardValidation } from "./registry.js";
+import { check, failed, isObj, shapeError, type CardKindDefinition, type CardValidation } from "./registry.js";
 import type { CardSpec } from "./types.js";
 
 const ok: CardValidation = { ok: true };
@@ -1059,6 +1059,20 @@ export const confirmCard: CardKindDefinition = {
   },
 };
 
+/**
+ * The card's own checks, then its declared types: a validator that reads only the fields it names let `rows: [null]`
+ * or `detail: {}` through to a renderer that threw, so the model never heard about it.
+ */
+const typed = (def: CardKindDefinition): CardKindDefinition => ({
+  ...def,
+  validate(spec) {
+    const own = def.validate(spec);
+    if (!own.ok) return own;
+    const wrong = shapeError(spec, def.schema, def.kind);
+    return wrong ? { ok: false, error: wrong, expected: "the types in the card's schema" } : own;
+  },
+});
+
 export const BUILTIN_CARDS: CardKindDefinition[] = [
   // structured data
   tableCard,
@@ -1088,4 +1102,4 @@ export const BUILTIN_CARDS: CardKindDefinition[] = [
   confirmCard,
   editReviewCard,
   emailCard,
-];
+].map(typed);

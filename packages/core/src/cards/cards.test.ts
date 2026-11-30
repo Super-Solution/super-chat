@@ -258,3 +258,32 @@ describe("ToolRegistry presets", () => {
     expect(reg.hostExecuted(reg.resolve({ presets: ["observer"] }))).toEqual(["hostSide"]);
   });
 });
+
+describe("built-in cards hold a model to the types of their schema", () => {
+  const refuses = (spec: unknown, message: RegExp) => {
+    const r = cards.validate(spec);
+    expect(r.ok).toBe(false);
+    expect((r as { error: string }).error).toMatch(message);
+  };
+
+  it("refuses an entry that is not an object, a text that is an object, a list that is a number", () => {
+    refuses({ kind: "keyvalue", items: [null] }, /keyvalue\.items\[0\] must be an object \(got null\)/);
+    refuses({ kind: "table", columns: [{ key: "a", label: "A" }], rows: [null, {}] }, /table\.rows\[0\]/);
+    refuses({ kind: "timeline", events: [{ at: "2026-01-01", label: { x: 1 } }] }, /timeline\.events\[0\]\.label must be a string/);
+    refuses({ kind: "gauge", value: 7, bands: 1e308 }, /gauge\.bands must be an array \(got number\)/);
+    refuses({ kind: "code", code: "x", language: 5 }, /language must be a string/);
+  });
+
+  it("still takes a card that leaves out, or sets to null, what is optional", () => {
+    expect(cards.validate({ kind: "keyvalue", items: [{ label: "a", value: "b" }], title: null })).toEqual({ ok: true });
+    expect(cards.validate({ kind: "gauge", value: 7, bands: null })).toEqual({ ok: true });
+    expect(cards.validate({ kind: "form", fields: [{ name: "email", type: "text" }] })).toEqual({ ok: true });
+  });
+
+  it("checks a long list by its first 500 entries, not all of them", () => {
+    const rows = Array.from({ length: 200_000 }, (_, i) => ({ a: i }));
+    const t0 = Date.now();
+    expect(cards.validate({ kind: "table", columns: [{ key: "a", label: "A" }], rows })).toEqual({ ok: true });
+    expect(Date.now() - t0).toBeLessThan(500);
+  });
+});
