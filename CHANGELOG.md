@@ -14,6 +14,8 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 - **A turn whose runner ends without finishing no longer leaves the thread "running" for good** (`@supersolutions/super-chat-client`). A runner that followed a server and threw after some text (a dropped connection) committed the partial message but left `status` at `running`, so the thread could not take the next message; one whose stream closed cleanly without `run-finish` did the same. Both now end as `error` (the second with "The run ended before it finished."), and the partial text is kept. A person's stop is a finished turn even when a fetch-backed runner reports the abort as an `AbortError` throw (it used to show as an error). `stopping` is cleared when a stopped turn produced nothing and when `newThread()` or `openThread()` moves away from a running turn. A frame that is not an event (`null`, a string) is skipped instead of ending the turn with a `TypeError`.
 
+- **A tool that returns a value JSON cannot hold no longer ends the run** (`@supersolutions/super-chat-core`). An output with a cycle, a BigInt, a getter that throws or a function used to reach the next model request, fail there with "Converting circular structure to JSON" and end the turn; the `tool-result` event it left behind also could not be serialised, which breaks a server that streams events. It is now an `execution-error` result that says so ("Tool "x" returned a value that cannot be sent as JSON (…)"), so the model can react and the stream stays valid.
+
 ### Tests
 
 - `packages/core/src/providers/stream-malformed.test.ts`.

@@ -182,6 +182,19 @@ export async function executeToolCall(call: ToolCallRequest, opts: ExecuteToolOp
       opts.onCard?.(card);
     }
 
+    // The output is sent to the model and to every host as JSON. A value that cannot be (a cycle, a BigInt, a getter that throws)
+    // would otherwise reach the next request, fail there, and end the whole run; as a failed call the model can tell what happened.
+    const unsendable = jsonProblem(output);
+    if (unsendable) {
+      return {
+        callId: call.callId,
+        name: call.name,
+        output: { error: `Tool "${call.name}" returned a value that cannot be sent as JSON (${unsendable}).` },
+        failure: "execution-error",
+        ms: Date.now() - started,
+      };
+    }
+
     return {
       callId: call.callId,
       name: call.name,
@@ -202,6 +215,17 @@ export async function executeToolCall(call: ToolCallRequest, opts: ExecuteToolOp
     };
   } finally {
     settled = true;
+  }
+}
+
+/** Why `value` cannot be JSON, or undefined when it can. */
+function jsonProblem(value: unknown): string | undefined {
+  if (value === undefined || typeof value === "string") return undefined;
+  try {
+    if (JSON.stringify(value) === undefined) return `a ${typeof value} has no JSON form`;
+    return undefined;
+  } catch (e) {
+    return (e instanceof Error ? e.message : String(e)).slice(0, 120);
   }
 }
 
