@@ -43,6 +43,10 @@ export function createOpenAICompatibleProfile(
 
 /** Normalize user-authored profile fields and reject unsafe/ambiguous roots. */
 export function normalizeProviderProfile(profile: ProviderProfile): ProviderProfile {
+  if (typeof profile !== "object" || profile === null) throw new Error("Provider profile must be an object.");
+  if (typeof profile.id !== "string") throw new Error("Provider profile id must be a string.");
+  if (typeof profile.label !== "string") throw new Error("Provider profile label is required.");
+  if (typeof profile.baseUrl !== "string") throw new Error("Provider profile baseUrl must be an absolute URL.");
   const id = profile.id.trim();
   const label = profile.label.trim();
   if (!id || !/^[a-z0-9][a-z0-9._-]*$/i.test(id)) {
@@ -66,11 +70,15 @@ export function normalizeProviderProfile(profile: ProviderProfile): ProviderProf
     throw new Error("Provider profile baseUrl cannot include a query or fragment.");
   }
 
+  // Built from the parts: a bare `?` or `#` (an empty query or fragment) is not in `search`/`hash` but would stay in
+  // `toString()`, and every endpoint path is appended to this root.
+  let end = url.pathname.length;
+  while (end > 0 && url.pathname.charCodeAt(end - 1) === 47) end--;
   return {
     ...profile,
     id,
     label,
-    baseUrl: url.toString().replace(/\/$/, ""),
+    baseUrl: url.origin + url.pathname.slice(0, end),
   };
 }
 
