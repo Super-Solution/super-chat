@@ -12,6 +12,8 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 - `ui-core` Markdown tests expect `<pre ... tabindex="0">`; `CodeBlock.test.tsx` holds the body's tab stop.
 
+Eleven relative links in the package READMEs (to the root README, `docs/` and sibling packages) pointed at paths from before the `packages/` move and are corrected.
+
 The playground was also brought to zero axe findings except two dimmed states: unselected rows on the Skills and Tools pages are drawn at half strength on purpose, which axe reads as low contrast.
 
 ## 0.5.0

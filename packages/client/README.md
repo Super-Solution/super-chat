@@ -15,7 +15,7 @@ Part of the [superchat](../../README.md) monorepo.
 - `store.ts` — the subscribe/notify primitive that framework bindings select over.
 
 Framework bindings live in their own packages, for example
-[`@supersolutions/super-chat-react`](../react/README.md).
+[`@supersolutions/super-chat-react`](../bindings/react/README.md).
 
 ## Install
 

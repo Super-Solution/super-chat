@@ -10,4 +10,4 @@ URLs or base64 PNG, JPEG, GIF and WebP. Files and audio are dropped with a warni
 TypeScript server that supports it; the Go, Python and Rust data planes refuse these requests. For an older server,
 set `toolCalling: false`.
 
-See [docs/PACKAGES.md](../../docs/PACKAGES.md).
+See [docs/PACKAGES.md](../../../docs/PACKAGES.md).

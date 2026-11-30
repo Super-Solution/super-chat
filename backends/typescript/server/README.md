@@ -1,7 +1,7 @@
 # @supersolutions/super-chat-server
 
 The server-side half of superchat's `ProxyTransport` from
-[@supersolutions/super-chat-core](../core/README.md). `createProxyHandler` takes a `Request` and
+[@supersolutions/super-chat-core](../../../packages/core/README.md). `createProxyHandler` takes a `Request` and
 returns a `Response`, so it drops into a Next.js route handler, a Hono route, a Cloudflare Worker
 or `Bun.serve` unchanged.
 
@@ -10,7 +10,7 @@ the browser-safe core on purpose: nothing in `core`, `client` or the UI bindings
 Providers must be registered explicitly with an allowlist of paths; the client can never set
 `Authorization`; `authorize` receives the raw `Request` so you can attach a session check.
 
-Part of the [superchat](../../README.md) monorepo.
+Part of the [superchat](../../../README.md) monorepo.
 
 ## Install
 

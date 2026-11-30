@@ -9,7 +9,7 @@ binding does not have to reimplement them:
 - `export.ts` — `threadToMarkdown`, `downloadThread`.
 
 No React, no DOM framework. Part of the [superchat](../../README.md) monorepo. The React
-components live in [`@supersolutions/super-chat-ui`](../ui/README.md); the shared stylesheet still
+components live in [`@supersolutions/super-chat-ui`](../bindings/react-ui/README.md); the shared stylesheet still
 ships with that package for now.
 
 ## Install
