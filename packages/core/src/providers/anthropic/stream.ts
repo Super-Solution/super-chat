@@ -21,14 +21,17 @@ export async function* streamAnthropic(body: ReadableStream<Uint8Array>): AsyncG
 
   for await (const frame of parseSSEJson<AnthropicStreamEvent>(body)) {
     const event = frame.data;
+    // A compatible server may send a frame that is not an event at all (`data: null`, a bare number) or leave out
+    // the part an event is about: skip it rather than end the turn with "Cannot read properties of undefined".
+    if (event === null || typeof event !== "object") continue;
     switch (event.type) {
       case "message_start":
-        inputUsage = event.message.usage;
-        yield { type: "start", responseId: event.message.id, modelId: event.message.model };
+        inputUsage = event.message?.usage;
+        yield { type: "start", responseId: event.message?.id, modelId: event.message?.model ?? "" };
         break;
 
       case "content_block_start": {
-        if (event.content_block.type === "tool_use") {
+        if (event.content_block?.type === "tool_use") {
           const pending: PendingTool = {
             callId: event.content_block.id,
             name: event.content_block.name,
@@ -43,6 +46,7 @@ export async function* streamAnthropic(body: ReadableStream<Uint8Array>): AsyncG
 
       case "content_block_delta": {
         const delta = event.delta;
+        if (!delta) break;
         if (delta.type === "text_delta") {
           yield { type: "text-delta", delta: delta.text };
         } else if (delta.type === "thinking_delta") {
@@ -73,7 +77,7 @@ export async function* streamAnthropic(body: ReadableStream<Uint8Array>): AsyncG
       }
 
       case "message_delta":
-        if (event.delta.stop_reason) stopReason = event.delta.stop_reason;
+        if (event.delta?.stop_reason) stopReason = event.delta.stop_reason;
         if (event.usage) outputUsage = event.usage;
         break;
 
@@ -87,7 +91,7 @@ export async function* streamAnthropic(body: ReadableStream<Uint8Array>): AsyncG
       }
 
       case "error":
-        yield { type: "error", error: new Error(event.error.message) };
+        yield { type: "error", error: new Error(event.error?.message ?? "Stream error") };
         return;
 
       default:

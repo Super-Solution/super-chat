@@ -10,8 +10,11 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 - **The proxy handler checks the envelope's `method`** (`@supersolutions/super-chat-server`). It is upper-cased (`fetch` only does that for six methods, so a lower-case `patch` went upstream as written and missed a `PATCH /path` allowlist entry written the other way) and must be a plain token: `GET /x` or `CONNECT` used to fail inside `fetch` and come back as a 502 that `onRequest` counted as an upstream failure; they are now a 400 and nothing is forwarded or metered.
 
+- **A stream frame that is not a whole event no longer ends the turn with a `TypeError`** (`@supersolutions/super-chat-core`). A compatible server can send `data: null`, a message_start without its message, a message_delta without its delta, an `error` event without an error object, or a completed Responses object without `output`; the Anthropic, Chat Completions and Responses readers read each as far as it goes (a frame that is not an object is skipped) instead of surfacing "Cannot read properties of undefined" to the person. About one in eight random mutations of the three stream shapes used to do that.
+
 ### Tests
 
+- `packages/core/src/providers/stream-malformed.test.ts`.
 - `backends/typescript/server/src/method.test.ts`.
 - `ui-core` Markdown tests expect `<pre ... tabindex="0">`; `CodeBlock.test.tsx` holds the body's tab stop.
 

@@ -30,6 +30,7 @@ export async function* streamResponses(
   let started = false;
 
   for await (const { data } of parseSSEJson<ResponsesStreamEvent>(body)) {
+    if (data === null || typeof data !== "object") continue; // not an event (`data: null`, a bare number)
     if (typeof data.sequence_number === "number") opts.onCursor?.(data.sequence_number);
 
     switch (data.type) {
@@ -128,6 +129,7 @@ export async function* streamChat(body: ReadableStream<Uint8Array>): AsyncGenera
   let lastUsage: ReturnType<typeof usageFromChat> | null = null;
 
   for await (const { data } of parseSSEJson<ChatStreamChunk>(body)) {
+    if (data === null || typeof data !== "object") continue; // not a chunk (`data: null`, a bare number)
     if (!started) {
       started = true;
       yield { type: "start", responseId: data.id, modelId: data.model };

@@ -42,7 +42,7 @@ export function finishFromResponses(r: ResponsesResponse): FinishReason {
     case "completed":
       // A completed response whose only output is a tool call means the model is
       // mid-task, not done — the runtime must run tools and loop.
-      return r.output.some((o) => o.type === "function_call") ? "tool-calls" : "stop";
+      return (r.output ?? []).some((o) => o.type === "function_call") ? "tool-calls" : "stop";
     case "cancelled":
       return "cancelled";
     case "failed":
