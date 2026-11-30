@@ -38,7 +38,8 @@ const SCENARIOS: Record<DemoExperience, DemoStage[]> = {
   ],
 };
 
-const isExperience = (value: string): value is DemoExperience => value in SCENARIOS;
+// `in` also finds "constructor", "toString" and the rest of Object.prototype: own keys only.
+const isExperience = (value: string): value is DemoExperience => Object.hasOwn(SCENARIOS, value);
 
 export async function GET(request: Request, ctx: { params: Promise<{ experience: string }> }): Promise<Response> {
   const { experience } = await ctx.params;
@@ -48,7 +49,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ experience:
 
   const url = new URL(request.url);
   const requestedProvider = url.searchParams.get("provider") ?? "openai";
-  const provider = requestedProvider in MODELS ? requestedProvider as keyof typeof MODELS : "openai";
+  const provider = Object.hasOwn(MODELS, requestedProvider) ? requestedProvider as keyof typeof MODELS : "openai";
   const requestedModel = url.searchParams.get("model");
   const model = MODELS[provider].includes(requestedModel as never) ? requestedModel! : MODELS[provider][0];
 
