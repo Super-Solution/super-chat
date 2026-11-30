@@ -238,3 +238,13 @@ describe("citation markers", () => {
     expect(renderMarkdown("[[1]](https://example.com/x)")).toContain(">[1]</a>");
   });
 });
+
+describe("emphasis that crosses", () => {
+  it.each([
+    ["*a **b* c**", "<p><em>a <strong>b</strong></em><strong> c</strong></p>"],
+    ["~~a **b~~ c**", "<p><del>a <strong>b</strong></del><strong> c</strong></p>"],
+    ["**a *b* c**", "<p><strong>a <em>b</em> c</strong></p>"],
+  ])("closes and reopens so the tags nest: %s", (src, html) => {
+    expect(renderMarkdown(src)).toBe(html);
+  });
+});

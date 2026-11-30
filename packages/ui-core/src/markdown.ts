@@ -174,15 +174,39 @@ const ESCAPED_ENTITY = /&amp;([a-z][a-z\d]{1,31}|#\d{1,7}|#x[\da-f]{1,6});/gi;
 const MATH_DISPLAY = /\$\$([^\0]+?)\$\$/g;
 const MATH_INLINE = /(?<![\\$\w])\$(?=[^\s$])((?:[^$\n\\]|\\.)+?)(?<=[^\s\\])\$(?![\d\w$])/g;
 
+/**
+ * The replacements below run one after another, so `*a **b* c**` comes out as `<em>a <strong>b</em> c</strong>`: tags that
+ * cross. A browser repairs that when it parses the string, but the string itself is what tests, copy-as-HTML and anything
+ * that walks it see. Where a closing tag is not the innermost open one, close the ones inside it first and open them again
+ * after it, which is also what the browser's repair gives.
+ */
+const INLINE_TAG = /<(\/?)(strong|em|del)>/g;
+function nest(html: string): string {
+  const open: string[] = [];
+  const out = html.replace(INLINE_TAG, (_all, close: string, tag: string) => {
+    if (!close) {
+      open.push(tag);
+      return `<${tag}>`;
+    }
+    const at = open.lastIndexOf(tag);
+    if (at < 0) return "";
+    const inner = open.splice(at);
+    inner.shift();
+    open.push(...inner);
+    return inner.reverse().map((t) => `</${t}>`).join("") + `</${tag}>` + [...inner].reverse().map((t) => `<${t}>`).join("");
+  });
+  return out + open.reverse().map((t) => `</${t}>`).join("");
+}
+
 /** Strike-through, strong, emphasis. Runs on already-escaped text. */
 const emphasize = (s: string) =>
-  s
+  nest(s
     .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
     .replace(/\*\*\*(?=[^\s*])([^*\n]+?)\*\*\*/g, "<strong><em>$1</em></strong>")
     .replace(/\*\*(?=\S)((?:[^*]|\*(?!\*))+?)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^\w])__(?=\S)((?:[^_]|_(?!_))+?)__(?!\w)/g, "$1<strong>$2</strong>")
     .replace(/(^|[^*])\*(?=[^\s*])([^*\n]*[^\s*])\*(?!\*)/g, "$1<em>$2</em>")
-    .replace(/(^|[^\w])_(?=[^\s_])([^_\n]*[^\s_])_(?![\w])/g, "$1<em>$2</em>");
+    .replace(/(^|[^\w])_(?=[^\s_])([^_\n]*[^\s_])_(?![\w])/g, "$1<em>$2</em>"));
 
 const unescapeHtml = (s: string) =>
   s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
