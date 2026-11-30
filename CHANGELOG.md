@@ -20,6 +20,8 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 - **A stored thread with a broken message no longer fails to open** (`@supersolutions/super-chat-core`, `-client`). The stores promise that "a corrupted entry reads as absent", but a record that parsed as JSON was trusted: a `null` message, a message without `parts` or a `null` part made `openThread` throw ("Cannot read properties of null"), and a record with no `meta.id` opened as a thread with no id. Reading now keeps the messages and parts that have the shape the client reads and drops the rest, and a `headId` that is not in the thread falls back to the last message (an explicit `null` is kept). Applies to the localStorage, REST and in-memory stores and to v1 records.
 
+- **The localStorage job and file stores read a record of another shape as absent** (`@supersolutions/super-chat-core`). A job entry that was valid JSON but had no handle (`{}`, a number) reached `reap` and threw at app start; a file store holding entries that were not files, or a file with the id `__proto__`, lost or broke them. Entries are now checked for the fields the runtime reads, and the file store keys by a prototype-less record.
+
 ### Tests
 
 - `packages/core/src/providers/stream-malformed.test.ts`.
