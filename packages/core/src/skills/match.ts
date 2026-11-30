@@ -60,10 +60,20 @@ function scoreAlias(alias: string, query: string, queryTokens: Set<string>): num
   return 0;
 }
 
-export function scoreSkill(skill: Skill, query: string): { score: number; reason: string; sections: SkillSection[] } {
+type PreparedQuery = { q: string; queryTokens: Set<string> };
+const prepareQuery = (query: string): PreparedQuery => {
   const q = query.toLowerCase().trim();
+  return { q, queryTokens: q ? new Set(tokenize(q)) : new Set() };
+};
+
+export function scoreSkill(
+  skill: Skill,
+  query: string,
+  /** `matchSkills` tokenizes the query once for all skills and passes it here. */
+  prepared: PreparedQuery = prepareQuery(query),
+): { score: number; reason: string; sections: SkillSection[] } {
+  const { q, queryTokens } = prepared;
   if (!q) return { score: 0, reason: "empty query", sections: [] };
-  const queryTokens = new Set(tokenize(q));
 
   let score = 0;
   const reasons: string[] = [];
@@ -115,9 +125,10 @@ export function scoreSkill(skill: Skill, query: string): { score: number; reason
 
 /** Rank skills by relevance. `threshold` filters noise; sorting is stable by id for determinism. */
 export function matchSkills(skills: readonly Skill[], query: string, threshold = 1.5): SkillMatch[] {
+  const prepared = prepareQuery(query);
   return skills
     .map((skill) => {
-      const { score, reason, sections } = scoreSkill(skill, query);
+      const { score, reason, sections } = scoreSkill(skill, query, prepared);
       return { skill, score, reason, sections };
     })
     .filter((m) => m.score >= threshold)
