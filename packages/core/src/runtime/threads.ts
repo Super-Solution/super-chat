@@ -44,11 +44,32 @@ export type StoredThread = {
  * a stored conversation outliving a schema bump is the whole point of the
  * version field.
  */
+/**
+ * A stored thread is data from outside the process (another tab, an older build, a hand edit). Keep what has the shape the client
+ * reads (an id, a role, parts that are objects with a type) and drop the rest, so one bad entry costs that message and not the
+ * thread's opening.
+ */
+function wellFormed(messages: readonly unknown[]): Message[] {
+  const out: Message[] = [];
+  for (const raw of messages) {
+    const m = raw as Partial<Message> | null;
+    if (!m || typeof m !== "object" || typeof m.id !== "string" || typeof m.role !== "string" || !Array.isArray(m.parts)) continue;
+    const parts = m.parts.filter((p) => p !== null && typeof p === "object" && typeof (p as { type?: unknown }).type === "string");
+    out.push(parts.length === m.parts.length ? (m as Message) : ({ ...m, parts } as Message));
+  }
+  return out;
+}
+
 function migrate(parsed: { version?: number; meta?: ThreadMeta; messages?: Message[]; headId?: string | null }): StoredThread | undefined {
-  if (!parsed || !Array.isArray(parsed.messages) || !parsed.meta) return undefined;
-  if (parsed.version === THREAD_SCHEMA_VERSION) return parsed as StoredThread;
+  if (!parsed || !Array.isArray(parsed.messages) || !parsed.meta || typeof parsed.meta.id !== "string") return undefined;
+  if (parsed.version === THREAD_SCHEMA_VERSION) {
+    const messages = wellFormed(parsed.messages);
+    // A head that is not in the thread (an edited or half-written record) falls back to the last message, as v1 did.
+    const headKnown = typeof parsed.headId === "string" && messages.some((m) => m.id === parsed.headId);
+    return { ...(parsed as StoredThread), messages, headId: parsed.headId === null ? null : headKnown ? parsed.headId : (messages.at(-1)?.id ?? null) };
+  }
   if (parsed.version === 1) {
-    const messages = linkLinear(parsed.messages);
+    const messages = linkLinear(wellFormed(parsed.messages));
     return {
       version: THREAD_SCHEMA_VERSION,
       meta: parsed.meta,

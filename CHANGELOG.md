@@ -18,6 +18,8 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 - **The `remember` tool and the memory layer hold up to careless or hostile facts** (`@supersolutions/super-chat-core`). A fact keyed `__proto__` was reported as remembered by the localStorage store and never saved. The tool accepted a non-string `value` (it was shown to the model as `[object Object]`) and any length, and the memory layer is one layer that the context builder drops whole when it does not fit, so a single 2 MB fact switched every remembered fact off. The tool now refuses a non-string value, a key over 100 characters and a value over 2,000 with a message the model can act on; the layer clips a longer stored value and joins a fact that has line breaks onto one line, so it cannot forge further entries.
 
+- **A stored thread with a broken message no longer fails to open** (`@supersolutions/super-chat-core`, `-client`). The stores promise that "a corrupted entry reads as absent", but a record that parsed as JSON was trusted: a `null` message, a message without `parts` or a `null` part made `openThread` throw ("Cannot read properties of null"), and a record with no `meta.id` opened as a thread with no id. Reading now keeps the messages and parts that have the shape the client reads and drops the rest, and a `headId` that is not in the thread falls back to the last message (an explicit `null` is kept). Applies to the localStorage, REST and in-memory stores and to v1 records.
+
 ### Tests
 
 - `packages/core/src/providers/stream-malformed.test.ts`.
