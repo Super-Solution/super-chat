@@ -6,6 +6,8 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 ### Fixed
 
+- **The keyword retriever costs a query's distinct words, not its length times the candidate chunks** (`@supersolutions/super-chat-core`). A pasted 340 KB message against 5,000 chunks took about 3 s on the main thread; it takes about 20 ms now, with the same scores and order.
+
 - **Skill matching reads the user's message once, not once per skill** (`@supersolutions/super-chat-core`). `matchSkills` tokenized the whole query again for every skill, so a pasted 1 MB message with 200 skills took about 4 s on the main thread before the request left; it takes about 30 ms now, with the same ranking. `scoreSkill` takes an optional prepared query for this.
 
 - **History compaction no longer returns a history over the limit when the summary is long** (`@supersolutions/super-chat-core`). A summarizer that ignored "brief" and wrote more than the limit left only the summary (the recent turns were trimmed to nothing) and the next request was still too large. Now a summary that alone fills the limit is dropped and the history is trimmed instead.

@@ -26,6 +26,32 @@ describe("createKeywordRetriever", () => {
     expect(hits[0]!.text).toContain("Refunds are processed");
   });
 
+  it("scores a repeated query word as often as it is repeated, and stays fast on a long query", async () => {
+    const docs = [
+      { id: "a", text: "alpha beta gamma" },
+      { id: "b", text: "alpha alpha delta epsilon zeta eta theta" },
+      { id: "c", text: "beta beta" },
+    ];
+    const retriever = createKeywordRetriever(docs);
+    // Brute force of the documented score: query terms (repeats counted) found in the chunk / sqrt(distinct chunk terms).
+    const expected = (query: string) =>
+      docs
+        .map((d) => {
+          const terms = new Set(d.text.split(/\s+/));
+          const hits = query.split(/\s+/).filter((t) => terms.has(t)).length;
+          return { id: d.id + "#0", score: hits / Math.sqrt(terms.size) };
+        })
+        .filter((x) => x.score > 0)
+        .sort((x, y) => y.score - x.score)
+        .map((x) => [x.id, x.score]);
+    for (const query of ["alpha", "beta beta beta alpha", "alpha beta gamma delta zeta zeta zeta"]) {
+      expect((await retriever.retrieve(query, { limit: 10 })).map((c) => [c.id, c.score])).toEqual(expected(query));
+    }
+    const started = Date.now();
+    await createKeywordRetriever(Array.from({ length: 3000 }, (_, i) => ({ id: "d" + i, text: `word${i % 50} common` }))).retrieve("common ".repeat(100_000));
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
+
   it("returns nothing for a query with no overlap", async () => {
     const retriever = createKeywordRetriever(DOCS);
     expect(await retriever.retrieve("quantum entanglement")).toEqual([]);

@@ -123,23 +123,19 @@ export function createKeywordRetriever(docs: readonly RetrievalDoc[]): Retriever
       const queryTerms = tokenize(query);
       if (!queryTerms.length) return [];
 
-      const seen = new Set<Chunk>();
-      const candidates: Chunk[] = [];
-      for (const term of queryTerms) {
-        for (const chunk of invertedIndex.get(term) ?? []) {
-          if (!seen.has(chunk)) {
-            seen.add(chunk);
-            candidates.push(chunk);
-          }
-        }
+      // Each distinct query term once, with how often the query repeats it: a long query (a pasted document) must
+      // cost its distinct terms, not its length times the number of candidate chunks.
+      const queryCounts = new Map<string, number>();
+      for (const term of queryTerms) queryCounts.set(term, (queryCounts.get(term) ?? 0) + 1);
+
+      const hitsOf = new Map<Chunk, number>();
+      for (const [term, count] of queryCounts) {
+        for (const chunk of invertedIndex.get(term) ?? []) hitsOf.set(chunk, (hitsOf.get(chunk) ?? 0) + count);
       }
-      candidates.sort((a, b) => a.idx - b.idx);
+      const candidates = [...hitsOf.keys()].sort((a, b) => a.idx - b.idx);
 
       const scored = candidates
-        .map((c) => {
-          const hits = queryTerms.filter((t) => c.terms.has(t)).length;
-          return { chunk: c, score: hits / Math.sqrt(c.terms.size || 1) };
-        })
+        .map((c) => ({ chunk: c, score: hitsOf.get(c)! / Math.sqrt(c.terms.size || 1) }))
         .filter((s) => s.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, opts.limit ?? 5);
