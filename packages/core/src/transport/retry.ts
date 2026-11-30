@@ -15,7 +15,7 @@ export function parseRetryAfter(headers: Headers): number | undefined {
   const raw = headers.get("retry-after");
   if (!raw) return undefined;
   const seconds = Number(raw);
-  if (Number.isFinite(seconds)) return seconds;
+  if (Number.isFinite(seconds)) return Math.max(0, seconds);
   const date = Date.parse(raw); // HTTP-date form
   if (Number.isFinite(date)) return Math.max(0, (date - Date.now()) / 1000);
   return undefined;
@@ -23,6 +23,8 @@ export function parseRetryAfter(headers: Headers): number | undefined {
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
+    // An abort that already happened never fires again: waiting for it would sleep the whole delay.
+    if (signal?.aborted) return reject(new AgentError("cancelled", "Request was cancelled."));
     const onAbort = () => {
       clearTimeout(t);
       reject(new AgentError("cancelled", "Request was cancelled."));
@@ -59,6 +61,8 @@ export async function withRetry<T>(
       lastError = err;
       const isLast = attempt === policy.maxAttempts - 1;
       if (!err.retryable || isLast) throw err;
+      // Cancelled while it failed (a stream cut by the abort looks like a network error): do not try again.
+      if (opts.signal?.aborted) throw new AgentError("cancelled", "Request was cancelled.");
       const delay = backoffDelay(attempt, policy, err.retryAfter);
       opts.onRetry?.(attempt, err, delay);
       await sleep(delay, opts.signal);

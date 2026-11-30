@@ -6,6 +6,8 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 ### Fixed
 
+- **A cancelled request stops retrying at once** (`@supersolutions/super-chat-core`). `withRetry` waited out the whole backoff (up to the policy's maximum, or a `Retry-After`) and ran the request again when the signal was already aborted, because an abort that has happened does not fire again; a stream cut by the abort itself looks like a retryable network error, so Stop could sit for seconds and send two more requests. It now rejects with `cancelled` straight away. `parseRetryAfter` no longer returns a negative wait for `Retry-After: -5`.
+
 - **A provider profile's root URL is cleaned the way it says** (`@supersolutions/super-chat-core`). `normalizeProviderProfile` refuses a query or fragment, but a bare `?` or `#` slipped through and stayed in `baseUrl` (`https://a.example/v1/?` became a root every endpoint path was appended after the `?`), and a root ending in two slashes kept one. It is now built from the origin and path. A profile that is not an object, or whose `id`, `label` or `baseUrl` is not a string, is refused with a message instead of a `TypeError` from inside the function.
 
 - **A document the browser would not store is no longer lost without a word** (`@supersolutions/super-chat-core`). When `localStorage` was full or off (private mode, no storage), `createLocalDocumentStore` threw the write away silently: `create_document` told the model it had saved, and the next `get` found nothing. It now writes without the undo history first (the heavy part), and if that does not fit either, keeps the documents in memory for the life of the page, so the model, the editor and undo still agree. A reload cannot bring back what the browser refused.
