@@ -12,6 +12,8 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 - **A stream frame that is not a whole event no longer ends the turn with a `TypeError`** (`@supersolutions/super-chat-core`). A compatible server can send `data: null`, a message_start without its message, a message_delta without its delta, an `error` event without an error object, or a completed Responses object without `output`; the Anthropic, Chat Completions and Responses readers read each as far as it goes (a frame that is not an object is skipped) instead of surfacing "Cannot read properties of undefined" to the person. About one in eight random mutations of the three stream shapes used to do that.
 
+- **A turn whose runner ends without finishing no longer leaves the thread "running" for good** (`@supersolutions/super-chat-client`). A runner that followed a server and threw after some text (a dropped connection) committed the partial message but left `status` at `running`, so the thread could not take the next message; one whose stream closed cleanly without `run-finish` did the same. Both now end as `error` (the second with "The run ended before it finished."), and the partial text is kept. A person's stop is a finished turn even when a fetch-backed runner reports the abort as an `AbortError` throw (it used to show as an error). `stopping` is cleared when a stopped turn produced nothing and when `newThread()` or `openThread()` moves away from a running turn. A frame that is not an event (`null`, a string) is skipped instead of ending the turn with a `TypeError`.
+
 ### Tests
 
 - `packages/core/src/providers/stream-malformed.test.ts`.
