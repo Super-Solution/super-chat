@@ -6,10 +6,11 @@ answers with a card — wired the way a real host wires it, not a toy loop.
 ## Install
 
 ```bash
-pnpm add @supersolutions/super-chat-core @supersolutions/super-chat-react @supersolutions/super-chat-ui
+pnpm add @supersolutions/super-chat-core @supersolutions/super-chat-client @supersolutions/super-chat-react @supersolutions/super-chat-ui
+pnpm add @supersolutions/super-chat-server   # the proxy route in step 1 (your server only)
 ```
 
-`core` is isomorphic and has no React and no LLM SDK dependency. `react` and `ui`
+`core` is isomorphic and has no React and no LLM SDK dependency. `client`, `react` and `ui`
 are additive — a server-side or CLI host installs `core` alone.
 
 ```ts
@@ -153,7 +154,8 @@ re-render on every streamed token.
 
 ```tsx
 "use client";
-import { AgentClient, AgentProvider } from "@supersolutions/super-chat-react";
+import { AgentClient } from "@supersolutions/super-chat-client";
+import { AgentProvider } from "@supersolutions/super-chat-react";
 import { BUILTIN_RENDERERS, CardRendererProvider, Composer, Thread } from "@supersolutions/super-chat-ui";
 import { contextBuilder, provider, tools } from "@/agent/setup";
 import { useMemo } from "react";
