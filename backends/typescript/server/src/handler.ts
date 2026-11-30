@@ -167,7 +167,13 @@ export function createProxyHandler(config: ProxyHandlerConfig) {
       if (!isRecord(parsed) || typeof parsed.provider !== "string" || typeof parsed.path !== "string" || typeof parsed.method !== "string") {
         throw new Error("not an envelope");
       }
-      envelope = parsed as unknown as ProxyEnvelope;
+      // A method is a token (`GET`, `PATCH`), upper-cased: `fetch` only does that for six of them, so a lower-case
+      // `patch` went upstream as written, and anything else (`GET /x`, `CONNECT`) failed inside `fetch` and was
+      // reported, and metered, as an upstream failure (502) instead of the client's mistake.
+      if (!/^[A-Za-z]{1,16}$/.test(parsed.method) || /^(?:CONNECT|TRACE|TRACK)$/i.test(parsed.method)) {
+        throw new Error("not an envelope");
+      }
+      envelope = { ...parsed, method: parsed.method.toUpperCase() } as unknown as ProxyEnvelope;
     } catch (e) {
       if (e instanceof BodyTooLarge) return json({ error: { message: `Request body exceeds ${maxBodyBytes} bytes.` } }, 413);
       return json({ error: { message: "Body must be a JSON proxy envelope." } }, 400);

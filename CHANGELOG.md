@@ -8,8 +8,11 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 - **Code blocks and tables that scroll sideways can be scrolled by keyboard.** `CodeBlock`'s body, the `table` card's wrapper and fenced code in rendered Markdown (`<pre>`) now take focus (`tabindex="0"`, with a focus ring), so a long line or a wide table is reachable without a mouse (axe `scrollable-region-focusable`). Tables from Markdown already did; this makes code and table cards the same. It adds one tab stop per block.
 
+- **The proxy handler checks the envelope's `method`** (`@supersolutions/super-chat-server`). It is upper-cased (`fetch` only does that for six methods, so a lower-case `patch` went upstream as written and missed a `PATCH /path` allowlist entry written the other way) and must be a plain token: `GET /x` or `CONNECT` used to fail inside `fetch` and come back as a 502 that `onRequest` counted as an upstream failure; they are now a 400 and nothing is forwarded or metered.
+
 ### Tests
 
+- `backends/typescript/server/src/method.test.ts`.
 - `ui-core` Markdown tests expect `<pre ... tabindex="0">`; `CodeBlock.test.tsx` holds the body's tab stop.
 
 Eleven relative links in the package READMEs (to the root README, `docs/` and sibling packages) pointed at paths from before the `packages/` move and are corrected.
