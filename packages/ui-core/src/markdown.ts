@@ -165,7 +165,7 @@ const URL_BODY = String.raw`(?:(?!&(?:quot|lt|gt);)[^\s\0()]|\([^\s\0()]*\))+`;
 const ANGLE_URL = /* @__PURE__ */ new RegExp(String.raw`&lt;(https?:\/\/${URL_BODY})&gt;`, "g");
 const BARE_URL = /* @__PURE__ */ new RegExp(String.raw`(?<![\w/=@])https?:\/\/${URL_BODY}`, "g");
 // Punctuation that ends a sentence, or the emphasis around a URL, is not part of it.
-const URL_TAIL = /[.,;:!?*_~]+$/;
+const URL_TAIL_CHARS = ".,;:!?*_~";
 // A character reference in text stays one (`&amp;` shows `&`), and everything it can name is text.
 const ESCAPED_ENTITY = /&amp;([a-z][a-z\d]{1,31}|#\d{1,7}|#x[\da-f]{1,6});/gi;
 // `$$…$$`, then `$…$` where the opening `$` is followed and the closing one preceded by
@@ -264,7 +264,9 @@ function inline(raw: string, ctx: Ctx): string {
   });
   s = s.replace(ANGLE_URL, (_all, url: string) => lift({ text: url, url, ref: false, plain: true }));
   s = s.replace(BARE_URL, (all: string) => {
-    const url = all.replace(URL_TAIL, "");
+    let end = all.length;
+    while (end > 0 && URL_TAIL_CHARS.includes(all[end - 1]!)) end -= 1; // a regex `[…]+$` is quadratic on "a....x"
+    const url = all.slice(0, end);
     return lift({ text: url, url, ref: false, plain: true }) + all.slice(url.length);
   });
 
@@ -449,7 +451,7 @@ function parseList(lines: string[]): ParsedList | null {
 function renderItem(item: string, depth: number, ctx: Ctx): { html: string; task: boolean } {
   const mark = TASK_MARK.exec(item);
   const body = mark ? item.slice(mark[0].length) : item;
-  const lines = body.replace(/\s+$/, "").split("\n");
+  const lines = body.trimEnd().split("\n");
   const nestedAt = lines.findIndex((l, i) => i > 0 && LIST_ITEM.test(l));
   const head = (nestedAt === -1 ? lines : lines.slice(0, nestedAt)).filter((l) => l.trim() !== "");
   const rest = nestedAt === -1 ? [] : lines.slice(nestedAt);
@@ -491,7 +493,35 @@ const THEMATIC_BREAK = /^ {0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/;
 const SETEXT = /^ {0,3}(=+|-+)\s*$/;
 // Headings shift down one: the card or page owns the h1, so a document's own
 // `#` must not compete with it for the document outline a screen reader builds.
-const ATX = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+const ATX_HEAD = /^ {0,3}(#{1,6})\s+/;
+// The one-regex form of a heading, `^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$`, backtracks without end on a line with a long run of
+// whitespace (20 000 spaces in a heading froze the page for minutes). It is kept only for the lines whose line terminators
+// make `.` stop early, which are rare, and bounded.
+const ATX_SLOW = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+const ATX_SLOW_MAX = 2000;
+const ODD_TERMINATOR = /[\r\u2028\u2029]/;
+
+/** A heading's hashes and text, by one linear pass; null when the line is not a heading. */
+export function atxHeading(line: string): { hashes: number; text: string } | null {
+  if (ODD_TERMINATOR.test(line)) {
+    if (line.length > ATX_SLOW_MAX) return null;
+    const m = ATX_SLOW.exec(line);
+    return m ? { hashes: m[1]!.length, text: m[2]! } : null;
+  }
+  const head = ATX_HEAD.exec(line);
+  if (!head) return null;
+  // The text ends before any whitespace, then any closing hashes, then any whitespace, at the end of the line.
+  let end = line.length;
+  const floor = head[0].length;
+  const skip = (test: (c: string) => boolean) => {
+    while (end > floor && test(line[end - 1]!)) end -= 1;
+  };
+  const space = (c: string) => /\s/.test(c);
+  skip(space);
+  skip((c) => c === "#");
+  skip(space);
+  return { hashes: head[1]!.length, text: line.slice(floor, end) };
+}
 // A paragraph that is nothing but `$$ … $$`, which may span lines.
 const DISPLAY_MATH = /^\s*\$\$([\s\S]+?)\$\$\s*$/;
 
@@ -511,11 +541,11 @@ function renderProse(lines: string[], ctx: Ctx): string {
   };
 
   for (const line of lines) {
-    const h = ATX.exec(line);
+    const h = atxHeading(line);
     if (h) {
       flush();
-      const level = Math.min(h[1]!.length + 1, 6);
-      out.push(`<h${level}>${inline(h[2]!, ctx)}</h${level}>`);
+      const level = Math.min(h.hashes + 1, 6);
+      out.push(`<h${level}>${inline(h.text, ctx)}</h${level}>`);
       continue;
     }
     para.push(line);
