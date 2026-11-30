@@ -6,6 +6,8 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 ### Fixed
 
+- **The playground and the site build with Next.js 15.5.29 and patched PostCSS, nanoid, source-map-js and sharp** (apps only; no published package changes). `pnpm audit --prod` listed 18 advisories, 3 of them critical remote-code-execution ones in Next.js 15.5.22. Now it lists none.
+
 - **A card kind, code language, checklist status or surface component named like an `Object.prototype` member (`constructor`, `__proto__`, `hasOwnProperty`) is unknown, not a crash** (`@supersolutions/super-chat-ui`, `@supersolutions/super-chat-ui-core`, `@supersolutions/super-chat-core`). These names come from the model and were looked up in plain tables, so a card of kind `constructor` rendered `Object` as a component and threw. They are now looked up by own key.
 
 - **The thread picker keeps the newest list, and a store that fails to list does not raise an unhandled rejection** (`@supersolutions/super-chat-react`). `useThreadList` set whatever `list()` answered last, so a slow list fetched before a delete or a new thread could come back after it and put the old list on screen; only the newest request's answer is kept now. A thread store whose `list()` rejected (a REST store that is down, with no `onError`) made the status-change refresh an unhandled promise rejection; the picker now stays as it was.
