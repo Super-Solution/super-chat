@@ -116,7 +116,7 @@ export function ChecklistCardView({ spec, partial }: CardRendererProps<Checklist
             {g.items.map((item, i) => (
               <li key={i} className={`sc-check sc-check--${item.status}`}>
                 <span className="sc-check__icon">
-                  <StatusMark kind={CHECK_MARK[item.status] ?? "pending"} />
+                  <StatusMark kind={(Object.hasOwn(CHECK_MARK, item.status) ? CHECK_MARK[item.status] : undefined) ?? "pending"} />
                 </span>
                 <span className="sc-check__body">
                   <span className="sc-check__label">{item.label}</span>

@@ -172,7 +172,7 @@ export const HIGHLIGHT_LANGUAGES: readonly string[] = /* @__PURE__ */ (() => [..
 export function highlightCode(code: string, lang: string): string | undefined {
   const name = lang.toLowerCase();
   if (name === "diff" || name === "patch") return diff(code);
-  const key = ALIASES[name];
+  const key = Object.hasOwn(ALIASES, name) ? ALIASES[name] : undefined;
   const lex = key ? lexerFor(key) : null;
   return lex ? run(lex, code) : undefined;
 }

@@ -357,7 +357,7 @@ const CODE_EXT: Record<string, string> = {
 
 function codeFilename(spec: CodeCard): string {
   if (spec.filename) return spec.filename;
-  const ext = (spec.language && CODE_EXT[spec.language.toLowerCase()]) || "txt";
+  const ext = (spec.language && Object.hasOwn(CODE_EXT, spec.language.toLowerCase()) && CODE_EXT[spec.language.toLowerCase()]) || "txt";
   return `snippet.${ext}`;
 }
 

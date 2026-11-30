@@ -273,7 +273,8 @@ export function CardRenderer({
     );
   }
 
-  const Renderer = renderers[kind];
+  // `kind` comes from the model: "constructor" or "__proto__" must not find the map's own members.
+  const Renderer = Object.hasOwn(renderers, kind) ? renderers[kind] : undefined;
   if (!Renderer) {
     // The fallback is for a finished card; a half-received one stays a skeleton's business.
     if (partial) return null;

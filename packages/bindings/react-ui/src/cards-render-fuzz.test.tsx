@@ -10,7 +10,7 @@ import { BUILTIN_RENDERERS } from "./cards/index.js";
 let seed = 5;
 const r = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 const rnd = (n: number) => Math.floor(r() * n);
-const pick = <T,>(a: T[]): T => a[rnd(a.length)];
+const pick = <T,>(a: T[]): T => a[rnd(a.length)]!;
 const strs = ["", "a", "Revenue", "x".repeat(3000), "<script>alert(1)</script>", '"><img src=x onerror=alert(1)>', "javascript:alert(1)", "data:text/html,<script>1</script>", "https://example.com/a.png", "http://a.b/c?d=<e>", "__proto__", "constructor", "2026-13-45", "2026-03-01", "a\u0000b", "👨‍👩‍👧", "‮RTL", "# H\n\n- a\n- b", "[x](javascript:alert(1))", "1e999", "NaN", "-1", "0", "100%", "$1,234.50"];
 function gen(schema: any, depth: number): any {
   if (!schema || typeof schema !== "object") return pick(strs);
@@ -51,8 +51,8 @@ it("renders every spec its validator accepts, without scripts or event handlers"
           s.rendered++;
           let hit: string | undefined;
           for (const m of html.matchAll(/<([a-zA-Z][^\s>\/]*)([^>]*)>/g)) {
-            if (/^(script|iframe|object|embed)$/i.test(m[1])) hit = m[0];
-            for (const a of m[2].matchAll(/\s([a-zA-Z:-]+)=(?:"([^"]*)"|'([^']*)')/g)) if (/^on/i.test(a[1]) || (/^(href|xlink:href|action|formaction)$/i.test(a[1]) && /^\s*(javascript|vbscript|data:text\/html)/i.test(a[2] ?? ""))) hit = m[0];
+            if (/^(script|iframe|object|embed)$/i.test(m[1]!)) hit = m[0];
+            for (const a of (m[2] ?? "").matchAll(/\s([a-zA-Z:-]+)=(?:"([^"]*)"|'([^']*)')/g)) if (/^on/i.test(a[1]!) || (/^(href|xlink:href|action|formaction)$/i.test(a[1]!) && /^\s*(javascript|vbscript|data:text\/html)/i.test(a[2] ?? ""))) hit = m[0];
           }
           if (hit) { bad++; console.log("UNSAFE", def.kind, hit.slice(0, 120), JSON.stringify(spec).slice(0, 150)); }
         } catch (e: any) { s.threw++; bad++; const key = def.kind + "|" + (e.stack || "").split("\n").find((l: string) => l.includes("react-ui/src/cards"))?.trim().replace(/^at /, "").slice(-60) + "|" + e.message.slice(0, 50); classes[key] = (classes[key] ?? 0) + 1; if (false) console.log("RENDER THROW", def.kind, e.message.slice(0, 100), (e.stack || "").split("\n")[1]?.trim(), JSON.stringify(spec)?.slice(0, 220)); }

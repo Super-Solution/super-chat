@@ -515,7 +515,7 @@ function Button({ component, props, scope }: NodeProps) {
   return (
     <button
       type="button"
-      className={`sc-btn sc-surface-button${BUTTON_VARIANTS[asText(props["variant"])] ?? ""}`}
+      className={`sc-btn sc-surface-button${(Object.hasOwn(BUTTON_VARIANTS, asText(props["variant"])) ? BUTTON_VARIANTS[asText(props["variant"])] : undefined) ?? ""}`}
       disabled={ctx.partial || busy || blocked}
       aria-busy={busy || undefined}
       onClick={() => ctx.press(component.id, { item: scope.item, index: scope.index })}
@@ -609,8 +609,8 @@ function SurfaceNode({ id, scope, trail }: { id: string; scope: BindingScope; tr
 
   const nextTrail = [...trail, id];
   const props = resolveProps(component, scope);
-  const Renderer = RENDERERS[component.component];
-  const Custom = custom[component.component];
+  const Renderer = Object.hasOwn(RENDERERS, component.component) ? RENDERERS[component.component] : undefined;
+  const Custom = Object.hasOwn(custom, component.component) ? custom[component.component] : undefined;
   return (
     <SurfaceBoundary resetKey={component}>
       {Renderer ? (

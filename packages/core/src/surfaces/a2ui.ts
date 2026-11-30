@@ -55,7 +55,7 @@ function toComponents(component: SurfaceComponent, rename: (id: string) => strin
     case "Stack":
       return [{ ...base, component: rest["direction"] === "horizontal" ? "Row" : "Column", children, ...(rest["justify"] ? { justify: rest["justify"] === "between" ? "spaceBetween" : rest["justify"] } : {}), ...(rest["align"] ? { align: rest["align"] } : {}) }];
     case "Text":
-      return [{ ...base, component: "Text", text: props["text"], ...(typeof rest["variant"] === "string" ? { variant: TEXT_VARIANTS[rest["variant"]] } : {}) }];
+      return [{ ...base, component: "Text", text: props["text"], ...(typeof rest["variant"] === "string" ? { variant: Object.hasOwn(TEXT_VARIANTS, rest["variant"]) ? TEXT_VARIANTS[rest["variant"]] : undefined } : {}) }];
     case "Image":
       return [{ ...base, component: "Image", url: props["src"] }];
     case "Divider":
