@@ -6,6 +6,8 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 ### Fixed
 
+- **The Super Router gateway raises `GatewayError('bad_response')` for a success reply that is not JSON, or a stream frame whose data is not JSON** (`@supersolutions/super-chat-router`). It used to leak a bare `SyntaxError` (an `unknown` agent error with a parser message). An error body whose `code` or `request_id` is not a string no longer becomes the error's code.
+
 - **The playground's demo API answers 404 for an experience, and falls back to OpenAI for a provider, named `constructor` or `toString`** (apps only). They were checked with `in`, which also finds `Object.prototype` members, and the provider case ended in a 500.
 
 - **The playground and the site build with Next.js 15.5.29 and patched PostCSS, nanoid, source-map-js and sharp** (apps only; no published package changes). `pnpm audit --prod` listed 18 advisories, 3 of them critical remote-code-execution ones in Next.js 15.5.22. Now it lists none.

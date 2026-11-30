@@ -61,8 +61,8 @@ export function createSuperRouterGateway(config: SuperRouterGatewayConfig): Infe
       let requestId: string | undefined;
       try {
         const parsed = (await response.json()) as { error?: { code?: string; request_id?: string } };
-        code = parsed.error?.code ?? code;
-        requestId = parsed.error?.request_id;
+        if (typeof parsed.error?.code === "string") code = parsed.error.code;
+        if (typeof parsed.error?.request_id === "string") requestId = parsed.error.request_id;
       } catch {
         /* non-JSON error body */
       }
@@ -70,6 +70,15 @@ export function createSuperRouterGateway(config: SuperRouterGatewayConfig): Infe
     }
     return response;
   }
+
+  /** A success body that is not JSON (a proxy's HTML page, a cut-off reply) is a gateway error, not a bare SyntaxError. */
+  const jsonOf = async (response: Response): Promise<InferenceResult> => {
+    try {
+      return (await response.json()) as InferenceResult;
+    } catch {
+      throw new GatewayError("bad_response", response.status);
+    }
+  };
 
   const requestIdFrom = (response: Response) => (response.headers.get("location") ?? "").split("/").pop() ?? "";
 
@@ -79,9 +88,9 @@ export function createSuperRouterGateway(config: SuperRouterGatewayConfig): Infe
       if (response.status >= 300 && response.status < 400) {
         const id = requestIdFrom(response);
         if (!id) throw new GatewayError("bad_redirect", response.status);
-        return (await (await send("/v1/requests/" + encodeURIComponent(id), { method: "GET" })).json()) as InferenceResult;
+        return jsonOf(await send("/v1/requests/" + encodeURIComponent(id), { method: "GET" }));
       }
-      return (await response.json()) as InferenceResult;
+      return jsonOf(response);
     },
 
     async *stream(request, idempotencyKey, signal) {
@@ -92,7 +101,13 @@ export function createSuperRouterGateway(config: SuperRouterGatewayConfig): Infe
       }
       if (!response.body) throw new GatewayError("empty_stream");
       for await (const frame of parseSSE(response.body)) {
-        yield { type: frame.event, ...(JSON.parse(frame.data) as object) } as StreamEvent;
+        let data: object;
+        try {
+          data = JSON.parse(frame.data) as object;
+        } catch {
+          throw new GatewayError("bad_response", response.status);
+        }
+        yield { type: frame.event, ...data } as StreamEvent;
       }
     },
   };

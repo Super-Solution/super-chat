@@ -74,6 +74,16 @@ describe("createSuperRouterGateway", () => {
     const down = createSuperRouterGateway({ baseUrl: "https://r.test", apiKey: "k", fetch: (async () => { throw new TypeError("fetch failed"); }) as typeof fetch });
     await expect(down.infer({ service: "s", customer_id: "c", messages: [] }, "k")).rejects.toMatchObject({ code: "network_error" });
   });
+
+  it("a reply that is not what the API sends is a GatewayError, never a bare SyntaxError or a non-string code", async () => {
+    const make = (reply: () => Response) => createSuperRouterGateway({ baseUrl: "https://r.test", apiKey: "k", fetch: (async () => reply()) as typeof fetch });
+    const call = { service: "s", customer_id: "c", messages: [] };
+    await expect(make(() => new Response("<html>bad gateway</html>", { status: 200 })).infer(call, "k")).rejects.toMatchObject({ code: "bad_response", status: 200 });
+    await expect(make(() => Response.json({ error: { code: { x: 1 }, request_id: 7 } }, { status: 400 })).infer(call, "k")).rejects.toMatchObject({ code: "http_error", status: 400, requestId: undefined });
+    await expect(make(() => Response.json(null, { status: 500 })).infer(call, "k")).rejects.toMatchObject({ code: "http_error", status: 500 });
+    const bad = make(() => new Response("event: output.delta\ndata: {oops\n\n", { status: 200, headers: { "content-type": "text/event-stream" } }));
+    await expect((async () => { for await (const _ of bad.stream(call, "k")); })()).rejects.toMatchObject({ code: "bad_response" });
+  });
 });
 
 const fakeGateway = (events: RouterEvent[], captured: InferenceRequest[] = []): InferenceGateway => ({
