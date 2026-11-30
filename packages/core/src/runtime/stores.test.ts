@@ -30,7 +30,7 @@ describe("localStorage job store reads data it did not write", () => {
 });
 
 describe("localStorage file store reads data it did not write", () => {
-  const file = (id: string) => ({ ref: { id, provider: "p" }, filename: `${id}.txt`, createdAt: 1 });
+  const file = (id: string) => ({ ref: { kind: "providerFile" as const, id, provider: "p" }, filename: `${id}.txt`, createdAt: 1 });
 
   it("keeps entries shaped like a file and drops the rest", async () => {
     data.set("f", JSON.stringify({ a: file("a"), junk: 5, nul: null, noref: { filename: "x", createdAt: 1 }, arr: [] }));

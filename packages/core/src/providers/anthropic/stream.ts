@@ -7,6 +7,7 @@
 // arriving at the END of a thinking block), input_json_delta (tool args).
 
 import { parseSSEJson } from "../../transport/sse.js";
+import { AgentError } from "../../errors.js";
 import { repairToolArguments } from "../../tools/repair.js";
 import type { StreamEvent } from "../types.js";
 import { finishFromAnthropic, usageFromAnthropic } from "./map-out.js";
@@ -99,13 +100,7 @@ export async function* streamAnthropic(body: ReadableStream<Uint8Array>): AsyncG
     }
   }
 
-  // Stream ended without message_stop (dropped connection). Close out what we
-  // have rather than leaving the consumer's reducer half-applied.
-  for (const pending of toolsByIndex.values()) {
-    const { value, repaired } = repairToolArguments(pending.args || "{}");
-    yield { type: "tool-call-end", callId: pending.callId, name: pending.name, input: value, repaired };
-  }
-  const usage = usageFromAnthropic({ ...(inputUsage ?? {}), ...(outputUsage ?? {}) });
-  yield { type: "usage", usage };
-  yield { type: "finish", finishReason: finishFromAnthropic(stopReason), usage };
+  // Stream ended without message_stop (dropped connection, proxy timeout). Finishing quietly would show the user a
+  // truncated answer as a finished one, so report it; what already streamed stays in the transcript.
+  throw new AgentError("network", "The model's stream ended before it finished.", { provider: "anthropic" });
 }

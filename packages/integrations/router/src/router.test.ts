@@ -124,6 +124,41 @@ describe("createSuperRouterProvider", () => {
     expect(out.at(-1)).toMatchObject({ type: "finish", finishReason: "stop" });
   });
 
+  it("reports a stream that closes early, and skips what is not an event", async () => {
+    const run = async (events: unknown[]) => {
+      const provider = createSuperRouterProvider({ gateway: fakeGateway(events as never), customerId: "c" });
+      const out: StreamEvent[] = [];
+      for await (const e of provider.stream(req())) out.push(e);
+      return out;
+    };
+    const cut = await run([{ type: "output.delta", request_id: "r", sequence: 1, text: "Hel" }]);
+    expect(cut.some((e) => e.type === "finish")).toBe(false);
+    expect(cut.at(-1)).toMatchObject({ type: "error", error: { kind: "network" } });
+
+    const empty = await run([]);
+    expect(empty).toMatchObject([{ type: "error", error: { kind: "network" } }]);
+
+    const odd = await run([null, 5, { type: "output.delta", request_id: "r", sequence: 1, text: "ok" }, { type: "request.completed", request_id: "r", sequence: 2, execution_status: "succeeded", billing_status: "settled" }]);
+    expect(odd.map((e) => e.type)).toEqual(["start", "text-delta", "finish"]);
+  });
+
+  it("refuses a completed tool call that has no id or name", async () => {
+    const provider = createSuperRouterProvider({ gateway: fakeGateway([{ type: "output.tool_call.completed", request_id: "r", sequence: 1, index: 0, arguments: "{}" }] as never), customerId: "c" });
+    const out: StreamEvent[] = [];
+    for await (const e of provider.stream(req())) out.push(e);
+    expect(out.at(-1)).toMatchObject({ type: "error", error: { message: expect.stringContaining("without an id or name") } });
+  });
+
+  it("sends a whole number of output tokens between 1 and 8192", async () => {
+    const seen: number[] = [];
+    const gateway: InferenceGateway = { infer: async () => ({}) as never, stream: async function* (r) { seen.push(r.max_output_tokens!); } };
+    for (const wanted of [Number.NaN, 12.7, -5, 1e9, Infinity, undefined]) {
+      const provider = createSuperRouterProvider({ gateway, customerId: "c" });
+      for await (const _ of provider.stream({ ...req(), maxOutputTokens: wanted })) void _;
+    }
+    expect(seen).toEqual([1024, 12, 1, 8192, 1024, 1024]);
+  });
+
   it("refuses to pass a stored request without output off as an answer", async () => {
     const gateway: InferenceGateway = { infer: async () => ({ id: "r0", execution_status: "succeeded", billing_status: "settled", usage: { status: "confirmed" } }), stream: async function* () {} };
     await expect(createSuperRouterProvider({ gateway, customerId: "c" }).generate(req())).rejects.toMatchObject({ kind: "invalid-request" });

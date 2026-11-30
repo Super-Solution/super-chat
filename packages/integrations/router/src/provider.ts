@@ -142,6 +142,12 @@ function toTools(req: NormalizedRequest): { tools?: InferenceTool[]; tool_choice
 const finishOf = (reason: InferenceFinishReason | undefined, hasCalls: boolean): FinishReason =>
   reason === "length" ? "length" : reason === "tool_calls" || hasCalls ? "tool-calls" : "stop";
 
+// The router takes whole numbers from 1 to 8192; NaN or a fraction from a careless caller would be refused.
+function outputTokens(wanted: number | undefined): number {
+  const n = typeof wanted === "number" && Number.isFinite(wanted) ? Math.floor(wanted) : 1024;
+  return Math.min(8192, Math.max(1, n));
+}
+
 function toUsage(u?: RouterUsage): Usage {
   if (!u) return {};
   const inputTokens = u.input + u.cached + u.cache_write;
@@ -180,7 +186,7 @@ export function createSuperRouterProvider(config: SuperRouterProviderConfig): Pr
       customer_id: config.customerId,
       messages,
       ...(toolCalling ? toTools(req) : {}),
-      max_output_tokens: Math.min(8192, Math.max(1, req.maxOutputTokens ?? config.defaultMaxOutputTokens ?? 1024)),
+      max_output_tokens: outputTokens(req.maxOutputTokens ?? config.defaultMaxOutputTokens),
     };
     return { request, warnings };
   };
@@ -230,9 +236,11 @@ export function createSuperRouterProvider(config: SuperRouterProviderConfig): Pr
       // Calls that have begun, by the router's index. Only `completed` makes one callable.
       const open = new Map<number, { id: string; name: string }>();
       let completed = 0;
+      let finished = false;
       try {
         for await (const raw of config.gateway.stream(request, newKey(), opts?.signal)) {
           // A failed request can also say why the model stopped, which the protocol does not name yet.
+          if (raw === null || typeof raw !== "object") continue; // not an event
           const event = raw as RouterStreamEvent & { finish_reason?: InferenceFinishReason };
           if (!started) {
             started = true;
@@ -249,6 +257,7 @@ export function createSuperRouterProvider(config: SuperRouterProviderConfig): Pr
             }
             if (event.arguments_delta) yield { type: "tool-call-delta", callId: call.id, argsDelta: event.arguments_delta };
           } else if (event.type === "output.tool_call.completed") {
+            if (!event.id || !event.name) throw new AgentError("unknown", "Super Router sent a tool call without an id or name.", { provider: id });
             if (!open.has(event.index)) yield { type: "tool-call-start", callId: event.id, name: event.name };
             const { value, repaired } = repairToolArguments(event.arguments);
             completed += 1;
@@ -265,11 +274,15 @@ export function createSuperRouterProvider(config: SuperRouterProviderConfig): Pr
                   ? "cancelled"
                   : "error";
             yield { type: "finish", finishReason, responseId: event.request_id, ...(usage ? { usage } : {}) };
+            finished = true;
           } else if (event.type === "request.replayed") {
             // The original call already ran; its result is read with the request id, never re-billed.
             throw new AgentError("invalid-request", `This idempotency key was already used (request ${event.request_id}).`, { provider: id });
           }
         }
+        // A stream that closes without request.completed or request.failed was cut off (a proxy timeout, a dropped
+        // connection). Ending quietly would show half an answer as a finished one.
+        if (!finished) throw new AgentError("network", "The model's stream ended before it finished.", { provider: id });
       } catch (error) {
         yield { type: "error", error: (() => { try { throw toError(error, id); } catch (e) { return e; } })() };
       }

@@ -10,6 +10,7 @@
 // parallel tool calls so often come out with merged arguments.
 
 import { parseSSE, parseSSEJson } from "../../transport/sse.js";
+import { AgentError } from "../../errors.js";
 import { repairToolArguments } from "../../tools/repair.js";
 import type { StreamEvent } from "../types.js";
 import { finishFromChat, finishFromResponses, usageFromChat, usageFromResponses } from "./map-out.js";
@@ -117,6 +118,27 @@ export async function* streamResponses(
         break; // content_part.added/done, output_item.done, … carry nothing new for us
     }
   }
+
+  // No completed/failed/incomplete event: the connection closed early. Say so instead of ending as if it had finished.
+  throw new AgentError("network", "The model's stream ended before it finished.", { provider: "openai" });
+}
+
+async function* chatChunks(
+  body: ReadableStream<Uint8Array>,
+  onDone: () => void,
+): AsyncGenerator<{ event: string; data: ChatStreamChunk }> {
+  for await (const msg of parseSSE(body)) {
+    if (msg.data === "[DONE]") {
+      onDone();
+      return;
+    }
+    if (!msg.data) continue;
+    try {
+      yield { event: msg.event, data: JSON.parse(msg.data) as ChatStreamChunk };
+    } catch {
+      // a malformed frame is not worth killing a live stream over
+    }
+  }
 }
 
 /** Translate a Chat Completions SSE body. */
@@ -128,7 +150,11 @@ export async function* streamChat(body: ReadableStream<Uint8Array>): AsyncGenera
   let finish: StreamEvent | null = null;
   let lastUsage: ReturnType<typeof usageFromChat> | null = null;
 
-  for await (const { data } of parseSSEJson<ChatStreamChunk>(body)) {
+  // `[DONE]` is how a Chat Completions stream says it is over. A body that ends without it AND without a
+  // finish_reason was cut off (a proxy timeout, a dropped connection); reporting that as "stop" would hand the
+  // user half an answer as if it were whole.
+  let sawDone = false;
+  for await (const { data } of chatChunks(body, () => (sawDone = true))) {
     if (data === null || typeof data !== "object") continue; // not a chunk (`data: null`, a bare number)
     if (!started) {
       started = true;
@@ -173,6 +199,10 @@ export async function* streamChat(body: ReadableStream<Uint8Array>): AsyncGenera
     if (choice.finish_reason) {
       finish = { type: "finish", finishReason: finishFromChat(choice.finish_reason), responseId: data.id };
     }
+  }
+
+  if (!finish && !sawDone) {
+    throw new AgentError("network", "The model's stream ended before it finished.", { provider: "openai" });
   }
 
   // Tool calls complete at stream end here — Chat Completions has no per-call
