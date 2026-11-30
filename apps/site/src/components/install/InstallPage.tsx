@@ -26,7 +26,7 @@ function Command({ command }: { command: string }) {
 
   return (
     <div className={docs.command}>
-      <pre>{command}</pre>
+      <pre tabIndex={0}>{command}</pre>
       <button type="button" onClick={copy}>
         <span aria-live="polite">{state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : "Copy"}</span>
       </button>

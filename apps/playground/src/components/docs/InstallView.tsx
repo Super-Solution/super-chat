@@ -96,7 +96,7 @@ export function InstallView({ embedded = false }: { embedded?: boolean }) {
 
         <div className={styles.command}>
           {/* Keyed by the command, so a change crossfades instead of snapping. */}
-          <pre key={command} className={styles.swap}>{command}</pre>
+          <pre key={command} tabIndex={0} className={styles.swap}>{command}</pre>
           <button
             type="button"
             onClick={() => {
@@ -128,7 +128,7 @@ export function InstallView({ embedded = false }: { embedded?: boolean }) {
           {steps.map((s) => (
             <li key={s.title}>
               <h2>{s.title}</h2>
-              <pre>{s.code}</pre>
+              <pre tabIndex={0}>{s.code}</pre>
             </li>
           ))}
         </ol>

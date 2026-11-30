@@ -313,7 +313,7 @@ function codeBox(source: string, lang: string, ctx: Ctx): string {
   const colored = lang && ctx.highlight ? ctx.highlight(code, lang) : undefined;
   const body = colored ?? escapeHtml(code);
   const attr = lang ? ` data-lang="${lang}"` : "";
-  const pre = `<pre${attr}><code${lang ? ` class="language-${lang}"` : ""}>${body}</code></pre>`;
+  const pre = `<pre${attr} tabindex="0"><code${lang ? ` class="language-${lang}"` : ""}>${body}</code></pre>`;
   if (!ctx.actions) return pre;
   return (
     `<div class="sc-mdcode"${attr}><div class="sc-mdcode__bar"><span class="sc-mdcode__lang">${lang}</span>` +

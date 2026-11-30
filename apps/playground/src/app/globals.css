@@ -277,7 +277,7 @@ html, body {
   font: inherit;
   font-size: 12px;
 }
-.dev__banner { margin: 0; padding: 8px 16px; font-size: 12px; line-height: 1.5; border-bottom: 1px solid var(--sc-border); background: color-mix(in srgb, var(--sc-info) 12%, transparent); color: var(--sc-info); }
+.dev__banner { margin: 0; padding: 8px 16px; font-size: 12px; line-height: 1.5; border-bottom: 1px solid var(--sc-border); background: color-mix(in srgb, var(--sc-info) 12%, transparent); color: color-mix(in srgb, var(--sc-info) 80%, var(--sc-text)); }
 
 .dev__events { padding: 14px 16px; }
 .dev__event {

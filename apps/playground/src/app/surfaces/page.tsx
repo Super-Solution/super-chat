@@ -59,7 +59,7 @@ function Inspector({ demo, panel }: { demo: SurfaceDemo; panel: boolean }) {
       </section>
       <section className={styles.block}>
         <h2 className={styles.blockTitle}>Surface state{live ? `, revision ${live.revision}` : ""}</h2>
-        <pre className={styles.state} data-testid="surface-state">{live ? JSON.stringify(state, null, 2) : "Nothing built yet."}</pre>
+        <pre tabIndex={0} className={styles.state} data-testid="surface-state">{live ? JSON.stringify(state, null, 2) : "Nothing built yet."}</pre>
       </section>
     </aside>
   );

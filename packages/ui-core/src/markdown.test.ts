@@ -30,14 +30,14 @@ describe("renderMarkdown", () => {
 
   it("protects fenced code content from inline transforms", () => {
     const html = renderMarkdown("```\n**bold** and _stuff_ and [link](https://example.com)\n```");
-    expect(html).toContain("<pre><code>**bold** and _stuff_ and [link](https://example.com)</code></pre>");
+    expect(html).toContain("<pre tabindex=\"0\"><code>**bold** and _stuff_ and [link](https://example.com)</code></pre>");
     expect(html).not.toContain("<strong>");
     expect(html).not.toContain("<a ");
   });
 
   it("does not paragraph-wrap or <br/>-ify fenced code content spanning multiple lines", () => {
     const html = renderMarkdown("```js\nline one\n\nline two\n```");
-    expect(html).toContain('<pre data-lang="js"><code class="language-js">line one\n\nline two</code></pre>');
+    expect(html).toContain('<pre data-lang="js" tabindex="0"><code class="language-js">line one\n\nline two</code></pre>');
     expect(html).not.toContain("<br/>");
     expect(html).not.toContain("<p>line");
   });
@@ -108,7 +108,7 @@ describe("renderMarkdown: document constructs", () => {
 
   it("renders an indented code block verbatim rather than as prose", () => {
     const html = renderMarkdown("Example:\n\n    const rate = **not bold**\n    return rate");
-    expect(html).toContain("<pre><code>const rate = **not bold**\nreturn rate</code></pre>");
+    expect(html).toContain("<pre tabindex=\"0\"><code>const rate = **not bold**\nreturn rate</code></pre>");
     expect(html).not.toContain("<strong>");
   });
 
@@ -253,7 +253,7 @@ describe("renderMarkdownWithAnchors", () => {
       expect(html, `block ${i} must be addressable`).toContain(`data-sc-block="${i}"`);
     }
     expect(html).toContain('<h2 data-sc-block="0">Title</h2>');
-    expect(html).toContain('<pre data-sc-block="2">');
+    expect(html).toContain('<pre data-sc-block="2" tabindex="0">');
   });
 
   // The transcript renderer must stay clean: assistant prose has nothing to

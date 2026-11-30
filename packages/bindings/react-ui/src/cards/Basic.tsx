@@ -102,7 +102,7 @@ export function TableCardView({ spec, partial }: CardRendererProps<TableCard>) {
   return (
     <div className="sc-card">
       {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <div className="sc-table-wrap">
+      <div className="sc-table-wrap" tabIndex={0}>
         <table className="sc-table">
           <thead>
             <tr>

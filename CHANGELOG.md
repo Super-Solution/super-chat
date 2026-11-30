@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Found by running axe-core over the playground (every page, light and dark, 360 and 1000 px).
+
+### Fixed
+
+- **Code blocks and tables that scroll sideways can be scrolled by keyboard.** `CodeBlock`'s body, the `table` card's wrapper and fenced code in rendered Markdown (`<pre>`) now take focus (`tabindex="0"`, with a focus ring), so a long line or a wide table is reachable without a mouse (axe `scrollable-region-focusable`). Tables from Markdown already did; this makes code and table cards the same. It adds one tab stop per block.
+
+### Tests
+
+- `ui-core` Markdown tests expect `<pre ... tabindex="0">`; `CodeBlock.test.tsx` holds the body's tab stop.
+
+The playground was also brought to zero axe findings except two dimmed states: unselected rows on the Skills and Tools pages are drawn at half strength on purpose, which axe reads as low contrast.
+
 ## 0.5.0
 
 Requires `@supersolutions/super-protocol` 0.4.1 (unchanged; the plugin and router packages pin it). No change to super-protocol: every shared shape stays as it was. Everything below is additive unless it is under Changed.

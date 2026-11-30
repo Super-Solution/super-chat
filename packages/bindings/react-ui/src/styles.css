@@ -531,6 +531,7 @@
 
 /* table */
 .sc-table-wrap { overflow-x: auto; scrollbar-color: var(--sc-line-strong) transparent; }
+.sc-table-wrap:focus-visible { outline: 2px solid var(--sc-live-accent-strong); outline-offset: -2px; }
 .sc-table { width: 100%; border-collapse: collapse; font-size: var(--sc-fs-ui); }
 .sc-table th, .sc-table td { padding: var(--sc-sp-8) var(--sc-sp-10); border-bottom: 1px solid var(--sc-border); }
 .sc-table th { font-weight: 600; font-size: var(--sc-fs-meta); color: var(--sc-text-muted); }
@@ -1973,6 +1974,8 @@
   overflow-x: auto;
   scrollbar-color: var(--sc-line-strong) transparent;
 }
+/* A long line scrolls sideways: the body takes focus so the keyboard can scroll it. */
+.sc-code__body:focus-visible { outline: 2px solid var(--sc-live-accent-strong); outline-offset: -2px; }
 /* the gutter rule, drawn once rather than per row */
 .sc-code__body::before {
   content: "";

@@ -187,7 +187,7 @@ export default function SkillsPanel() {
             </div>
             <div className="dev__preview">
               <div className="dev__spec-label">system</div>
-              <pre className="sc-pre dev__code" style={{ maxHeight: 460 }}>
+              <pre tabIndex={0} className="sc-pre dev__code" style={{ maxHeight: 460 }}>
                 {built.system}
               </pre>
             </div>

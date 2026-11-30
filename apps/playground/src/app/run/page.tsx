@@ -202,6 +202,7 @@ export default function RunPanel() {
         <DocumentQuoteProvider>
         <div className="dev__run">
           <div className="dev__runmain">
+            <h1 className="sc-sr-only">Run a provider</h1>
             <div className="dev__runbar">
               {IS_STATIC_DEMO ? null : <select
                 className="dev__select"
@@ -393,6 +394,7 @@ function ThreadsPanel({ backend }: { backend?: { value: ThreadBackend; onChange:
             value={backend.value}
             disabled={isRunning}
             onChange={(e) => backend.onChange(e.target.value as ThreadBackend)}
+            aria-label="Thread storage"
             title="Same ThreadStore interface, different backend"
           >
             <option value="local">localStorage</option>

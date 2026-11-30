@@ -56,7 +56,7 @@ export function StreamingDemo() {
         </div>
       </div>
       <div className={styles.stack}>
-        <pre className={styles.specPane} aria-label="Tool arguments so far">
+        <pre className={styles.specPane} aria-label="Tool arguments so far" tabIndex={0}>
           {`"rows": [\n${lines.join("\n")}`}
           {partial ? <>{"\n  "}<span className={styles.caret} aria-hidden="true" /></> : "\n]"}
         </pre>

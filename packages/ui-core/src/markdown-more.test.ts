@@ -112,14 +112,14 @@ describe("maths", () => {
 describe("fenced code", () => {
   it("carries its language and colours what it knows", () => {
     const html = renderMarkdown("```ts\nconst x: number = 1; // hi\n```");
-    expect(html).toContain('<pre data-lang="ts"><code class="language-ts">');
+    expect(html).toContain('<pre data-lang="ts" tabindex="0"><code class="language-ts">');
     expect(html).toContain('<span class="sc-tok-k">const</span>');
     expect(html).toContain('<span class="sc-tok-c">// hi</span>');
   });
 
   it("leaves a language it does not know plain, and a fence without one", () => {
-    expect(renderMarkdown("```klingon\nqapla\n```")).toBe('<pre data-lang="klingon"><code class="language-klingon">qapla</code></pre>');
-    expect(renderMarkdown("```\nplain\n```")).toBe("<pre><code>plain</code></pre>");
+    expect(renderMarkdown("```klingon\nqapla\n```")).toBe('<pre data-lang="klingon" tabindex="0"><code class="language-klingon">qapla</code></pre>');
+    expect(renderMarkdown("```\nplain\n```")).toBe("<pre tabindex=\"0\"><code>plain</code></pre>");
   });
 
   it("uses the host's highlighter, or none", () => {
@@ -246,5 +246,11 @@ describe("emphasis that crosses", () => {
     ["**a *b* c**", "<p><strong>a <em>b</em> c</strong></p>"],
   ])("closes and reopens so the tags nest: %s", (src, html) => {
     expect(renderMarkdown(src)).toBe(html);
+  });
+});
+
+describe("code blocks scroll sideways", () => {
+  it("a fenced block takes keyboard focus, so a long line can be scrolled without a mouse", () => {
+    expect(renderMarkdown("```\nx\n```")).toContain('<pre tabindex="0">');
   });
 });

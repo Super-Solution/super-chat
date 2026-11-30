@@ -148,7 +148,7 @@ export function CodeBlock({ code, lang, filename, lineNumbers = true, highlight,
           </button>
         ) : null}
       </div>
-      <div className={"sc-code__body" + (lineNumbers ? "" : " sc-code__body--nogutter")}>
+      <div className={"sc-code__body" + (lineNumbers ? "" : " sc-code__body--nogutter")} tabIndex={0}>
         {visibleLines.map((line, i) => (
           <div
             className={"sc-code__row" + (marked.has(i + 1) ? " sc-code__row--mark" : "")}
