@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createLocalFileStore } from "./files.js";
 import { createLocalJobStore, reap } from "./jobs.js";
+import { createLocalDocumentStore } from "../documents/store.js";
 
 const data = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -47,5 +48,44 @@ describe("localStorage file store reads data it did not write", () => {
     expect((await store.get("__proto__"))?.filename).toBe("__proto__.txt");
     await store.remove("__proto__");
     expect((await store.list()).map((f) => f.ref.id)).toEqual(["b"]);
+  });
+});
+
+describe("localStorage document store reads data it did not write", () => {
+  const snap = (id: string, revision = 1) => ({ id, title: id, markdown: `# ${id}`, revision, createdAt: 1, updatedAt: 1 });
+
+  it("keeps well-formed documents and drops everything else, for any wrong shape", async () => {
+    const cases: [unknown, string[]][] = [
+      [{ docs: 5, past: "x" }, []],
+      [{ docs: [snap("a")], past: [] }, []],
+      [[1, 2], []],
+      [7, []],
+      ["s", []],
+      [{ docs: { a: null, b: 5, c: {}, d: { id: "d" }, ok: snap("ok") }, past: { ok: "no", z: [null, 3, snap("z")] } }, ["ok"]],
+    ];
+    for (const [stored, ids] of cases) {
+      data.set("d", JSON.stringify(stored));
+      const store = createLocalDocumentStore("d");
+      expect((await store.list()).map((x) => x.id)).toEqual(ids);
+      await expect(store.history("ok")).resolves.toEqual([]);
+    }
+    data.set("d", JSON.stringify({ docs: { z: snap("z") }, past: { z: [null, 3, snap("z", 0)] } }));
+    expect((await createLocalDocumentStore("d").history("z")).map((x) => x.revision)).toEqual([0]);
+  });
+
+  it('stores documents whose id is "__proto__", "constructor" or "toString", and finds only those', async () => {
+    const store = createLocalDocumentStore("d");
+    expect(await store.get("constructor")).toBeUndefined();
+    expect(await store.get("toString")).toBeUndefined();
+    expect(await store.history("constructor")).toEqual([]);
+    for (const id of ["__proto__", "constructor", "toString"]) {
+      const doc = await store.create({ title: id, markdown: "a", id });
+      expect((await store.get(id))?.markdown).toBe("a");
+      expect((await store.update(id, "b", doc.revision)).revision).toBe(doc.revision + 1);
+      expect((await store.history(id)).map((x) => x.markdown)).toEqual(["a"]);
+    }
+    expect((await store.list()).map((x) => x.id).sort()).toEqual(["__proto__", "constructor", "toString"]);
+    await store.remove("__proto__");
+    expect((await store.list()).map((x) => x.id).sort()).toEqual(["constructor", "toString"]);
   });
 });

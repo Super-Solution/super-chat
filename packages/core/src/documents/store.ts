@@ -11,6 +11,20 @@
 import { AgentError } from "../errors.js";
 import type { DocumentSnapshot, DocumentStore } from "./types.js";
 
+// A stored value is whatever a script, an older version or another tab left there: valid JSON of the wrong shape is
+// "that document is gone", not a document. Records have no prototype so an id like "__proto__" or "constructor"
+// (ids reach us from the model) is stored and found like any other, never the object's own members.
+const record = <T,>(): Record<string, T> => Object.create(null) as Record<string, T>;
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isSnapshot = (v: unknown): v is DocumentSnapshot =>
+  isRecord(v) &&
+  typeof v.id === "string" &&
+  typeof v.markdown === "string" &&
+  typeof v.title === "string" &&
+  typeof v.revision === "number" &&
+  Number.isFinite(v.revision) &&
+  typeof v.updatedAt === "number";
+
 /** Bounded so a long editing session cannot fill a storage quota. */
 const MAX_HISTORY = 20;
 
@@ -105,11 +119,17 @@ export function createLocalDocumentStore(key = "superchat:documents"): DocumentS
     try {
       const raw = globalThis.localStorage?.getItem(key) ?? null;
       const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-      if (typeof parsed !== "object" || parsed === null) return { docs: {}, past: {} };
-      const p = parsed as Partial<Persisted>;
-      return { docs: p.docs ?? {}, past: p.past ?? {} };
+      if (typeof parsed !== "object" || parsed === null) return { docs: record(), past: record() };
+      const p = parsed as { docs?: unknown; past?: unknown };
+      const docs = record<DocumentSnapshot>();
+      const past = record<DocumentSnapshot[]>();
+      if (isRecord(p.docs)) for (const [id, doc] of Object.entries(p.docs)) if (isSnapshot(doc)) docs[id] = doc;
+      if (isRecord(p.past)) {
+        for (const [id, list] of Object.entries(p.past)) if (Array.isArray(list)) past[id] = list.filter(isSnapshot);
+      }
+      return { docs, past };
     } catch {
-      return { docs: {}, past: {} };
+      return { docs: record(), past: record() };
     }
   };
 
