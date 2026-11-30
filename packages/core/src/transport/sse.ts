@@ -10,6 +10,15 @@
 //   • multiple `data:` lines in one event join with \n;
 //   • comment lines (":heartbeat") keep the connection warm and must be ignored.
 
+import { AgentError } from "../errors.js";
+
+/**
+ * The most one event may hold, in characters (its unfinished line included). Far above any real event (a base64 image
+ * in one `data:` field is a few MB), far below what a runaway or hostile upstream that never sends a blank line would
+ * need to exhaust memory.
+ */
+export const MAX_SSE_EVENT_CHARS = 32_000_000;
+
 export type SSEMessage = {
   event: string;
   data: string;
@@ -27,6 +36,12 @@ export class SSEDecoder {
   private data: string[] = [];
   private id: string | undefined;
   private retry: number | undefined;
+  private chars = 0;
+
+  /** Characters held for the event being built (its data lines, not yet dispatched). */
+  get size(): number {
+    return this.chars;
+  }
 
   /** Feed one line (terminator already removed). Returns an event when dispatched. */
   push(line: string): SSEMessage | null {
@@ -44,6 +59,7 @@ export class SSEDecoder {
         break;
       case "data":
         this.data.push(value);
+        this.chars += value.length + 1;
         break;
       case "id":
         if (!value.includes("\0")) this.id = value;
@@ -70,6 +86,7 @@ export class SSEDecoder {
     };
     this.event = "";
     this.data = [];
+    this.chars = 0;
     this.id = undefined;
     this.retry = undefined;
     return msg;
@@ -95,7 +112,11 @@ function findLineEnd(buf: string, from = 0): { index: number; length: number } |
  * makes multi-byte characters split across chunks safe — decoding each chunk
  * independently corrupts any emoji or CJK text that straddles a boundary.
  */
-export async function* parseSSE(stream: ReadableStream<Uint8Array>): AsyncGenerator<SSEMessage> {
+export async function* parseSSE(
+  stream: ReadableStream<Uint8Array>,
+  opts: { maxEventChars?: number } = {},
+): AsyncGenerator<SSEMessage> {
+  const maxEventChars = opts.maxEventChars ?? MAX_SSE_EVENT_CHARS;
   const reader = stream.getReader();
   const decoder = new TextDecoder("utf-8");
   const sse = new SSEDecoder();
@@ -134,6 +155,9 @@ export async function* parseSSE(stream: ReadableStream<Uint8Array>): AsyncGenera
       }
       if (offset > 0) buffer = buffer.slice(offset);
       cr = scan.endsWith("\r");
+      if (sse.size + buffer.length > maxEventChars) {
+        throw new AgentError("invalid-request", `The stream sent an event larger than ${maxEventChars} characters; refusing to buffer more.`);
+      }
     }
 
     // Flush a trailing event that arrived without its final blank line — some

@@ -470,3 +470,36 @@ describe("parseSSE against the pre-fix reference", () => {
     }
   }, 60_000);
 });
+
+describe("parseSSE size cap", () => {
+  const big = "x".repeat(1000);
+
+  it("refuses an event that never ends, instead of buffering it", async () => {
+    // one `data:` line per chunk, never a blank line
+    const chunks = Array.from({ length: 50 }, () => `data: ${big}\n`);
+    await expect(collect(parseSSE(streamOf(chunks), { maxEventChars: 10_000 }))).rejects.toMatchObject({ kind: "invalid-request" });
+  });
+
+  it("refuses a single line that never ends", async () => {
+    const chunks = ["data: ", ...Array.from({ length: 50 }, () => big)];
+    await expect(collect(parseSSE(streamOf(chunks), { maxEventChars: 10_000 }))).rejects.toMatchObject({ kind: "invalid-request" });
+  });
+
+  it("still delivers every event that fits, however many there are", async () => {
+    const chunks = Array.from({ length: 200 }, (_, i) => `data: ${big}${i}\n\n`);
+    const events = await collect(parseSSE(streamOf(chunks), { maxEventChars: 10_000 }));
+    expect(events).toHaveLength(200);
+  });
+
+  it("lets an event up to the cap through, and its heartbeats do not count", async () => {
+    const chunks = [":hb\n".repeat(5000), `data: ${"y".repeat(9000)}\n\n`];
+    const events = await collect(parseSSE(streamOf(chunks), { maxEventChars: 10_000 }));
+    expect(events).toHaveLength(1);
+    expect(events[0]!.data).toHaveLength(9000);
+  });
+
+  it("allows a multi-megabyte event by default (a base64 image in one field)", async () => {
+    const events = await collect(parseSSE(streamOf([`data: ${"z".repeat(5_000_000)}\n\n`])));
+    expect(events[0]!.data).toHaveLength(5_000_000);
+  });
+});
