@@ -29,8 +29,8 @@ export type McpImportOptions = {
 /** `normalizeToolName` strips a leading "mcp_", so that namespace would break dispatch. */
 const RESERVED_NAMESPACE = "mcp";
 
-function sanitizeNamespace(raw: string | undefined): string {
-  const cleaned = (raw ?? "").replace(/[^a-zA-Z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+function sanitizeNamespace(raw: unknown): string {
+  const cleaned = (typeof raw === "string" ? raw : "").replace(/[^a-zA-Z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
   if (!cleaned || cleaned.toLowerCase() === RESERVED_NAMESPACE) return "srv";
   return cleaned;
 }
@@ -85,16 +85,23 @@ export async function importMcpTools(client: McpClient, opts: McpImportOptions =
  * purpose — the output is billed on every later turn of the thread.
  */
 export function mapMcpResult(result: McpCallResult): ToolResult {
-  if (result.isError) {
-    return { output: { error: textOf(result.content) || "MCP tool failed." }, failure: "execution-error" };
+  // A result from a server is read as data: a missing list, a null entry or a field of the wrong type is skipped, not a TypeError.
+  const content = (Array.isArray(result?.content) ? result.content : []).filter((c): c is McpContent => c !== null && typeof c === "object");
+  if (result?.isError === true) {
+    return { output: { error: textOf(content) || "MCP tool failed." }, failure: "execution-error" };
   }
-  if (result.structuredContent !== undefined) {
+  if (result?.structuredContent !== undefined) {
     return { output: result.structuredContent };
   }
 
-  const texts = result.content.filter((c): c is Extract<McpContent, { type: "text" }> => c.type === "text");
-  const resources = result.content.filter((c): c is Extract<McpContent, { type: "resource" }> => c.type === "resource");
-  const image = result.content.find((c): c is Extract<McpContent, { type: "image" }> => c.type === "image");
+  const texts = content.filter((c): c is Extract<McpContent, { type: "text" }> => c.type === "text" && typeof c.text === "string");
+  const resources = content.filter(
+    (c): c is Extract<McpContent, { type: "resource" }> =>
+      c.type === "resource" && c.resource !== null && typeof c.resource === "object" && typeof c.resource.uri === "string",
+  );
+  const image = content.find(
+    (c): c is Extract<McpContent, { type: "image" }> => c.type === "image" && typeof c.data === "string" && typeof c.mimeType === "string",
+  );
 
   let output: unknown;
   if (texts.length === 1) {
@@ -106,7 +113,7 @@ export function mapMcpResult(result: McpCallResult): ToolResult {
   }
 
   if (resources.length) {
-    const refs = resources.map((r) => ({ uri: r.resource.uri, ...(r.resource.text ? { text: r.resource.text } : {}) }));
+    const refs = resources.map((r) => ({ uri: r.resource.uri, ...(typeof r.resource.text === "string" && r.resource.text ? { text: r.resource.text } : {}) }));
     output = output === undefined ? { resources: refs } : { text: output, resources: refs };
   }
   if (output === undefined) output = image ? "(image result)" : null;
@@ -211,7 +218,7 @@ export function elicitViaCard(requestCard: (spec: CardSpec) => Promise<unknown>)
 
 const textOf = (content: McpContent[]): string =>
   content
-    .filter((c): c is Extract<McpContent, { type: "text" }> => c.type === "text")
+    .filter((c): c is Extract<McpContent, { type: "text" }> => c.type === "text" && typeof c.text === "string")
     .map((c) => c.text)
     .join("\n");
 
