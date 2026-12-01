@@ -40,6 +40,30 @@ function numbersFor(locale?: string) {
   return formats;
 }
 
+/**
+ * A value as a number, or NaN. `Number("")` is 0, `Number(true)` is 1 and `Number([5])` is 5: an empty cell, a flag or a list is
+ * not a count, and showing it as "0" or "$0.00" tells the reader something the data does not.
+ */
+function numeric(value: unknown): number {
+  if (typeof value === "number") return value;
+  if (typeof value === "bigint") return Number(value);
+  if (typeof value === "string" && value.trim() !== "") return Number(value);
+  return Number.NaN;
+}
+
+/** What to show for a value that is not the kind the format needs: the text of it, never `[object Object]`. */
+function plain(value: unknown): string {
+  if (typeof value === "string" && value.trim() === "") return "—";
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value) ?? String(value);
+    } catch {
+      return String(value);
+    }
+  }
+  return String(value);
+}
+
 export function formatValue(value: unknown, format: CardValueFormat = "text", options: FormatOptions = {}): string {
   if (value == null) return "—";
   const { locale, timeZone } = options;
@@ -47,15 +71,15 @@ export function formatValue(value: unknown, format: CardValueFormat = "text", op
 
   switch (format) {
     case "number": {
-      const n = Number(value);
-      if (!Number.isFinite(n)) return String(value);
+      const n = numeric(value);
+      if (!Number.isFinite(n)) return plain(value);
       // Compact only above 5 digits: "12.3K" is helpful, "1.2K" hides precision
       // people expect to see on small counts.
       return Math.abs(n) >= 100_000 ? numbers.compact.format(n) : numbers.plain.format(n);
     }
     case "currency": {
-      const n = Number(value);
-      if (!Number.isFinite(n)) return String(value);
+      const n = numeric(value);
+      if (!Number.isFinite(n)) return plain(value);
       const abs = Math.abs(n);
       // Sub-cent values are common in crypto; fixed 2dp would render them as $0.00.
       const digits = abs >= 1 ? 2 : abs >= 0.01 ? 4 : 8;
@@ -65,15 +89,15 @@ export function formatValue(value: unknown, format: CardValueFormat = "text", op
       return `$${n.toLocaleString(locale, { minimumFractionDigits: min, maximumFractionDigits: Math.max(min, digits) })}`;
     }
     case "percent": {
-      const n = Number(value);
-      if (!Number.isFinite(n)) return String(value);
+      const n = numeric(value);
+      if (!Number.isFinite(n)) return plain(value);
       // One decimal at most ("8.2%", "12%"), two only below 1% where the
       // second digit is the signal ("0.04%"). A fixed "8.20%" is false precision.
       return `${(Math.abs(n) < 1 ? numbers.pctNarrow : numbers.pctWide).format(n)}%`;
     }
     case "bytes": {
-      const n = Number(value);
-      if (!Number.isFinite(n)) return String(value);
+      const n = numeric(value);
+      if (!Number.isFinite(n)) return plain(value);
       const units = ["B", "KB", "MB", "GB", "TB"];
       let i = 0;
       let v = n;
@@ -84,22 +108,22 @@ export function formatValue(value: unknown, format: CardValueFormat = "text", op
       return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
     }
     case "duration": {
-      const ms = Number(value);
-      if (!Number.isFinite(ms)) return String(value);
+      const ms = numeric(value);
+      if (!Number.isFinite(ms)) return plain(value);
       if (ms < 1000) return `${Math.round(ms)}ms`;
       if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
       if (ms < 3_600_000) return `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`;
       return `${(ms / 3_600_000).toFixed(1)}h`;
     }
     case "datetime": {
-      const d = typeof value === "number" ? new Date(value) : new Date(String(value));
-      if (Number.isNaN(d.getTime())) return String(value);
+      const d = typeof value === "number" ? new Date(value) : typeof value === "string" ? new Date(value) : new Date(Number.NaN);
+      if (Number.isNaN(d.getTime())) return plain(value);
       return d.toLocaleString(locale, timeZone ? { timeZone, timeZoneName: "short" } : undefined);
     }
     case "code":
     case "text":
     default:
-      return typeof value === "object" ? JSON.stringify(value) : String(value);
+      return typeof value === "object" ? plain(value) : String(value);
   }
 }
 
