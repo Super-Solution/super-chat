@@ -468,7 +468,7 @@ the transport selector to **Server proxy**, or pick **BYOK direct** and paste a 
 pnpm test
 ```
 
-387 tests. The runtime suite drives the real OpenAI and Anthropic adapters
+The runtime suite drives the real OpenAI and Anthropic adapters
 against mocked transports, so the tool loop, card suspension, thinking replay,
 background polling, provider profiles, metering, media generation and concurrent
 proxy streaming are all exercised with no key and no network.
