@@ -1,27 +1,37 @@
 // Anthropic wire → normalized parts.
 
+import { AgentError } from "../../errors.js";
+import { count, text } from "../shared.js";
 import type { ContentPart, FinishReason, Usage } from "../../content/types.js";
 import type { AnthropicResponse, AnthropicStopReason, AnthropicUsage } from "./wire.js";
 
 export function partsFromAnthropic(response: AnthropicResponse): ContentPart[] {
   const parts: ContentPart[] = [];
-  for (const block of response.content) {
+  for (const block of Array.isArray(response?.content) ? response.content : []) {
+    if (block === null || typeof block !== "object") continue;
     switch (block.type) {
-      case "text":
-        parts.push({ type: "text", text: block.text });
+      case "text": {
+        const t = text(block.text);
+        if (t !== undefined) parts.push({ type: "text", text: t });
         break;
+      }
       case "thinking":
         // The signature is the replay token — without it the block can never
         // be echoed back, so keep it on the part.
-        parts.push({ type: "reasoning", text: block.thinking, ...(block.signature ? { signature: block.signature } : {}) });
+        parts.push({ type: "reasoning", text: text(block.thinking) ?? "", ...(text(block.signature) ? { signature: text(block.signature)! } : {}) });
         break;
       case "redacted_thinking":
         // Opaque payload rides in `signature` so map-in can round-trip it.
-        parts.push({ type: "reasoning", text: "", signature: block.data, redacted: true });
+        parts.push({ type: "reasoning", text: "", signature: text(block.data) ?? "", redacted: true });
         break;
-      case "tool_use":
-        parts.push({ type: "tool-call", callId: block.id, name: block.name, input: block.input, status: "pending" });
+      case "tool_use": {
+        const callId = text(block.id);
+        const name = text(block.name);
+        // A call nobody can name or answer is not worth running: end the turn with the reason.
+        if (!callId || !name) throw new AgentError("unknown", "The model sent a tool call without an id or a name.", { provider: "anthropic" });
+        parts.push({ type: "tool-call", callId, name, input: block.input, status: "pending" });
         break;
+      }
       default: {
         // `tool_result` never appears in an assistant response, so anything
         // else here is a PROVIDER-HOSTED tool record (server_tool_use,
@@ -32,7 +42,7 @@ export function partsFromAnthropic(response: AnthropicResponse): ContentPart[] {
         if (record.type === "tool_result") break;
         parts.push({
           type: "artifact",
-          id: record.id ?? `${record.type}_${parts.length}`,
+          id: text(record.id) ?? `${record.type}_${parts.length}`,
           kind: `provider-tool:${record.type}`,
           data: record,
         });
@@ -62,13 +72,14 @@ export function finishFromAnthropic(reason: AnthropicStopReason | null | undefin
 }
 
 export function usageFromAnthropic(usage: AnthropicUsage | undefined): Usage {
-  if (!usage) return {};
-  const input = usage.input_tokens ?? 0;
-  const output = usage.output_tokens ?? 0;
+  if (!usage || typeof usage !== "object") return {};
+  const input = count(usage.input_tokens) ?? 0;
+  const output = count(usage.output_tokens) ?? 0;
+  const cached = count(usage.cache_read_input_tokens);
   return {
     inputTokens: input,
     outputTokens: output,
     totalTokens: input + output,
-    ...(usage.cache_read_input_tokens != null ? { cachedInputTokens: usage.cache_read_input_tokens } : {}),
+    ...(cached !== undefined ? { cachedInputTokens: cached } : {}),
   };
 }

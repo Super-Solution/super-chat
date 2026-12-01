@@ -96,3 +96,13 @@ export function withDefaultTimeout(signal: AbortSignal | undefined, ms: number =
   else timeoutSignal.addEventListener("abort", relay(timeoutSignal), { once: true });
   return controller.signal;
 }
+
+/** A string, or undefined: what a provider's frame holds where this library needs text (never "undefined", never a number). */
+export function text(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+/** A token count: a non-negative safe integer, or undefined. A provider's `-1`, `1.5` or `"7"` is not a count, and a budget or a bill must not be built on it. */
+export function count(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}

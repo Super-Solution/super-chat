@@ -12,6 +12,7 @@
 import { parseSSE, parseSSEJson } from "../../transport/sse.js";
 import { AgentError } from "../../errors.js";
 import { repairToolArguments } from "../../tools/repair.js";
+import { text } from "../shared.js";
 import type { StreamEvent } from "../types.js";
 import { finishFromChat, finishFromResponses, usageFromChat, usageFromResponses } from "./map-out.js";
 import type { ChatStreamChunk, ResponsesResponse, ResponsesStreamEvent } from "./wire.js";
@@ -21,6 +22,9 @@ import type { ChatStreamChunk, ResponsesResponse, ResponsesStreamEvent } from ".
  * `sequence_number` so a caller can persist it and resume with `starting_after`
  * after a dropped connection.
  */
+/** A frame the model's provider should never send (a tool call without an id or name): the turn ends with this, not with a call nobody can answer. */
+const malformed = (message: string): StreamEvent => ({ type: "error", error: { message, code: "invalid_upstream_event" } });
+
 export async function* streamResponses(
   body: ReadableStream<Uint8Array>,
   opts: { onCursor?: (seq: number) => void } = {},
@@ -39,50 +43,59 @@ export async function* streamResponses(
       case "response.in_progress": {
         if (started) break;
         started = true;
-        yield { type: "start", responseId: data.response?.id, modelId: data.response?.model ?? "" };
+        yield { type: "start", responseId: text(data.response?.id), modelId: text(data.response?.model) ?? "" };
         break;
       }
 
       case "response.output_item.added": {
         const item = data.item;
         if (item?.type === "function_call") {
-          const fc = item as { call_id: string; name: string; id?: string };
-          const key = fc.id ?? fc.call_id;
-          callsByItemId.set(key, { callId: fc.call_id, name: fc.name, args: "" });
-          yield { type: "tool-call-start", callId: fc.call_id, name: fc.name };
+          const fc = item as { call_id?: unknown; name?: unknown; id?: unknown };
+          const callId = text(fc.call_id);
+          const name = text(fc.name);
+          if (!callId || !name) {
+            yield malformed("The model sent a tool call without an id or a name.");
+            return;
+          }
+          callsByItemId.set(text(fc.id) || callId, { callId, name, args: "" });
+          yield { type: "tool-call-start", callId, name };
         }
         break;
       }
 
       case "response.output_text.delta": {
-        if (data.delta) yield { type: "text-delta", delta: data.delta };
+        const delta = text(data.delta);
+        if (delta) yield { type: "text-delta", delta };
         break;
       }
 
       case "response.reasoning_summary_text.delta": {
-        if (data.delta) {
-          yield { type: "reasoning-delta", delta: data.delta, ...(data.item_id ? { signature: data.item_id } : {}) };
+        const delta = text(data.delta);
+        if (delta) {
+          const signature = text(data.item_id);
+          yield { type: "reasoning-delta", delta, ...(signature ? { signature } : {}) };
         }
         break;
       }
 
       case "response.function_call_arguments.delta": {
-        const key = data.item_id ?? "";
+        const key = text(data.item_id) ?? "";
         const pending = callsByItemId.get(key);
-        if (pending && data.delta) {
-          pending.args += data.delta;
-          yield { type: "tool-call-delta", callId: pending.callId, argsDelta: data.delta };
+        const delta = text(data.delta);
+        if (pending && delta) {
+          pending.args += delta;
+          yield { type: "tool-call-delta", callId: pending.callId, argsDelta: delta };
         }
         break;
       }
 
       case "response.function_call_arguments.done": {
-        const key = data.item_id ?? "";
+        const key = text(data.item_id) ?? "";
         const pending = callsByItemId.get(key);
         if (pending) {
           // Prefer the API's own complete `arguments` over our concatenation —
           // a dropped delta frame would otherwise yield truncated JSON.
-          const raw = data.arguments ?? pending.args;
+          const raw = text(data.arguments) ?? pending.args;
           const { value, repaired } = repairToolArguments(raw);
           yield { type: "tool-call-end", callId: pending.callId, name: pending.name, input: value, repaired };
           callsByItemId.delete(key);
@@ -105,12 +118,12 @@ export async function* streamResponses(
         }
         const usage = usageFromResponses(r.usage);
         yield { type: "usage", usage };
-        yield { type: "finish", finishReason: finishFromResponses(r as ResponsesResponse), responseId: r.id, usage };
+        yield { type: "finish", finishReason: finishFromResponses(r as ResponsesResponse), responseId: text(r.id), usage };
         return;
       }
 
       case "error": {
-        yield { type: "error", error: { message: data.message ?? "Stream error", code: data.code } };
+        yield { type: "error", error: { message: text(data.message) ?? "Stream error", code: text(data.code) } };
         return;
       }
 
@@ -147,6 +160,7 @@ export async function* streamChat(body: ReadableStream<Uint8Array>): AsyncGenera
   // chunk may carry only the entry that changed, so position is meaningless.
   const pending = new Map<number, { callId: string; name: string; args: string; announced: boolean }>();
   let started = false;
+  let responseId: string | undefined;
   let finish: StreamEvent | null = null;
   let lastUsage: ReturnType<typeof usageFromChat> | null = null;
 
@@ -158,20 +172,25 @@ export async function* streamChat(body: ReadableStream<Uint8Array>): AsyncGenera
     if (data === null || typeof data !== "object") continue; // not a chunk (`data: null`, a bare number)
     if (!started) {
       started = true;
-      yield { type: "start", responseId: data.id, modelId: data.model };
+      const id = text(data.id);
+      responseId = id;
+      yield { type: "start", responseId: id, modelId: text(data.model) ?? "" };
     }
 
     if (data.usage) lastUsage = usageFromChat(data.usage);
 
-    const choice = data.choices?.[0];
-    if (!choice) continue;
+    const choice = Array.isArray(data.choices) ? data.choices[0] : undefined;
+    if (!choice || typeof choice !== "object") continue;
 
-    const delta = choice.delta ?? {};
-    if (delta.reasoning_content) yield { type: "reasoning-delta", delta: delta.reasoning_content };
-    if (delta.content) yield { type: "text-delta", delta: delta.content };
+    const delta = choice.delta !== null && typeof choice.delta === "object" && !Array.isArray(choice.delta) ? choice.delta : {};
+    const reasoning = text(delta.reasoning_content);
+    if (reasoning) yield { type: "reasoning-delta", delta: reasoning };
+    const content = text(delta.content);
+    if (content) yield { type: "text-delta", delta: content };
 
-    for (const call of delta.tool_calls ?? []) {
-      const index = call.index ?? 0;
+    for (const call of Array.isArray(delta.tool_calls) ? delta.tool_calls : []) {
+      if (call === null || typeof call !== "object") continue;
+      const index = typeof call.index === "number" && Number.isSafeInteger(call.index) ? call.index : 0;
       let entry = pending.get(index);
       if (!entry) {
         // `name` starts EMPTY and is only ever accumulated below. Seeding it
@@ -179,25 +198,30 @@ export async function* streamChat(body: ReadableStream<Uint8Array>): AsyncGenera
         // server that sends the whole name up front — which is what the
         // OpenAI-compatible ones do — produced "visualizevisualize" and a
         // not-found on every streamed tool call.
-        entry = { callId: call.id ?? `call_${index}`, name: "", args: "", announced: false };
+        entry = { callId: text(call.id) || `call_${index}`, name: "", args: "", announced: false };
         pending.set(index, entry);
       }
       // id and name may each arrive on a later fragment than the first, and
       // the name may itself be split across fragments.
-      if (call.id) entry.callId = call.id;
-      if (call.function?.name) entry.name += call.function.name;
+      const callId = text(call.id);
+      if (callId) entry.callId = callId;
+      const fn = call.function !== null && typeof call.function === "object" ? call.function : undefined;
+      const fragmentName = text(fn?.name);
+      if (fragmentName) entry.name += fragmentName;
       if (!entry.announced && entry.name && entry.callId) {
         entry.announced = true;
         yield { type: "tool-call-start", callId: entry.callId, name: entry.name };
       }
-      if (call.function?.arguments) {
-        entry.args += call.function.arguments;
-        if (entry.announced) yield { type: "tool-call-delta", callId: entry.callId, argsDelta: call.function.arguments };
+      const fragmentArgs = text(fn?.arguments);
+      if (fragmentArgs) {
+        entry.args += fragmentArgs;
+        if (entry.announced) yield { type: "tool-call-delta", callId: entry.callId, argsDelta: fragmentArgs };
       }
     }
 
-    if (choice.finish_reason) {
-      finish = { type: "finish", finishReason: finishFromChat(choice.finish_reason), responseId: data.id };
+    const reason = text(choice.finish_reason);
+    if (reason) {
+      finish = { type: "finish", finishReason: finishFromChat(reason), ...(responseId !== undefined ? { responseId } : {}) };
     }
   }
 
@@ -208,6 +232,10 @@ export async function* streamChat(body: ReadableStream<Uint8Array>): AsyncGenera
   // Tool calls complete at stream end here — Chat Completions has no per-call
   // "done" event, so we can only finalize once no more fragments can arrive.
   for (const entry of pending.values()) {
+    if (!entry.name) {
+      yield malformed("The model sent a tool call without a name.");
+      return;
+    }
     const { value, repaired } = repairToolArguments(entry.args);
     if (!entry.announced) yield { type: "tool-call-start", callId: entry.callId, name: entry.name };
     yield { type: "tool-call-end", callId: entry.callId, name: entry.name, input: value, repaired };

@@ -124,3 +124,76 @@ describe("a stream that is cut off", () => {
     expect(r.error).toMatchObject({ kind: "network", provider: "openai" });
   });
 });
+
+describe("frames whose fields have the wrong type", () => {
+  it("Responses: a delta that is not text is dropped, a call with no id or name ends the turn with an error event", async () => {
+    const events = await collect(
+      streamResponses(
+        body(
+          data({ type: "response.output_text.delta", delta: 7 }),
+          data({ type: "response.output_text.delta", delta: ["x"] }),
+          data({ type: "response.output_text.delta", delta: "ok" }),
+          data({ type: "response.output_item.added", item: { type: "function_call", name: "lookup" } }),
+          data({ type: "response.completed", response: { id: 5, usage: { input_tokens: -1, output_tokens: 1.5, total_tokens: 3 } } }),
+        ),
+      ),
+    );
+    expect(events).toEqual([
+      { type: "text-delta", delta: "ok" },
+      { type: "error", error: { message: "The model sent a tool call without an id or a name.", code: "invalid_upstream_event" } },
+    ]);
+  });
+  it("Responses: an id that is not a string and counts that are not whole non-negative numbers are left out, not passed on", async () => {
+    const events = await collect(
+      streamResponses(body(data({ type: "response.completed", response: { id: 5, usage: { input_tokens: -1, output_tokens: 1.5, total_tokens: 3 } } }))),
+    );
+    expect(events).toEqual([
+      { type: "usage", usage: { totalTokens: 3 } },
+      { type: "finish", finishReason: "unknown", usage: { totalTokens: 3 } },
+    ]);
+  });
+  it("Chat Completions: a null tool call, a tool_calls that is not a list and a call with no name do not throw a TypeError", async () => {
+    const events = await collect(
+      streamChat(
+        body(
+          data({ id: "c", choices: [{ delta: { content: 7, tool_calls: [null, { index: "x", id: 3, function: { arguments: 5 } }] } }] }),
+          data({ id: "c", choices: [{ delta: { tool_calls: 1.5 } }] }),
+          data({ id: "c", choices: [{ delta: "undefined", finish_reason: "stop" }] }),
+          "data: [DONE]\n\n",
+        ),
+      ),
+    );
+    expect(types(events)).toEqual(["start", "error"]);
+    expect((events[1] as { error: { code: string } }).error.code).toBe("invalid_upstream_event");
+  });
+  it("Anthropic: a text or JSON delta that is not a string is dropped and a tool_use with no id or name ends the turn with an error event", async () => {
+    const events = await collect(
+      streamAnthropic(
+        body(
+          data({ type: "message_start", message: { id: { a: 1 }, usage: { input_tokens: 2, output_tokens: -1 } } }),
+          data({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: ["x"] } }),
+          data({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Hi" } }),
+          data({ type: "content_block_start", index: 1, content_block: { type: "tool_use", id: "a", input: {} } }),
+        ),
+      ),
+    );
+    expect(types(events)).toEqual(["start", "text-delta", "error"]);
+    expect((events[0] as { responseId?: string }).responseId).toBeUndefined();
+  });
+});
+
+describe("whole responses whose fields have the wrong type", () => {
+  it("a tool call with no id or name is refused with a reason; text, counts and lists that are not text, counts and lists are ignored", async () => {
+    const { partsFromAnthropic, usageFromAnthropic } = await import("./anthropic/map-out.js");
+    const { partsFromChat, partsFromResponses, usageFromChat } = await import("./openai/map-out.js");
+    expect(() => partsFromAnthropic({ id: "m", content: [{ type: "tool_use", name: "x", input: {} }] } as never)).toThrow(/without an id or a name/);
+    expect(() => partsFromResponses({ output: [{ type: "function_call", call_id: 5, name: "x", arguments: "{}" }] } as never)).toThrow(/without an id or a name/);
+    expect(() => partsFromChat({ choices: [{ message: { tool_calls: [{ id: "a", function: { arguments: "{}" } }] } }] } as never)).toThrow(/without an id or a name/);
+    expect(partsFromAnthropic({ content: "oops" } as never)).toEqual([]);
+    expect(partsFromAnthropic({ content: [null, { type: "text", text: 7 }, { type: "text", text: "ok" }] } as never)).toEqual([{ type: "text", text: "ok" }]);
+    expect(partsFromChat({ choices: { a: 1 } } as never)).toEqual([]);
+    expect(partsFromChat({ choices: [{ message: { content: ["x"], tool_calls: 3 } }] } as never)).toEqual([]);
+    expect(usageFromChat({ prompt_tokens: -1, completion_tokens: 1.5, total_tokens: "7" } as never)).toEqual({});
+    expect(usageFromAnthropic({ input_tokens: 3, output_tokens: -2, cache_read_input_tokens: 0.5 } as never)).toEqual({ inputTokens: 3, outputTokens: 0, totalTokens: 3 });
+  });
+});

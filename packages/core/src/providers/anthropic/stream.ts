@@ -9,6 +9,7 @@
 import { parseSSEJson } from "../../transport/sse.js";
 import { AgentError } from "../../errors.js";
 import { repairToolArguments } from "../../tools/repair.js";
+import { text } from "../shared.js";
 import type { StreamEvent } from "../types.js";
 import { finishFromAnthropic, usageFromAnthropic } from "./map-out.js";
 import type { AnthropicStreamEvent, AnthropicUsage } from "./wire.js";
@@ -28,14 +29,20 @@ export async function* streamAnthropic(body: ReadableStream<Uint8Array>): AsyncG
     switch (event.type) {
       case "message_start":
         inputUsage = event.message?.usage;
-        yield { type: "start", responseId: event.message?.id, modelId: event.message?.model ?? "" };
+        yield { type: "start", responseId: text(event.message?.id), modelId: text(event.message?.model) ?? "" };
         break;
 
       case "content_block_start": {
         if (event.content_block?.type === "tool_use") {
+          const callId = text(event.content_block.id);
+          const name = text(event.content_block.name);
+          if (!callId || !name) {
+            yield { type: "error", error: { message: "The model sent a tool call without an id or a name.", code: "invalid_upstream_event" } };
+            return;
+          }
           const pending: PendingTool = {
-            callId: event.content_block.id,
-            name: event.content_block.name,
+            callId,
+            name,
             // `input` on the start block is {} — args stream via input_json_delta.
             args: "",
           };
@@ -49,19 +56,23 @@ export async function* streamAnthropic(body: ReadableStream<Uint8Array>): AsyncG
         const delta = event.delta;
         if (!delta) break;
         if (delta.type === "text_delta") {
-          yield { type: "text-delta", delta: delta.text };
+          const t = text(delta.text);
+          if (t) yield { type: "text-delta", delta: t };
         } else if (delta.type === "thinking_delta") {
-          yield { type: "reasoning-delta", delta: delta.thinking };
+          const t = text(delta.thinking);
+          if (t) yield { type: "reasoning-delta", delta: t };
         } else if (delta.type === "signature_delta") {
           // The replay token arrives at the end of the thinking block. Emit an
           // empty reasoning delta carrying it — the collector stamps it onto
           // the accumulated reasoning part.
-          yield { type: "reasoning-delta", delta: "", signature: delta.signature };
+          const signature = text(delta.signature);
+          if (signature) yield { type: "reasoning-delta", delta: "", signature };
         } else if (delta.type === "input_json_delta") {
           const pending = toolsByIndex.get(event.index);
-          if (pending) {
-            pending.args += delta.partial_json;
-            yield { type: "tool-call-delta", callId: pending.callId, argsDelta: delta.partial_json };
+          const partial = text(delta.partial_json);
+          if (pending && partial) {
+            pending.args += partial;
+            yield { type: "tool-call-delta", callId: pending.callId, argsDelta: partial };
           }
         }
         break;
@@ -92,7 +103,7 @@ export async function* streamAnthropic(body: ReadableStream<Uint8Array>): AsyncG
       }
 
       case "error":
-        yield { type: "error", error: new Error(event.error?.message ?? "Stream error") };
+        yield { type: "error", error: new Error(text(event.error?.message) ?? "Stream error") };
         return;
 
       default:
