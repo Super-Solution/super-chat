@@ -1,5 +1,5 @@
 import { approvalCard, type CardRegistry, type ToolDefinition, type ToolExecutionContext, type ToolRegistry, type ToolResult, type ToolSide } from "@supersolutions/super-chat-core";
-import { PLUGIN_TOOL_PRESETS, panelCardKinds, pluginToolAuthority as declaredAuthority, validateChatPlugin, type ChatPlugin, type PluginTool, type PluginToolAuthority } from "@supersolutions/super-protocol";
+import { PLUGIN_TOOL_PRESETS, panelCardKinds, pluginToolAuthority as declaredAuthority, validateChatPlugin, type ChatPlugin, type Issue, type PluginTool, type PluginToolAuthority } from "@supersolutions/super-protocol";
 
 /**
  * A tool as a plugin declared it. `authority` and `confirm` are untrusted until they are
@@ -12,7 +12,7 @@ const pluginToolAuthority = (tool: DeclaredPluginTool) => declaredAuthority(tool
 export class PluginInstallError extends Error {
   constructor(
     public plugin: string,
-    public issues: { path: string; message: string }[],
+    public issues: Issue[],
   ) {
     super(`Cannot install plugin ${plugin}: ${issues.map((i) => `${i.path || "plugin"}: ${i.message}`).join("; ")}`);
     this.name = "PluginInstallError";
@@ -104,17 +104,17 @@ function toToolDefinition(tool: DeclaredPluginTool, authority: PluginToolAuthori
  */
 export function installChatPlugin(registry: CardRegistry, plugin: ChatPlugin, options: InstallChatPluginOptions = {}): PluginInstallReport {
   // A plugin is untrusted input: a list that is not a list, or an entry that is not an object, must not throw a
-  // TypeError out of the validator (`validateChatPlugin` in super-protocol 0.4.1 did). The lists are checked first; what the validator
+  // TypeError out of the validator (`validateChatPlugin` in super-protocol 0.4.1 did; 0.4.2 does not, and this stays as a first line of defence). The lists are checked first; what the validator
   // sees has only objects in it, and a tool entry that is not an object is refused below like any other bad tool.
   const name = (plugin as { manifest?: { name?: unknown } } | null)?.manifest?.name;
   const pluginName = typeof name === "string" ? name : "(unknown)";
-  const listIssues: { path: string; message: string }[] = [];
+  const listIssues: Issue[] = [];
   const isObject = (e: unknown): e is object => typeof e === "object" && e !== null;
-  if (plugin?.cardKinds !== undefined && !Array.isArray(plugin.cardKinds)) listIssues.push({ path: "cardKinds", message: "must be an array" });
-  if (plugin?.tools !== undefined && !Array.isArray(plugin.tools)) listIssues.push({ path: "tools", message: "must be an array" });
+  if (plugin?.cardKinds !== undefined && !Array.isArray(plugin.cardKinds)) listIssues.push({ path: "cardKinds", code: "type", message: "must be an array" });
+  if (plugin?.tools !== undefined && !Array.isArray(plugin.tools)) listIssues.push({ path: "tools", code: "type", message: "must be an array" });
   if (Array.isArray(plugin?.cardKinds)) {
     plugin.cardKinds.forEach((def, i) => {
-      if (!isObject(def) || typeof (def as { kind?: unknown }).kind !== "string") listIssues.push({ path: `cardKinds[${i}]`, message: "must be a card kind with a name" });
+      if (!isObject(def) || typeof (def as { kind?: unknown }).kind !== "string") listIssues.push({ path: `cardKinds[${i}]`, code: "type", message: "must be a card kind with a name" });
     });
   }
   if (listIssues.length) throw new PluginInstallError(pluginName, listIssues);
@@ -128,7 +128,7 @@ export function installChatPlugin(registry: CardRegistry, plugin: ChatPlugin, op
   const seen = new Set<string>();
   for (const def of plugin.cardKinds ?? []) {
     if (registry.has(def.kind) || seen.has(def.kind)) {
-      issues.push({ path: "cardKinds", message: `card kind "${def.kind}" is already registered` });
+      issues.push({ path: "cardKinds", code: "unique", message: `card kind "${def.kind}" is already registered` });
     }
     seen.add(def.kind);
   }
@@ -151,7 +151,7 @@ export function installChatPlugin(registry: CardRegistry, plugin: ChatPlugin, op
       refusedTools.push({ name: String(tool.name), reason });
       continue;
     }
-    if (options.tools.has(tool.name) || names.has(tool.name)) issues.push({ path: "tools", message: `tool "${tool.name}" is already registered` });
+    if (options.tools.has(tool.name) || names.has(tool.name)) issues.push({ path: "tools", code: "unique", message: `tool "${tool.name}" is already registered` });
     names.add(tool.name);
     accepted.push({ tool, authority: pluginToolAuthority(tool)! });
   }
