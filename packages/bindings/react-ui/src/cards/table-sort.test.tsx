@@ -6,6 +6,7 @@ const render = (rows: Record<string, unknown>[], sortDir: "asc" | "desc") =>
   renderToStaticMarkup(
     <TableCardView
       spec={{ kind: "table", columns: [{ key: "n", label: "N" }, { key: "name", label: "Name" }], rows, sortBy: "n", sortDir } as never}
+      card={{} as never}
     />,
   );
 const order = (html: string) => [...html.matchAll(/<td[^>]*>([^<]*)<\/td><td/g)].map((m) => m[1]);

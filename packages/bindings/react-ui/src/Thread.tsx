@@ -220,7 +220,9 @@ export type MessageViewProps = {
 
 // Memoised: the thread draws every message, and a token landing re-renders the thread. Without this a
 // long conversation re-draws all of its history for every streamed token (2,000 messages: ~70 ms a token).
-export const MessageView = memo(function MessageView({ message, respond, onRegenerate, feedback, onFeedback, actions }: MessageViewProps) {
+// `@__PURE__`: a bare top-level call cannot be dropped by a bundler, and keeping it made every card in the
+// catalogue part of a CodeBlock-only bundle (3 KB -> 29 KB gzip; the size gate catches it).
+export const MessageView = /* @__PURE__ */ memo(function MessageView({ message, respond, onRegenerate, feedback, onFeedback, actions }: MessageViewProps) {
   const labels = useLabels();
   const { cards, rest, providerTools } = useMemo(() => partsOf(message), [message]);
   const isInteractive = useInteractiveKinds();
