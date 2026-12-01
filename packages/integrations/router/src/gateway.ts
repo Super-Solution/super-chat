@@ -71,13 +71,19 @@ export function createSuperRouterGateway(config: SuperRouterGatewayConfig): Infe
     return response;
   }
 
-  /** A success body that is not JSON (a proxy's HTML page, a cut-off reply) is a gateway error, not a bare SyntaxError. */
+  /**
+   * A success body that is not JSON (a proxy's HTML page, a cut-off reply) or not an object (`null`, a string, a list)
+   * is a gateway error, not a bare SyntaxError or a TypeError on the first field read.
+   */
   const jsonOf = async (response: Response): Promise<InferenceResult> => {
+    let parsed: unknown;
     try {
-      return (await response.json()) as InferenceResult;
+      parsed = await response.json();
     } catch {
       throw new GatewayError("bad_response", response.status);
     }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new GatewayError("bad_response", response.status);
+    return parsed as InferenceResult;
   };
 
   const requestIdFrom = (response: Response) => (response.headers.get("location") ?? "").split("/").pop() ?? "";
@@ -101,12 +107,14 @@ export function createSuperRouterGateway(config: SuperRouterGatewayConfig): Infe
       }
       if (!response.body) throw new GatewayError("empty_stream");
       for await (const frame of parseSSE(response.body)) {
-        let data: object;
+        let data: unknown;
         try {
-          data = JSON.parse(frame.data) as object;
+          data = JSON.parse(frame.data);
         } catch {
           throw new GatewayError("bad_response", response.status);
         }
+        // A frame that is not an object (`null`, a string: spread would turn it into indexed characters) is not an event.
+        if (typeof data !== "object" || data === null || Array.isArray(data)) throw new GatewayError("bad_response", response.status);
         yield { type: frame.event, ...data } as StreamEvent;
       }
     },

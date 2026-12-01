@@ -361,4 +361,43 @@ describe("createSuperRouterProvider tool calling", () => {
     expect(bodies[0].input).toEqual({ messages: [], tools, tool_choice: "auto" });
     expect(bodies[1].input).toEqual({ messages: [] });
   });
+
+  it("reads a reply of the wrong shape as an AgentError or a gateway error, never a TypeError", async () => {
+    const withBody = (body: unknown) =>
+      createSuperRouterGateway({ baseUrl: "https://r.test", apiKey: "k", fetch: (async () => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } })) as typeof fetch });
+    for (const body of [null, "x", 5, [1], true]) {
+      await expect(withBody(body).infer({ service: "s", customer_id: "c", messages: [] }, "k")).rejects.toMatchObject({ code: "bad_response" });
+    }
+    // Through the provider: a reply with no `usage`, a content that is not text, a calls list that is not a list, a call with no name.
+    const via = (result: unknown) =>
+      createSuperRouterProvider({ gateway: { infer: async () => result, stream: async function* () {} } as unknown as InferenceGateway, customerId: "c" });
+    const ok = { id: "r", execution_status: "succeeded", billing_status: "settled", usage: { status: "confirmed" } };
+    const a = await via({ ...ok, output: { role: "assistant", content: { x: 1 }, tool_calls: "nope" }, usage: undefined }).generate(req());
+    expect(a.parts).toEqual([{ type: "text", text: "" }]);
+    expect(a.usage).toEqual({});
+    const b = await via({ ...ok, usage: { status: "confirmed", meters: { input: "5", output: null, cached: -1, cache_write: NaN } }, output: { role: "assistant", content: "hi" } }).generate(req());
+    expect(b.usage).toEqual({ inputTokens: 0, outputTokens: 0, totalTokens: 0 });
+    for (const bad of ["text", 7]) {
+      await expect(via({ ...ok, output: bad }).generate(req())).rejects.toBeInstanceOf(AgentError);
+    }
+    await expect(via({ ...ok, output: { role: "assistant", content: "", tool_calls: [{ arguments: "{}" }] } }).generate(req())).rejects.toBeInstanceOf(AgentError);
+    await expect(via({ ...ok, output: { role: "assistant", content: "", tool_calls: [null] } }).generate(req())).rejects.toBeInstanceOf(AgentError);
+  });
+
+  it("a stream frame that is not an object is a gateway error, and an event text that is not text adds nothing", async () => {
+    const frames = (body: string) =>
+      createSuperRouterGateway({ baseUrl: "https://r.test", apiKey: "k", fetch: (async () => new Response(`event: output.delta\ndata: ${body}\n\n`, { headers: { "Content-Type": "text/event-stream" } })) as typeof fetch });
+    for (const bad of ["null", '"abc"', "5", "[1]"]) {
+      const it = frames(bad).stream({ service: "s", customer_id: "c", messages: [] }, "k");
+      await expect((async () => { for await (const _ of it) { /* drain */ } })()).rejects.toMatchObject({ code: "bad_response" });
+    }
+    const provider = createSuperRouterProvider({
+      gateway: { infer: async () => ({}), stream: async function* () { yield { type: "output.delta", request_id: "r", sequence: 1, text: 5 }; yield { type: "output.delta", request_id: "r", sequence: 2, text: "ok" }; yield { type: "request.completed", request_id: "r", sequence: 3, execution_status: "succeeded", billing_status: "settled" }; } } as unknown as InferenceGateway,
+      customerId: "c",
+    });
+    const events: StreamEvent[] = [];
+    for await (const e of provider.stream!(req())) events.push(e);
+    expect(events.filter((e) => e.type === "text-delta")).toEqual([{ type: "text-delta", delta: "ok" }]);
+    expect(events.some((e) => e.type === "error")).toBe(false);
+  });
 });

@@ -148,10 +148,14 @@ function outputTokens(wanted: number | undefined): number {
   return Math.min(8192, Math.max(1, n));
 }
 
+const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+
 function toUsage(u?: RouterUsage): Usage {
-  if (!u) return {};
-  const inputTokens = u.input + u.cached + u.cache_write;
-  return { inputTokens, outputTokens: u.output, totalTokens: inputTokens + u.output, ...(u.cached ? { cachedInputTokens: u.cached } : {}) };
+  if (typeof u !== "object" || u === null) return {};
+  const cached = count(u.cached);
+  const inputTokens = count(u.input) + cached + count(u.cache_write);
+  const outputTokens = count(u.output);
+  return { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens, ...(cached ? { cachedInputTokens: cached } : {}) };
 }
 
 function toError(error: unknown, provider: string): AgentError {
@@ -205,14 +209,22 @@ export function createSuperRouterProvider(config: SuperRouterProviderConfig): Pr
       try {
         const result = await config.gateway.infer(request, newKey());
         const failed = result.execution_status !== "succeeded";
+        if (typeof result.output === "string" || typeof result.output === "number" || typeof result.output === "boolean") {
+          throw new AgentError("unknown", "Super Router sent a reply whose output is not an object.", { provider: id });
+        }
         if (!result.output) {
           // A repeated idempotency key reads the stored request back, and completions are never stored.
           throw new AgentError("invalid-request", `This idempotency key was already used (request ${result.id}); the router does not store output, so it cannot be replayed.`, { provider: id });
         }
-        const calls = result.output.tool_calls ?? [];
+        // The reply is read as data: a gateway other than the reference one may leave out or mistype a field.
+        const content = typeof result.output.content === "string" ? result.output.content : "";
+        const calls = Array.isArray(result.output.tool_calls) ? result.output.tool_calls : [];
         const parts: ContentPart[] = [
-          ...(result.output.content || !calls.length ? [{ type: "text" as const, text: result.output.content }] : []),
+          ...(content || !calls.length ? [{ type: "text" as const, text: content }] : []),
           ...calls.map((call): ContentPart => {
+            if (typeof call?.id !== "string" || !call.id || typeof call.name !== "string" || !call.name) {
+              throw new AgentError("unknown", "Super Router sent a tool call without an id or name.", { provider: id });
+            }
             const { value, repaired } = repairToolArguments(call.arguments);
             return { type: "tool-call", callId: call.id, name: call.name, input: value, status: "pending", ...(repaired ? { repaired } : {}) };
           }),
@@ -220,7 +232,7 @@ export function createSuperRouterProvider(config: SuperRouterProviderConfig): Pr
         return {
           parts,
           finishReason: failed ? "error" : finishOf(result.finish_reason, calls.length > 0),
-          usage: toUsage(result.usage.meters),
+          usage: toUsage(result.usage?.meters),
           responseId: result.id,
           modelId: req.model,
           ...(warnings.length ? { warnings } : {}),
@@ -246,8 +258,9 @@ export function createSuperRouterProvider(config: SuperRouterProviderConfig): Pr
             started = true;
             yield { type: "start", responseId: event.request_id, modelId: req.model };
           }
-          if (event.type === "output.delta") yield { type: "text-delta", delta: event.text };
-          else if (event.type === "output.tool_call.delta") {
+          if (event.type === "output.delta") {
+            if (typeof event.text === "string" && event.text) yield { type: "text-delta", delta: event.text };
+          } else if (event.type === "output.tool_call.delta") {
             let call = open.get(event.index);
             if (!call) {
               if (!event.id || !event.name) throw new AgentError("unknown", "Super Router sent a tool call without an id or name.", { provider: id });
@@ -255,7 +268,7 @@ export function createSuperRouterProvider(config: SuperRouterProviderConfig): Pr
               open.set(event.index, call);
               yield { type: "tool-call-start", callId: call.id, name: call.name };
             }
-            if (event.arguments_delta) yield { type: "tool-call-delta", callId: call.id, argsDelta: event.arguments_delta };
+            if (typeof event.arguments_delta === "string" && event.arguments_delta) yield { type: "tool-call-delta", callId: call.id, argsDelta: event.arguments_delta };
           } else if (event.type === "output.tool_call.completed") {
             if (!event.id || !event.name) throw new AgentError("unknown", "Super Router sent a tool call without an id or name.", { provider: id });
             if (!open.has(event.index)) yield { type: "tool-call-start", callId: event.id, name: event.name };
