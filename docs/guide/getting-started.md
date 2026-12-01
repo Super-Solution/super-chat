@@ -184,6 +184,22 @@ export default function Chat() {
 card kind the model can emit has somewhere to render. Pass `BUILTIN_RENDERERS`
 and override individual kinds by key — see [`cards/index.ts`](../../packages/bindings/react-ui/src/cards/index.ts).
 
+### Run settings
+
+`AgentClient` takes the whole `RunConfig` of `runAgent` (the same fields reach the model whether a host calls the client or the loop directly), so a React host gets no less control than a server. Beyond the required `provider`, `model`, `contextBuilder`, `tools` and `toolResolution`:
+
+| setting | what it does |
+| --- | --- |
+| `maxSteps`, `stopWhen` | bound the model-and-tool loop |
+| `temperature`, `topP`, `stopSequences`, `maxOutputTokens`, `reasoning` | passed to the model as given |
+| `toolChoice`, `responseFormat` | force a tool or a structured answer |
+| `providerTools` | provider-hosted tools (web search, code interpreter), keyed by provider id |
+| `providerOptions` | the per-provider escape hatch, keyed by provider id |
+| `toolTimeoutMs` | how long one tool call may run |
+| `useServerHistory` | chain through the provider's stored response instead of resending history, when the provider supports it (fewer input tokens on long tool loops) |
+| `onHostTool` | runs a tool that has no `execute` (browser-side capabilities) |
+| `initialMessages`, `initialHeadId` | hydrate the client from a saved thread: a plain list or a `parentId` tree, and the active branch's leaf (default: the last message) |
+
 ## Where to go next
 
 You now have the shape. Each subsystem has a live panel in the playground, and
