@@ -6,6 +6,8 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 ### Fixed
 
+- **A long conversation no longer redraws its whole history for every streamed token** (`@supersolutions/super-chat-ui`). `Thread` followed the entire run, so each token re-rendered every finished message. In Chromium, streaming 300 tokens into a thread of 2,000 messages took 21.6 s (frames up to 656 ms); it takes 7.0 s now, and 500 messages went from 3.8 s to 2.1 s. `MessageView` is memoised and `Thread` reads only the run's status and part count. What remains is the browser laying out 49,000 nodes; a host with very long threads can add `content-visibility: auto` to `.sc-thread > div` (3 s at 2,000 messages) at the cost of estimated scroll heights.
+
 - **The "Thought for Ns" button is named by the words on screen, and its label is readable** (`@supersolutions/super-chat-ui`). Its accessible name was only "Toggle thought", so a voice-control user saying what they see ("Thought for 5s") could not click it (WCAG 2.5.3); the name now starts with the visible words and then says what the button does. The "for Ns" text was drawn at 3.4:1 against the page and is now 5:1.
 
 - **The playground passes axe on every page except one heading** (apps only). Switched-off rows on Skills and Tools were faded with `opacity` (contrast 2 to 3:1), now muted ink; the Companion and Legal experiences nested a `<main>` inside the shell's; scroll areas (Legal document, the Requests table, guide tables) can be reached by keyboard; the search button, Legal clause buttons and the Legal "Matter" caption have names that contain their visible text and readable contrast.

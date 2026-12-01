@@ -6,7 +6,7 @@
 // order, never inside a collapsible "steps" group. Read-only tool activity does
 // collapse — a turn that made six lookups should not push the answer off screen.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   SURFACE_CARD_KIND,
   SURFACE_EVENT_METADATA_KEY,
@@ -215,7 +215,9 @@ export type MessageViewProps = {
   actions?: (message: Message, source: string) => ReactNode;
 };
 
-export function MessageView({ message, respond, onRegenerate, feedback, onFeedback, actions }: MessageViewProps) {
+// Memoised: the thread draws every message, and a token landing re-renders the thread. Without this a
+// long conversation re-draws all of its history for every streamed token (2,000 messages: ~70 ms a token).
+export const MessageView = memo(function MessageView({ message, respond, onRegenerate, feedback, onFeedback, actions }: MessageViewProps) {
   const labels = useLabels();
   const { cards, rest, providerTools } = useMemo(() => partsOf(message), [message]);
   const isInteractive = useInteractiveKinds();
@@ -344,7 +346,7 @@ export function MessageView({ message, respond, onRegenerate, feedback, onFeedba
       <BranchNav messageId={message.id} />
     </div>
   );
-}
+});
 
 /** "‹ 2/3 ›" — rendered only when the message actually has siblings. */
 function BranchNav({ messageId }: { messageId: string }) {
@@ -991,7 +993,11 @@ function ThreadBody({ empty, suggestions, formatError, onFeedback, actions }: Th
   const labels = useLabels();
   const { messages, status, error, regenerate, isRunning } = useThread();
   const { respond } = useCardAction();
-  const run = useRun();
+  // Only what the thread itself reads. The whole run changes on every token, and `LiveTurn` is the one
+  // part that has to follow it; the history above must not be drawn again for each one.
+  const runStatus = useRun((r) => r.status);
+  const runPartCount = useRun((r) => r.parts.length);
+  const retry = useCallback(() => void regenerate(), [regenerate]);
   const pendingCardId = useRun((r) => r.pendingCard?.id);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(true);
@@ -1011,12 +1017,26 @@ function ThreadBody({ empty, suggestions, formatError, onFeedback, actions }: Th
   // yanking them back down.
   useEffect(() => {
     if (pinned) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages.length, run.parts.length, pinned]);
+  }, [messages.length, runPartCount, pinned]);
 
   // Only the last assistant message is retryable: regenerate() rewinds to the
   // last user turn, so offering it mid-thread would silently discard everything
   // after the message the user clicked.
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant")?.id;
+
+  // One function for every message, so a message whose own props did not change is not drawn again.
+  const markFeedback = useCallback(
+    (message: Message, value: MessageFeedback | null) => {
+      setVerdicts((prev) => {
+        const next = { ...prev };
+        if (value) next[message.id] = value;
+        else delete next[message.id];
+        return next;
+      });
+      onFeedback?.(message, value);
+    },
+    [onFeedback],
+  );
 
   let lastDay = "";
   return (
@@ -1032,7 +1052,7 @@ function ThreadBody({ empty, suggestions, formatError, onFeedback, actions }: Th
           setPinned(el.scrollHeight - el.scrollTop - el.clientHeight < 80);
         }}
       >
-        {messages.length === 0 && run.status === "idle" ? (
+        {messages.length === 0 && runStatus === "idle" ? (
           <div className="sc-empty">{empty === undefined ? <EmptyThread suggestions={suggestions} /> : empty}</div>
         ) : null}
         {messages.map((m) => {
@@ -1049,21 +1069,9 @@ function ThreadBody({ empty, suggestions, formatError, onFeedback, actions }: Th
               <MessageView
                 message={m}
                 respond={respond}
-                onRegenerate={m.id === lastAssistant && !isRunning ? () => void regenerate() : undefined}
+                onRegenerate={m.id === lastAssistant && !isRunning ? retry : undefined}
                 feedback={verdicts[m.id]}
-                onFeedback={
-                  onFeedback
-                    ? (message, value) => {
-                        setVerdicts((prev) => {
-                          const next = { ...prev };
-                          if (value) next[message.id] = value;
-                          else delete next[message.id];
-                          return next;
-                        });
-                        onFeedback(message, value);
-                      }
-                    : undefined
-                }
+                onFeedback={onFeedback ? markFeedback : undefined}
                 actions={actions}
               />
             </div>
