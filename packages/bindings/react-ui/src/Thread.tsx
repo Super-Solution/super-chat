@@ -68,6 +68,9 @@ function partsOf(message: Message) {
       continue;
     }
     if (p.type === "artifact" && p.kind.startsWith("card:")) {
+      // A stored card whose data is not an object has no spec to draw (a half-written or hand-edited thread): leave it out
+      // rather than fail the whole thread's render.
+      if (typeof p.data !== "object" || p.data === null || Array.isArray(p.data)) continue;
       // `data` stays the spec itself rather than a { spec, action } envelope:
       // core's history-shedding reads `data.kind` to build the expired stub,
       // and nesting would hide it. The user's answer rides alongside in
