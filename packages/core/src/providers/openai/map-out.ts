@@ -48,13 +48,15 @@ export function finishFromResponses(r: ResponsesResponse): FinishReason {
     case "completed":
       // A completed response whose only output is a tool call means the model is
       // mid-task, not done — the runtime must run tools and loop.
-      return (r.output ?? []).some((o) => o.type === "function_call") ? "tool-calls" : "stop";
+      return (Array.isArray(r.output) ? r.output : []).some((o) => typeof o === "object" && o !== null && o.type === "function_call")
+        ? "tool-calls"
+        : "stop";
     case "cancelled":
       return "cancelled";
     case "failed":
       return "error";
     case "incomplete": {
-      const reason = r.incomplete_details?.reason ?? "";
+      const reason = text(r.incomplete_details?.reason) ?? "";
       if (/max_output_tokens|max_tokens|length/i.test(reason)) return "length";
       if (/content_filter|refusal|safety/i.test(reason)) return "content-filter";
       return "unknown";

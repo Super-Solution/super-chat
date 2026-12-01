@@ -197,3 +197,47 @@ describe("whole responses whose fields have the wrong type", () => {
     expect(usageFromAnthropic({ input_tokens: 3, output_tokens: -2, cache_read_input_tokens: 0.5 } as never)).toEqual({ inputTokens: 3, outputTokens: 0, totalTokens: 3 });
   });
 });
+
+describe("a reply that is not what the vendor sends (non-streaming calls)", () => {
+  const reply = (v: unknown): never => ({ fetch: async () => new Response(typeof v === "string" ? v : JSON.stringify(v), { status: 200 }) }) as never;
+  const req = { model: "m", messages: [{ role: "user", parts: [{ type: "text", text: "hi" }] }] } as never;
+
+  it("generate, startJob, uploadFile and generateImage refuse a body that is not a JSON object, with a reason, not a TypeError", async () => {
+    const { createOpenAIProvider } = await import("./openai/adapter.js");
+    const { createAnthropicProvider } = await import("./anthropic/adapter.js");
+    const { createOpenAIImageProvider } = await import("../media/openai.js");
+    for (const body of ["null", "[1]", "7", "not json"]) {
+      const transport = { kind: "custom", ...(reply(body) as object) } as never;
+      await expect(createOpenAIProvider({ transport }).generate(req)).rejects.toMatchObject({ name: "AgentError" });
+      await expect(createOpenAIProvider({ transport, dialect: "chat" }).generate(req)).rejects.toMatchObject({ name: "AgentError" });
+      await expect(createAnthropicProvider({ transport }).generate(req)).rejects.toMatchObject({ name: "AgentError" });
+      await expect(createOpenAIProvider({ transport }).startJob!(req)).rejects.toMatchObject({ name: "AgentError" });
+      await expect(createOpenAIProvider({ transport }).uploadFile!({ filename: "a", data: new Uint8Array(1) } as never)).rejects.toMatchObject({ name: "AgentError" });
+      await expect(createOpenAIImageProvider({ transport }).generateImage!({ prompt: "p" } as never)).rejects.toMatchObject({ name: "AgentError" });
+    }
+  });
+
+  it("a background job or an uploaded file with no id is an error; an output that is not a list ends as a plain stop", async () => {
+    const { createOpenAIProvider } = await import("./openai/adapter.js");
+    const t = (v: unknown) => ({ kind: "custom", ...(reply(v) as object) }) as never;
+    await expect(createOpenAIProvider({ transport: t({ status: "queued" }) }).startJob!(req)).rejects.toThrow(/without an id/);
+    await expect(createOpenAIProvider({ transport: t({ bytes: 3 }) }).uploadFile!({ filename: "a", data: new Uint8Array(1) } as never)).rejects.toThrow(/no file id/);
+    const out = await createOpenAIProvider({ transport: t({ id: 5, status: "completed", output: -1 }) }).generate(req);
+    expect(out).toMatchObject({ parts: [], finishReason: "stop", modelId: "m" });
+    expect(out.responseId).toBeUndefined();
+  });
+
+  it("generateImage skips an entry that is not an object, a model list keeps only entries with a text id, a failed response with a non-text message still fails", async () => {
+    const { createOpenAIProvider } = await import("./openai/adapter.js");
+    const { createOpenAIImageProvider } = await import("../media/openai.js");
+    const t = (v: unknown) => ({ kind: "custom", ...(reply(v) as object) }) as never;
+    await expect(createOpenAIImageProvider({ transport: t({ data: [null] }) }).generateImage!({ prompt: "p" } as never)).rejects.toThrow(/without url or b64_json/);
+    const [img] = await createOpenAIImageProvider({ transport: t({ created: "x", data: [{ url: "https://x/y.png", revised_prompt: 3 }] }) }).generateImage!({ prompt: "p" } as never);
+    expect(img).toMatchObject({ source: { kind: "url", url: "https://x/y.png" } });
+    expect(img!.revisedPrompt).toBeUndefined();
+    expect(Number.isFinite(img!.createdAt)).toBe(true);
+    const models = await createOpenAIProvider({ transport: t({ data: [null, { id: 3 }, { id: "gpt-4o" }, "x"] }) }).listModels!();
+    expect(models.map((m) => m.id)).toEqual(["gpt-4o"]);
+    await expect(createOpenAIProvider({ transport: t({ status: "failed", error: { message: { a: 1 } } }) }).generate(req)).rejects.toMatchObject({ name: "AgentError", kind: "unknown" });
+  });
+});

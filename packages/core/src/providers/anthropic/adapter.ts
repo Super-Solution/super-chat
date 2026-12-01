@@ -13,7 +13,7 @@
 import { AgentError, toAgentError } from "../../errors.js";
 import { errorFromResponse, withRetry } from "../../transport/retry.js";
 import type { RetryPolicy, Transport } from "../../transport/types.js";
-import { withDefaultTimeout } from "../shared.js";
+import { readObject, text, withDefaultTimeout } from "../shared.js";
 import type {
   CallOptions,
   GenerateResult,
@@ -175,13 +175,13 @@ export function createAnthropicProvider(config: AnthropicProviderConfig): Provid
       guardRequest(rawReq, scan);
       const req = applyCapabilities(rawReq);
       const res = await call(buildAnthropicRequest(req, buildOpts()), opts, { betas: betasFor(scan) });
-      const json = (await res.json()) as AnthropicResponse;
+      const json = (await readObject(res, id)) as AnthropicResponse;
       return {
         parts: partsFromAnthropic(json),
-        finishReason: finishFromAnthropic(json.stop_reason),
+        finishReason: finishFromAnthropic(text(json.stop_reason)),
         usage: usageFromAnthropic(json.usage),
-        responseId: json.id,
-        modelId: json.model,
+        responseId: text(json.id),
+        modelId: text(json.model) ?? req.model,
         raw: json,
       };
     },

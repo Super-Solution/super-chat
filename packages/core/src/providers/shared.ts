@@ -3,6 +3,8 @@
 // is only for the pieces that are identical in shape across adapters, where
 // duplicating them risks the copies drifting apart.
 
+import { AgentError } from "../errors.js";
+
 /**
  * Collect the ids of "answer" markers from a flat list, via a callback that
  * returns the id when an item IS an answer, or undefined otherwise.
@@ -105,4 +107,22 @@ export function text(value: unknown): string | undefined {
 /** A token count: a non-negative safe integer, or undefined. A provider's `-1`, `1.5` or `"7"` is not a count, and a budget or a bill must not be built on it. */
 export function count(value: unknown): number | undefined {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+/**
+ * A reply body read as a JSON object, or an AgentError. A server that answers `200` with `null`, a list, a number or
+ * text that is not JSON is not an OpenAI/Anthropic server; the caller then gets a reason it can show, never a
+ * `TypeError` from a field read or a bare `SyntaxError`.
+ */
+export async function readObject(res: Response, provider: string): Promise<Record<string, unknown>> {
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    throw new AgentError("unknown", `Provider "${provider}" sent a reply that is not JSON.`, { provider });
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new AgentError("unknown", `Provider "${provider}" sent a reply that is not a JSON object.`, { provider });
+  }
+  return body as Record<string, unknown>;
 }
