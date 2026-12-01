@@ -1525,8 +1525,8 @@
   font-size: var(--sc-fs-ui);
   line-height: 18px;
   font-weight: 500;
-  /* softer than the verb, so "for Ns" sits behind it in the hierarchy */
-  color: color-mix(in srgb, var(--sc-text-muted) 78%, transparent);
+  /* a little softer than the verb, so "for Ns" sits behind it, but still 4.5:1 on the page (78% was 3.4:1) */
+  color: color-mix(in srgb, var(--sc-text-muted) 92%, transparent);
   letter-spacing: -0.005em;
 }
 .sc-think__verb { color: var(--sc-text-muted); }

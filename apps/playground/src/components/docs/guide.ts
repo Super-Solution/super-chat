@@ -58,7 +58,7 @@ function render(source: string): Pick<GuidePage, "html" | "headings"> {
   const raw = marked.parse(source, { async: false }) as string;
   // marked emits bare headings; give h2/h3 ids so the page can link to them.
   // A code block can be wider than the column: give it a tab stop so the keyboard can scroll it.
-  const html = raw.replace(/<pre>/g, '<pre tabindex="0">').replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_m, level: string, inner: string) => {
+  const html = raw.replace(/<pre>/g, '<pre tabindex="0">').replace(/<table>/g, '<table tabindex="0">').replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_m, level: string, inner: string) => {
     const id = anchor(inner);
     if (level === "2") headings.push({ id, text: inner.replace(/<[^>]+>/g, "") });
     return `<h${level} id="${id}">${inner}</h${level}>`;

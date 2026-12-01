@@ -103,7 +103,7 @@ export default function ToolsPanel() {
             {all.map((t) => {
               const grants = registry.presetsFor(t.name);
               return (
-                <tr key={t.name} style={{ opacity: exposed.has(t.name) ? 1 : 0.45 }}>
+                <tr key={t.name} className={exposed.has(t.name) ? undefined : "dev__row--off"}>
                   <td>
                     <button type="button" className="sc-th-btn" onClick={() => setOpen(open === t.name ? null : t.name)}>
                       <code className="sc-mono">{t.name}</code>

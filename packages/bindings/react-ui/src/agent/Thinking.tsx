@@ -169,7 +169,8 @@ export function Thinking({ text, streaming = false, elapsedMs, defaultOpen = fal
         type="button"
         className={"sc-think__head" + (done ? " sc-think__head--clickable" : "")}
         aria-expanded={expanded}
-        aria-label={labels.toggleThought}
+        // The name starts with the words on screen (WCAG 2.5.3, label in name) and then says what the button does.
+        aria-label={`${done ? (seconds !== null ? labels.thoughtFor(String(seconds)) : labels.thought) : labels.thinking}. ${labels.toggleThought}`}
         onClick={done ? toggle : undefined}
       >
         {done ? (

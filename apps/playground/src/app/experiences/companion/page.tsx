@@ -192,7 +192,7 @@ export default function CompanionExperience() {
   const thinkingLabel = apiStatus === "loading" ? "Connecting" : activeStage?.label ?? "Thinking";
 
   return (
-    <main className={styles.page} data-experience="companion">
+    <div className={styles.page} data-experience="companion">
       <ExperienceBar current="companion" />
       <section className={styles.app} aria-label="Milo companion chat">
         <aside className={styles.sidebar}>
@@ -265,6 +265,6 @@ export default function CompanionExperience() {
           </footer>
         </section>
       </section>
-    </main>
+    </div>
   );
 }

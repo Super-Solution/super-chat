@@ -179,7 +179,7 @@ export default function RequestsPanel() {
 
       <section className="dev__section">
         <h2 className="dev__section-title">Where they disagree</h2>
-        <div className="sc-table-wrap">
+        <div className="sc-table-wrap" tabIndex={0}>
           <table className="sc-table">
             <thead>
               <tr>

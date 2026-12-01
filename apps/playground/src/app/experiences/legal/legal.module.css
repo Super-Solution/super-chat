@@ -40,7 +40,7 @@
   border-right: 1px solid var(--legal-line);
 }
 
-.matterToolbar span { color: #777872; font-size: 11px; line-height: 1; }
+.matterToolbar span { color: #696a64; font-size: 11px; line-height: 1; }
 .matterToolbar strong { overflow: hidden; font-size: 13px; font-weight: 560; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 
 .selectField select {

@@ -250,10 +250,10 @@ export function Shell({
       <div className="dev" data-collapsed={collapsed || undefined}>
         <aside className="dev__nav" aria-label="Playground">
           <div className="dev__navtop">
-            <button type="button" className="dev__search" onClick={() => setPalette(true)} aria-label="Go to a panel">
+            <button type="button" className="dev__search" onClick={() => setPalette(true)}>
               <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="M13.2 13.2 17 17" /></svg>
               <span className="dev__search-label">Go to a panel</span>
-              <kbd>{shortcut}</kbd>
+              <kbd aria-hidden="true">{shortcut}</kbd>
             </button>
           </div>
           <nav className="dev__groups">

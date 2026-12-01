@@ -6,6 +6,10 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 ### Fixed
 
+- **The "Thought for Ns" button is named by the words on screen, and its label is readable** (`@supersolutions/super-chat-ui`). Its accessible name was only "Toggle thought", so a voice-control user saying what they see ("Thought for 5s") could not click it (WCAG 2.5.3); the name now starts with the visible words and then says what the button does. The "for Ns" text was drawn at 3.4:1 against the page and is now 5:1.
+
+- **The playground passes axe on every page except one heading** (apps only). Switched-off rows on Skills and Tools were faded with `opacity` (contrast 2 to 3:1), now muted ink; the Companion and Legal experiences nested a `<main>` inside the shell's; scroll areas (Legal document, the Requests table, guide tables) can be reached by keyboard; the search button, Legal clause buttons and the Legal "Matter" caption have names that contain their visible text and readable contrast.
+
 - **The keyword retriever costs a query's distinct words, not its length times the candidate chunks** (`@supersolutions/super-chat-core`). A pasted 340 KB message against 5,000 chunks took about 3 s on the main thread; it takes about 20 ms now, with the same scores and order.
 
 - **Skill matching reads the user's message once, not once per skill** (`@supersolutions/super-chat-core`). `matchSkills` tokenized the whole query again for every skill, so a pasted 1 MB message with 200 skills took about 4 s on the main thread before the request left; it takes about 30 ms now, with the same ranking. `scoreSkill` takes an optional prepared query for this.
