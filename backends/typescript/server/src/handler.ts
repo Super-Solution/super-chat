@@ -213,7 +213,8 @@ export function createProxyHandler(config: ProxyHandlerConfig) {
       return json({ error: { message: "Body must be a JSON proxy envelope." } }, 400);
     }
 
-    const provider = config.providers[envelope.provider];
+    // An own entry only: `__proto__` or `constructor` is not a provider, and must read as unknown, not as a provider with no paths.
+    const provider = Object.hasOwn(config.providers, envelope.provider) ? config.providers[envelope.provider] : undefined;
     if (!provider) {
       return json({ error: { message: `Unknown provider "${envelope.provider}".` } }, 404);
     }

@@ -121,6 +121,13 @@ describe("createProxyHandler", () => {
     expect(res.status).toBe(404);
   });
 
+  it("reads the names of Object.prototype members as unknown providers, not as providers with no paths", async () => {
+    for (const provider of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
+      const res = await createProxyHandler(config(okUpstream() as never))(envelope({ provider }));
+      expect(res.status, provider).toBe(404);
+    }
+  });
+
   it("runs the host authorize hook before forwarding", async () => {
     const upstream = okUpstream();
     const res = await createProxyHandler({ ...config(upstream as never), authorize: () => false })(envelope());
