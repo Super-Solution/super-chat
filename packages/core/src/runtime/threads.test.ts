@@ -332,6 +332,31 @@ describe("a stored thread with malformed content", () => {
     expect(loaded?.headId).toBe("b");
   });
 
+  it("drops a part whose fields the client reads but are not there: text that is not a string, a media part with no source, a call with no name", async () => {
+    const parts = [
+      { type: "text", text: 7 },
+      { type: "text" },
+      { type: "reasoning", text: null },
+      { type: "image" },
+      { type: "image", source: { kind: "url" } },
+      { type: "file", source: { kind: "base64", data: "AAAA" } },
+      { type: "audio", source: { kind: "base64", data: "AAAA" }, mediaType: "audio/wav", transcript: ["x"] },
+      { type: "tool-call", callId: "c", input: {}, status: "done" },
+      { type: "tool-result", name: "echo", output: 1 },
+      { type: "artifact", kind: "chart", data: 1 },
+      { type: "text", text: "ok" },
+      { type: "image", source: { kind: "url", url: "https://x/y.png" } },
+      { type: "tool-call", callId: "c", name: "echo", input: null, status: "done" },
+      { type: "future-part", whatever: 1 },
+    ];
+    const loaded = await withLocal({ version: 2, meta, messages: [{ id: "a", role: "assistant", parentId: 5, parts }] });
+    expect(loaded?.messages[0]?.parts.map((p) => p.type)).toEqual(["text", "image", "tool-call", "future-part"]);
+    expect(loaded?.messages[0]?.parentId).toBeNull();
+    // The rest of the client reads what is left without a TypeError.
+    const { trimHistory } = await import("../context/compaction.js");
+    expect(() => trimHistory(loaded!.messages, { maxTokens: 10 } as never)).not.toThrow();
+  });
+
   it("falls back to the last message when the head is not in the thread, and keeps an explicit null head", async () => {
     expect((await withLocal({ version: 2, meta, messages: [text("a", "user"), text("b", "assistant", "a")], headId: "gone" }))?.headId).toBe("b");
     expect((await withLocal({ version: 2, meta, messages: [text("a", "user")] }))?.headId).toBe("a");

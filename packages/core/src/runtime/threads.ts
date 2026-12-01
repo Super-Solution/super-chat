@@ -44,9 +44,44 @@ export type StoredThread = {
  * a stored conversation outliving a schema bump is the whole point of the
  * version field.
  */
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function mediaSourceReadable(source: unknown): boolean {
+  if (!isObject(source)) return false;
+  if (source.kind === "url") return typeof source.url === "string";
+  if (source.kind === "base64") return typeof source.data === "string";
+  if (source.kind === "providerFile") return typeof source.id === "string" && typeof source.provider === "string";
+  return false;
+}
+
+/** Whether a stored part has the fields the client reads for its type (a text part has text, a call has an id and a name). */
+function partReadable(p: unknown): boolean {
+  if (!isObject(p) || typeof p.type !== "string") return false;
+  switch (p.type) {
+    case "text":
+    case "reasoning":
+      return typeof p.text === "string";
+    case "image":
+      return mediaSourceReadable(p.source) && (p.mediaType === undefined || typeof p.mediaType === "string");
+    case "file":
+      return mediaSourceReadable(p.source) && typeof p.mediaType === "string" && (p.filename === undefined || typeof p.filename === "string");
+    case "audio":
+      return mediaSourceReadable(p.source) && typeof p.mediaType === "string" && (p.transcript === undefined || typeof p.transcript === "string");
+    case "tool-call":
+    case "tool-result":
+      return typeof p.callId === "string" && typeof p.name === "string";
+    case "artifact":
+      return typeof p.id === "string" && typeof p.kind === "string";
+    default:
+      return true; // a part type from a newer build: kept as it is, renderers show unknown types as JSON
+  }
+}
+
 /**
  * A stored thread is data from outside the process (another tab, an older build, a hand edit). Keep what has the shape the client
- * reads (an id, a role, parts that are objects with a type) and drop the rest, so one bad entry costs that message and not the
+ * reads (an id, a role, parts that are objects with a type and the fields that type needs) and drop the rest, so one bad entry costs that message and not the
  * thread's opening.
  */
 function wellFormed(messages: readonly unknown[]): Message[] {
@@ -54,8 +89,9 @@ function wellFormed(messages: readonly unknown[]): Message[] {
   for (const raw of messages) {
     const m = raw as Partial<Message> | null;
     if (!m || typeof m !== "object" || typeof m.id !== "string" || typeof m.role !== "string" || !Array.isArray(m.parts)) continue;
-    const parts = m.parts.filter((p) => p !== null && typeof p === "object" && typeof (p as { type?: unknown }).type === "string");
-    out.push(parts.length === m.parts.length ? (m as Message) : ({ ...m, parts } as Message));
+    const parts = m.parts.filter(partReadable);
+    const parentOk = m.parentId === undefined || m.parentId === null || typeof m.parentId === "string";
+    out.push(parts.length === m.parts.length && parentOk ? (m as Message) : ({ ...m, parts, ...(parentOk ? {} : { parentId: null }) } as Message));
   }
   return out;
 }
