@@ -112,8 +112,7 @@ const ticketSource: ContextSource = {
     const tickets = await db.openTicketsFor(vars.userId as string);
     if (!tickets.length) return {};      // contribute nothing, cost nothing
 
-    const text = tickets.map((t) => `- ${t.id}: ${t.subject}`).join("
-");
+    const text = tickets.map((t) => `- ${t.id}: ${t.subject}`).join("\n");
     return {
       layers: [{
         id: "open-tickets",
