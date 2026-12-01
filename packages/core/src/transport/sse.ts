@@ -65,8 +65,8 @@ export class SSEDecoder {
         if (!value.includes("\0")) this.id = value;
         break;
       case "retry": {
-        const n = Number(value);
-        if (Number.isInteger(n)) this.retry = n;
+        // ASCII digits only, as the spec has it: Number() also reads "", "0x10", "1e3" and "-5".
+        if (/^[0-9]+$/.test(value)) this.retry = Number(value);
         break;
       }
       default:

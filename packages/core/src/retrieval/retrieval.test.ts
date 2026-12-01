@@ -88,4 +88,35 @@ describe("createRetrievalSource", () => {
     await builder.build({ messages: [userMessage("hi")], vars: {} });
     expect(called).toBe(0);
   });
+
+  it("reads what a retriever returns as data: a reply that is not a list is no hits, a hit with no text is left out", async () => {
+    const run = async (hits: unknown) => {
+      const source = createRetrievalSource({ retrieve: async () => hits as never });
+      const builder = new ContextBuilder({ identity: "T.", contextWindow: 32_000, sources: [source] });
+      return builder.build({ messages: [userMessage("what is the refund policy here?")], vars: {} });
+    };
+    for (const bad of [null, undefined, {}, "x", 5, { hits: [] }]) {
+      const context = await run(bad);
+      expect(context.system).not.toContain("Reference material");
+      expect(context.trace.entries.some((e) => e.id === "retrieval" && e.status === "failed")).toBe(false);
+    }
+    const context = await run([
+      null,
+      7,
+      { id: "a" },
+      { id: "b", text: 5 },
+      { id: "c", text: "   " },
+      { id: 42, text: "kept by number id", title: { x: 1 }, score: "high" },
+      { text: "kept with no id", title: "Policy" },
+    ]);
+    expect(context.system).toContain("[1] 42\nkept by number id");
+    expect(context.system).toContain("[2] Policy\nkept with no id");
+    expect(context.system).not.toContain("[3]");
+  });
+
+  it("a document whose text is not a string is skipped by the keyword retriever", async () => {
+    const retriever = createKeywordRetriever([{ id: "bad", text: 5 as never }, null as never, { id: "ok", text: "refund policy text" }]);
+    const hits = await retriever.retrieve("refund policy");
+    expect(hits.map((h) => h.id)).toEqual(["ok#0"]);
+  });
 });

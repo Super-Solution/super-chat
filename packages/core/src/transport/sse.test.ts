@@ -74,6 +74,13 @@ describe("parseSSE", () => {
     expect(events[0]?.data).toBe(" two-spaces");
   });
 
+  it("reads retry only when it is ASCII digits, as the spec has it", async () => {
+    const retryOf = async (value: string) => (await collect(parseSSE(streamOf([`retry:${value}\ndata: x\n\n`]))))[0]!.retry;
+    expect(await retryOf("3000")).toBe(3000);
+    expect(await retryOf(" 5")).toBe(5);
+    for (const bad of ["", "-5", "1.5", "1e3", "0x10", "12x", " ", "٣"]) expect(await retryOf(bad)).toBeUndefined();
+  });
+
   it("flushes a trailing event with no final blank line", async () => {
     const events = await collect(parseSSE(streamOf(["data: last\n"])));
     expect(events[0]?.data).toBe("last");

@@ -41,13 +41,38 @@ export type RetrievalSourceOptions = {
   minQueryLength?: number;
 };
 
+/**
+ * A retriever is usually a thin wrapper over a vendor's reply, so what it returns is read as data: not a list is no
+ * hits, and a hit with no text (or a text that is not a string) is left out instead of ending the whole turn's
+ * evidence layer. Ids and labels that are not strings are dropped; a missing id becomes its position.
+ */
+function readable(hits: unknown): RetrievedChunk[] {
+  if (!Array.isArray(hits)) return [];
+  const out: RetrievedChunk[] = [];
+  for (const h of hits as unknown[]) {
+    if (typeof h !== "object" || h === null) continue;
+    const c = h as Record<string, unknown>;
+    if (typeof c.text !== "string" || !c.text.trim()) continue;
+    const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+    out.push({
+      id: str(c.id) ?? (typeof c.id === "number" ? String(c.id) : `hit-${out.length + 1}`),
+      text: c.text,
+      ...(str(c.source) ? { source: str(c.source)! } : {}),
+      ...(str(c.title) ? { title: str(c.title)! } : {}),
+      ...(str(c.uri) ? { uri: str(c.uri)! } : {}),
+      ...(typeof c.score === "number" && Number.isFinite(c.score) ? { score: c.score } : {}),
+    });
+  }
+  return out;
+}
+
 /** Plug a retriever into context assembly as a cited-evidence layer. */
 export function createRetrievalSource(retriever: Retriever, opts: RetrievalSourceOptions = {}): ContextSource {
   return {
     id: opts.id ?? "retrieval",
     async run({ query, vars, signal }) {
       if (query.trim().length < (opts.minQueryLength ?? 8)) return {};
-      const chunks = (await retriever.retrieve(query, { limit: opts.limit ?? 5, signal, vars })).slice(
+      const chunks = readable(await retriever.retrieve(query, { limit: opts.limit ?? 5, signal, vars })).slice(
         0,
         opts.limit ?? 5,
       );
@@ -88,6 +113,7 @@ export type RetrievalDoc = { id: string; text: string; title?: string; source?: 
 export function createKeywordRetriever(docs: readonly RetrievalDoc[]): Retriever {
   type Chunk = RetrievedChunk & { terms: Set<string>; idx: number };
   const chunks: Chunk[] = docs
+    .filter((doc) => typeof doc === "object" && doc !== null && typeof doc.text === "string")
     .flatMap((doc) =>
       doc.text
         .split(/\n\s*\n/)
