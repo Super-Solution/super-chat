@@ -53,7 +53,7 @@ import {
 import { Orb } from "./agent/Orb.js";
 import { Thinking } from "./agent/Thinking.js";
 import { formatBytes, useLabels, type Labels } from "./labels.js";
-import { describeCall } from "./tool-display.js";
+import { describeCall, previewJson } from "./tool-display.js";
 import { EmptyThread, type Suggestion } from "./Suggestions.js";
 
 function partsOf(message: Message) {
@@ -592,10 +592,10 @@ function ToolActivity({
         ) : null}
         {open ? (
           <>
-            {c.input !== undefined ? <pre className="sc-pre sc-pre--sm">{JSON.stringify(c.input, null, 2)}</pre> : null}
+            {c.input !== undefined ? <pre className="sc-pre sc-pre--sm">{previewJson(c.input)}</pre> : null}
             {result ? (
               <pre className="sc-pre sc-pre--sm">
-                {JSON.stringify(isCardCarrier(result.output) ? { ...result.output, $card: "[card]" } : result.output, null, 2).slice(0, 1200)}
+                {previewJson(isCardCarrier(result.output) ? { ...result.output, $card: "[card]" } : result.output).slice(0, 1200)}
               </pre>
             ) : null}
           </>
