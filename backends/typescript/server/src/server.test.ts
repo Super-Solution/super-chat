@@ -132,7 +132,7 @@ describe("createProxyHandler", () => {
   it("appends query params for job polling", async () => {
     const upstream = okUpstream();
     await createProxyHandler(config(upstream as never))(
-      envelope({ path: "/responses/resp_1", method: "GET", query: { stream: true, starting_after: 12 } }),
+      envelope({ path: "/responses/resp_1", method: "GET", body: undefined, query: { stream: true, starting_after: 12 } }),
     );
 
     const [url] = upstream.mock.calls[0] as unknown as [string];
@@ -150,13 +150,13 @@ describe("createProxyHandler", () => {
     };
     const post = await createProxyHandler(cfg)(envelope({ path: "/files" }));
     expect(post.status).toBe(200);
-    const get = await createProxyHandler(cfg)(envelope({ path: "/files", method: "GET" }));
+    const get = await createProxyHandler(cfg)(envelope({ path: "/files", method: "GET", body: undefined }));
     expect(get.status).toBe(403);
   });
 
   it("matches any method for an entry without a prefix", async () => {
     const upstream = okUpstream();
-    const res = await createProxyHandler(config(upstream as never))(envelope({ path: "/responses/resp_1", method: "GET" }));
+    const res = await createProxyHandler(config(upstream as never))(envelope({ path: "/responses/resp_1", method: "GET", body: undefined }));
     expect(res.status).toBe(200);
   });
 
@@ -216,7 +216,7 @@ describe("createProxyHandler", () => {
         },
       },
       fetchImpl: upstream as never,
-    })(envelope({ provider: "intranet", path: "/api/records/rec-1/document", method: "GET" }));
+    })(envelope({ provider: "intranet", path: "/api/records/rec-1/document", method: "GET", body: undefined }));
 
     const [url, init] = upstream.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://intranet.example/api/records/rec-1/document");
@@ -276,6 +276,44 @@ describe("createProxyHandler request bodies", () => {
     const res = await handle(new Request("http://app.local/api/agent", { method: "POST", body: stream, duplex: "half" } as RequestInit));
     expect(res.status).toBe(413);
     expect(pulled).toBeLessThan(20);
+  });
+});
+
+describe("createProxyHandler envelope mistakes", () => {
+  const config = (fetchImpl: typeof fetch) => ({
+    providers: { openai: { baseUrl: "https://api.openai.com/v1", apiKey: "sk-test", allowPaths: ["/responses", "/responses/*"] } },
+    fetchImpl,
+    onRequest: vi.fn(),
+  });
+
+  it.each([
+    ["a GET with a body", { method: "GET", path: "/responses/r1", body: { a: 1 } }],
+    ["a header value with a line break", { headers: { "x-a": "b\r\nx-evil: 1" } }],
+    ["a header name with a space", { headers: { "x a": "b" } }],
+    ["a header value that is not text", { headers: { "x-a": { z: 1 } } }],
+    ["a header value outside Latin-1", { headers: { "x-a": "é😀" } }],
+    ["headers that are not an object", { headers: "abc" }],
+    ["a query that is text", { query: "abc" }],
+    ["a query value that is an object", { query: { a: { b: 1 } } }],
+    ["multipart fields that are text", { body: { kind: "multipart", fields: "abc", files: [] } }],
+    ["a multipart file without a name", { body: { kind: "multipart", files: [{ data: "aGk=" }] } }],
+  ])("answers 400 for %s, never reaches the provider and is not metered as an upstream failure", async (_name, over) => {
+    const upstream = okUpstream();
+    const cfg = config(upstream as never);
+    const res = await createProxyHandler(cfg)(envelope(over));
+    expect(res.status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+    expect(cfg.onRequest).not.toHaveBeenCalled();
+  });
+
+  it("still forwards a GET that sends no body (or a null one) and a query of text, numbers and booleans", async () => {
+    const upstream = okUpstream();
+    const handle = createProxyHandler(config(upstream as never));
+    expect((await handle(envelope({ method: "GET", path: "/responses/r1", body: undefined, query: { a: "x", n: 2, b: true, z: null } }))).status).toBe(200);
+    expect((await handle(envelope({ method: "GET", path: "/responses/r1", body: null }))).status).toBe(200);
+    const [, init] = (upstream.mock.calls[1] as unknown as [string, RequestInit])
+    expect(init.body).toBeUndefined();
+    expect((upstream.mock.calls[0] as unknown as [string])[0]).toBe("https://api.openai.com/v1/responses/r1?a=x&n=2&b=true");
   });
 });
 

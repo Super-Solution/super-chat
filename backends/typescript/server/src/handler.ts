@@ -144,6 +144,40 @@ const isSerializedMultipart = (b: unknown): b is SerializedMultipartBody =>
   Array.isArray((b as { files?: unknown }).files) &&
   (b as { files: { data?: unknown }[] }).files.every((f) => typeof f?.data === "string");
 
+// `fetch` refuses a body on these.
+const BODYLESS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+// A header value is a byte string: tab, printable ASCII and Latin-1. A line break would split the header.
+const HEADER_VALUE = /^[\t\u0020-\u007e\u0080-\u00ff]*$/;
+
+/**
+ * What in an envelope `fetch` would refuse (or quietly mangle: an object header became "[object Object]", a text
+ * `query` became `?0=a&1=b`). That is the client's mistake, so it is a 400 and is not metered as an upstream failure.
+ */
+function envelopeMistake(envelope: { method: string; headers?: unknown; query?: unknown; body?: unknown }): string | null {
+  const { headers, query } = envelope;
+  if (headers !== undefined && headers !== null) {
+    if (!isRecord(headers)) return "headers must be an object of header names to text.";
+    for (const [name, value] of Object.entries(headers)) {
+      if (!HEADER_NAME.test(name) || typeof value !== "string" || !HEADER_VALUE.test(value)) {
+        return `Header "${name.slice(0, 64)}" is not valid: a header name is a token and its value is text without line breaks.`;
+      }
+    }
+  }
+  if (query !== undefined && query !== null) {
+    if (!isRecord(query)) return "query must be an object.";
+    for (const [name, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+        return `Query "${name.slice(0, 64)}" must be text, a number or a boolean.`;
+      }
+    }
+  }
+  if (BODYLESS.has(envelope.method) && envelope.body !== undefined && envelope.body !== null) {
+    return `${envelope.method} cannot carry a body.`;
+  }
+  return null;
+}
+
 const json = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
@@ -198,6 +232,9 @@ export function createProxyHandler(config: ProxyHandlerConfig) {
       if (verdict === false) return json({ error: { message: "Not authorized." } }, 401);
     }
 
+    const mistake = envelopeMistake(envelope);
+    if (mistake) return json({ error: { message: mistake } }, 400);
+
     const url = new URL(`${provider.baseUrl.replace(/\/$/, "")}${path}`);
     for (const [k, v] of Object.entries(envelope.query ?? {})) {
       if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
@@ -237,6 +274,14 @@ export function createProxyHandler(config: ProxyHandlerConfig) {
     if (isSerializedMultipart(envelope.body)) {
       // Rebuild the FormData the client couldn't send through the JSON
       // envelope. No content-type — fetch supplies the multipart boundary.
+      const parts = envelope.body as { fields?: unknown; files: { field?: unknown; filename?: unknown; mediaType?: unknown }[] };
+      const fieldsOk = parts.fields === undefined || (isRecord(parts.fields) && Object.values(parts.fields).every((v) => typeof v === "string"));
+      const filesOk = parts.files.every(
+        (f) => typeof f === "object" && f !== null && typeof f.field === "string" && typeof f.filename === "string" && (f.mediaType === undefined || typeof f.mediaType === "string"),
+      );
+      if (!fieldsOk || !filesOk) {
+        return json({ error: { message: "A multipart body needs text fields and files that each have a field name and a filename." } }, 400);
+      }
       const form = new FormData();
       for (const [k, v] of Object.entries(envelope.body.fields ?? {})) form.set(k, v);
       for (const f of envelope.body.files) {
@@ -249,7 +294,7 @@ export function createProxyHandler(config: ProxyHandlerConfig) {
         form.set(f.field, new Blob([bytes as BlobPart], f.mediaType ? { type: f.mediaType } : {}), f.filename);
       }
       body = form;
-    } else if (envelope.body !== undefined) {
+    } else if (envelope.body !== undefined && !BODYLESS.has(envelope.method)) {
       headers["content-type"] = "application/json";
       body = JSON.stringify(envelope.body);
     }
