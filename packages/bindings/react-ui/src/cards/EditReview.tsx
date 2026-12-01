@@ -77,7 +77,7 @@ export function EditReviewCardView({ spec, card, respond, answered }: CardRender
                 <span className="sc-hunk__where sc-mono">block {hunk.block}</span>
               </label>
               <div className="sc-hunk__body sc-mono">
-                {hunk.removed.map((line, i) => (
+                {(hunk.removed ?? []).map((line, i) => (
                   <div key={`r${i}`} className="sc-hunk__line sc-hunk__line--del">
                     {/* The sign is a second, non-colour signal — the rule every
                         tone in this kit follows, and the one that matters most
@@ -88,7 +88,7 @@ export function EditReviewCardView({ spec, card, respond, answered }: CardRender
                     <span className="sc-hunk__text">{line || " "}</span>
                   </div>
                 ))}
-                {hunk.added.map((line, i) => (
+                {(hunk.added ?? []).map((line, i) => (
                   <div key={`a${i}`} className="sc-hunk__line sc-hunk__line--add">
                     <span className="sc-hunk__sign" aria-hidden>
                       +
@@ -96,7 +96,7 @@ export function EditReviewCardView({ spec, card, respond, answered }: CardRender
                     <span className="sc-hunk__text">{line || " "}</span>
                   </div>
                 ))}
-                {hunk.added.length === 0 ? <div className="sc-hunk__note">removed</div> : null}
+                {(hunk.added ?? []).length === 0 ? <div className="sc-hunk__note">removed</div> : null}
               </div>
             </li>
           );

@@ -20,7 +20,14 @@ export class MountController {
   attach(container: HTMLElement, spec: unknown, context: CardMountContext): void {
     this.detach();
     try {
-      this.handle = this.mount(container, spec, context);
+      const handle: unknown = this.mount(container, spec, context);
+      const usable = (h: unknown): h is RefHandle => typeof h === "object" && h !== null && typeof (h as RefHandle).update === "function" && typeof (h as RefHandle).destroy === "function";
+      if (usable(handle)) this.handle = handle;
+      else {
+        // An async mount (a Promise), or one that returns nothing, would otherwise fail on every update and again on destroy.
+        const promise = typeof (handle as { then?: unknown } | null)?.then === "function";
+        this.onError(new TypeError(promise ? "A card mount must return its handle, not a Promise: mount synchronously and load in the background." : "A card mount must return { update, destroy }."));
+      }
     } catch (error) {
       this.onError(error);
     }

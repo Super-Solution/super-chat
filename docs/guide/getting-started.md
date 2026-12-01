@@ -6,10 +6,11 @@ answers with a card — wired the way a real host wires it, not a toy loop.
 ## Install
 
 ```bash
-pnpm add @supersolutions/super-chat-core @supersolutions/super-chat-react @supersolutions/super-chat-ui
+pnpm add @supersolutions/super-chat-core @supersolutions/super-chat-client @supersolutions/super-chat-react @supersolutions/super-chat-ui
+pnpm add @supersolutions/super-chat-server   # the proxy route in step 1 (your server only)
 ```
 
-`core` is isomorphic and has no React and no LLM SDK dependency. `react` and `ui`
+`core` is isomorphic and has no React and no LLM SDK dependency. `client`, `react` and `ui`
 are additive — a server-side or CLI host installs `core` alone.
 
 ```ts
@@ -153,7 +154,8 @@ re-render on every streamed token.
 
 ```tsx
 "use client";
-import { AgentClient, AgentProvider } from "@supersolutions/super-chat-react";
+import { AgentClient } from "@supersolutions/super-chat-client";
+import { AgentProvider } from "@supersolutions/super-chat-react";
 import { BUILTIN_RENDERERS, CardRendererProvider, Composer, Thread } from "@supersolutions/super-chat-ui";
 import { contextBuilder, provider, tools } from "@/agent/setup";
 import { useMemo } from "react";
@@ -181,6 +183,22 @@ export default function Chat() {
 `CardRendererProvider` is not optional decoration: it is what guarantees every
 card kind the model can emit has somewhere to render. Pass `BUILTIN_RENDERERS`
 and override individual kinds by key — see [`cards/index.ts`](../../packages/bindings/react-ui/src/cards/index.ts).
+
+### Run settings
+
+`AgentClient` takes the whole `RunConfig` of `runAgent` (the same fields reach the model whether a host calls the client or the loop directly), so a React host gets no less control than a server. Beyond the required `provider`, `model`, `contextBuilder`, `tools` and `toolResolution`:
+
+| setting | what it does |
+| --- | --- |
+| `maxSteps`, `stopWhen` | bound the model-and-tool loop |
+| `temperature`, `topP`, `stopSequences`, `maxOutputTokens`, `reasoning` | passed to the model as given |
+| `toolChoice`, `responseFormat` | force a tool or a structured answer |
+| `providerTools` | provider-hosted tools (web search, code interpreter), keyed by provider id |
+| `providerOptions` | the per-provider escape hatch, keyed by provider id |
+| `toolTimeoutMs` | how long one tool call may run |
+| `useServerHistory` | chain through the provider's stored response instead of resending history, when the provider supports it (fewer input tokens on long tool loops) |
+| `onHostTool` | runs a tool that has no `execute` (browser-side capabilities) |
+| `initialMessages`, `initialHeadId` | hydrate the client from a saved thread: a plain list or a `parentId` tree, and the active branch's leaf (default: the last message) |
 
 ## Where to go next
 

@@ -53,9 +53,17 @@ export function createLocalFileStore(key = "superchat:files"): FileStore {
     try {
       const raw = globalThis.localStorage?.getItem(key) ?? null;
       const parsed = raw ? (JSON.parse(raw) as unknown) : {};
-      return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, StoredFile>) : {};
+      // No prototype, so an id like "__proto__" is an ordinary key; and only entries shaped like a file are kept.
+      const all: Record<string, StoredFile> = Object.create(null);
+      if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+        for (const [id, file] of Object.entries(parsed)) {
+          const f = file as Partial<StoredFile> | null;
+          if (f && typeof f === "object" && f.ref && typeof f.ref.id === "string" && typeof f.createdAt === "number") all[id] = f as StoredFile;
+        }
+      }
+      return all;
     } catch {
-      return {};
+      return Object.create(null);
     }
   };
   const write = (all: Record<string, StoredFile>) => {

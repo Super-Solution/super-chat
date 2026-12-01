@@ -37,3 +37,12 @@ describe("Thinking labels", () => {
     expect(html).toContain("展開或收合思考過程");
   });
 });
+
+describe("Thinking button name", () => {
+  it("starts with the words on screen, then says what the button does (label in name)", () => {
+    const html = renderToString(<Thinking text="Considering." elapsedMs={3000} />);
+    const name = /aria-label="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(name).toBe("Thought for 3s. Toggle thought");
+  });
+});
+

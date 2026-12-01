@@ -11,7 +11,7 @@
 // whose `rows` is a string is a crash, so that is what we reject.
 
 import { estimateJsonTokens } from "../tokens/estimate.js";
-import { check, failed, isObj, type CardKindDefinition, type CardValidation } from "./registry.js";
+import { check, failed, isObj, shapeError, type CardKindDefinition, type CardValidation } from "./registry.js";
 import type { CardSpec } from "./types.js";
 
 const ok: CardValidation = { ok: true };
@@ -1059,33 +1059,49 @@ export const confirmCard: CardKindDefinition = {
   },
 };
 
+/**
+ * The card's own checks, then its declared types: a validator that reads only the fields it names let `rows: [null]`
+ * or `detail: {}` through to a renderer that threw, so the model never heard about it.
+ */
+// Called as `/* @__PURE__ */ typed(x)` below: a bare call at load time would keep every card definition in a bundle that only
+// wanted a Markdown renderer or `runAgent` (the size gate catches it).
+const typed = (def: CardKindDefinition): CardKindDefinition => ({
+  ...def,
+  validate(spec) {
+    const own = def.validate(spec);
+    if (!own.ok) return own;
+    const wrong = shapeError(spec, def.schema, def.kind);
+    return wrong ? { ok: false, error: wrong, expected: "the types in the card's schema" } : own;
+  },
+});
+
 export const BUILTIN_CARDS: CardKindDefinition[] = [
   // structured data
-  tableCard,
-  statsCard,
-  comparisonCard,
-  keyValueCard,
-  treeCard,
+  /* @__PURE__ */ typed(tableCard),
+  /* @__PURE__ */ typed(statsCard),
+  /* @__PURE__ */ typed(comparisonCard),
+  /* @__PURE__ */ typed(keyValueCard),
+  /* @__PURE__ */ typed(treeCard),
   // quantitative shape
-  chartCard,
-  funnelCard,
-  gaugeCard,
+  /* @__PURE__ */ typed(chartCard),
+  /* @__PURE__ */ typed(funnelCard),
+  /* @__PURE__ */ typed(gaugeCard),
   // sequence and state
-  timelineCard,
-  progressCard,
-  checklistCard,
+  /* @__PURE__ */ typed(timelineCard),
+  /* @__PURE__ */ typed(progressCard),
+  /* @__PURE__ */ typed(checklistCard),
   // prose and evidence
-  markdownCard,
-  documentCard,
-  calloutCard,
-  citationsCard,
-  codeCard,
-  diffCard,
-  mediaCard,
+  /* @__PURE__ */ typed(markdownCard),
+  /* @__PURE__ */ typed(documentCard),
+  /* @__PURE__ */ typed(calloutCard),
+  /* @__PURE__ */ typed(citationsCard),
+  /* @__PURE__ */ typed(codeCard),
+  /* @__PURE__ */ typed(diffCard),
+  /* @__PURE__ */ typed(mediaCard),
   // interactive — these ask the user and pause the run
-  choiceCard,
-  formCard,
-  confirmCard,
-  editReviewCard,
-  emailCard,
+  /* @__PURE__ */ typed(choiceCard),
+  /* @__PURE__ */ typed(formCard),
+  /* @__PURE__ */ typed(confirmCard),
+  /* @__PURE__ */ typed(editReviewCard),
+  /* @__PURE__ */ typed(emailCard),
 ];

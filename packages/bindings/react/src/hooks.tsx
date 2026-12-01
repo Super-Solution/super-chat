@@ -31,6 +31,7 @@ import {
   type ToolDefinition,
 } from "@supersolutions/super-chat-core";
 import { AgentClient, type AgentClientConfig, type ThreadState } from "@supersolutions/super-chat-client";
+import { newestOnly } from "./latest.js";
 
 const AgentContext = /* @__PURE__ */ createContext<AgentClient | null>(null);
 
@@ -439,9 +440,15 @@ export function useThreadList(): {
   const status = useAgentState((s) => s.status);
   const [threads, setThreads] = useState<ThreadMeta[]>([]);
 
-  const refresh = useCallback(async () => {
-    const store = client.getConfig().threadStore;
-    setThreads(store ? await store.list() : []);
+  const refresh = useMemo(() => {
+    const list = newestOnly(async () => {
+      const store = client.getConfig().threadStore;
+      return store ? await store.list() : [];
+    });
+    return async () => {
+      const found = await list();
+      if (found) setThreads(found);
+    };
   }, [client]);
 
   useEffect(() => {
@@ -452,7 +459,8 @@ export function useThreadList(): {
     // turn for no reason — only the terminal statuses actually change what a
     // save just wrote.
     if (status === "running" || status === "awaiting-user") return;
-    void refresh();
+    // A store that fails to list leaves the picker as it was; it is not an unhandled rejection of the page.
+    refresh().catch(() => {});
   }, [refresh, activeId, status]);
 
   return useMemo(

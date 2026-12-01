@@ -254,3 +254,32 @@ describe("McpClient", () => {
     expect(seenSignal?.aborted).toBe(true);
   });
 });
+
+describe("a server that sends the wrong shapes", () => {
+  it("keeps only the tools, descriptions and schemas that have the shape, and survives a null result", async () => {
+    const { transport } = mcpTransport({
+      initialize: () => ({ result: { serverInfo: { name: 5 } } }),
+      "tools/list": () => ({
+        result: {
+          tools: [null, 3, { name: "" }, { name: "a", description: ["x"], inputSchema: true }, { name: "b", description: "d", inputSchema: { type: "object" } }],
+        },
+      }),
+      "tools/call": () => ({ result: null }),
+    });
+    const client = new McpClient({ transport });
+    expect((await client.connect()).serverInfo).toEqual({ name: "unknown" });
+    expect(await client.listTools()).toEqual([
+      { name: "a", inputSchema: { type: "object" } },
+      { name: "b", description: "d", inputSchema: { type: "object" } },
+    ]);
+    expect(await client.callTool("a", {})).toEqual({ content: [{ type: "text", text: "The MCP server sent no result." }], isError: true });
+  });
+  it("a list of content with null entries, a text that is not a string or a resource with no body is skipped, not a TypeError", async () => {
+    const { mapMcpResult } = await import("./import.js");
+    expect(
+      mapMcpResult({ content: [null, { type: "text", text: 5 }, { type: "resource" }, { type: "text", text: "ok" }] } as never),
+    ).toEqual({ output: "ok" });
+    expect(mapMcpResult({ content: "x" } as never)).toEqual({ output: null });
+    expect(mapMcpResult({ isError: true, content: [{ type: "text" }] } as never)).toEqual({ output: { error: "MCP tool failed." }, failure: "execution-error" });
+  });
+});

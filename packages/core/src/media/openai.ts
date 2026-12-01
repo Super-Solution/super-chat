@@ -2,6 +2,7 @@
 // same implementation works against official OpenAI, oneAPI, or a server proxy.
 
 import { nextId } from "../content/parts.js";
+import { readObject, text } from "../providers/shared.js";
 import { errorFromResponse } from "../transport/retry.js";
 import type { Transport } from "../transport/types.js";
 import type { GeneratedMedia, ImageGenerationRequest, MediaProvider } from "./types.js";
@@ -61,20 +62,26 @@ export function createOpenAIImageProvider(config: OpenAIImageProviderConfig): Me
         signal: opts?.signal,
       });
       if (!res.ok) throw await errorFromResponse(res, id);
-      const json = (await res.json()) as ImageGenerationResponse;
-      if (!json.data?.length) throw new Error(`Provider "${id}" returned no generated images.`);
-      const createdAt = (json.created ?? Math.floor(Date.now() / 1000)) * 1000;
+      const json = (await readObject(res, id)) as ImageGenerationResponse;
+      const items: unknown[] = Array.isArray(json.data) ? json.data : [];
+      if (!items.length) throw new Error(`Provider "${id}" returned no generated images.`);
+      const created = typeof json.created === "number" && Number.isFinite(json.created) && json.created >= 0 ? json.created : Math.floor(Date.now() / 1000);
+      const createdAt = created * 1000;
       const dimensions = dimensionsFromSize(req.size);
-      return json.data.map((item) => {
-        if (!item.url && !item.b64_json) throw new Error(`Provider "${id}" returned an image without url or b64_json.`);
+      return items.map((entry) => {
+        const item = (typeof entry === "object" && entry !== null ? entry : {}) as Record<string, unknown>;
+        const url = text(item.url) || undefined;
+        const b64 = text(item.b64_json) || undefined;
+        const revisedPrompt = text(item.revised_prompt);
+        if (!url && !b64) throw new Error(`Provider "${id}" returned an image without url or b64_json.`);
         return {
           id: nextId("media"),
           kind: "image" as const,
-          source: item.url ? { kind: "url" as const, url: item.url } : { kind: "base64" as const, data: item.b64_json! },
+          source: url ? { kind: "url" as const, url } : { kind: "base64" as const, data: b64! },
           mediaType: "image/png",
           provider: id,
           ...(req.model ?? config.defaultModel ? { model: req.model ?? config.defaultModel } : {}),
-          ...(item.revised_prompt ? { revisedPrompt: item.revised_prompt } : {}),
+          ...(revisedPrompt ? { revisedPrompt } : {}),
           ...(dimensions ?? {}),
           createdAt,
         };

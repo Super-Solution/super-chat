@@ -109,7 +109,7 @@ export default function SkillsPanel() {
             {scored.map(({ skill, score, reason, sections }) => {
               const enters = skill.mode === "always" || (skill.mode === "matched" && score >= 1.5);
               return (
-                <tr key={skill.id} style={{ opacity: enters ? 1 : 0.5 }}>
+                <tr key={skill.id} className={enters ? undefined : "dev__row--off"}>
                   <td>
                     <code className="sc-mono">{skill.id}</code>
                     {sections.length ? <div className="sc-muted" style={{ fontSize: 11 }}>+ {sections.map((s) => s.id).join(", ")}</div> : null}
@@ -187,7 +187,7 @@ export default function SkillsPanel() {
             </div>
             <div className="dev__preview">
               <div className="dev__spec-label">system</div>
-              <pre className="sc-pre dev__code" style={{ maxHeight: 460 }}>
+              <pre tabIndex={0} className="sc-pre dev__code" style={{ maxHeight: 460 }}>
                 {built.system}
               </pre>
             </div>

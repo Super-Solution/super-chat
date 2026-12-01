@@ -163,6 +163,27 @@ describe("plugin tools", () => {
     expect(install(withTools([tool("a b", { authority: "read" })])).report.refusedTools).toEqual([{ name: "a b", reason: "invalid-name" }]);
   });
 
+  it("refuses a tool whose description is not text or that has nothing to run", () => {
+    expect(install(withTools([tool("t", { authority: "read", description: 5 })])).report.refusedTools).toEqual([{ name: "t", reason: "invalid-description" }]);
+    expect(install(withTools([tool("t", { authority: "read", description: undefined })])).report.refusedTools).toEqual([{ name: "t", reason: "invalid-description" }]);
+    expect(install(withTools([tool("t", { authority: "read", run: undefined })])).report.refusedTools).toEqual([{ name: "t", reason: "invalid-run" }]);
+    expect(install(withTools([tool("t", { authority: "read", run: "x" })])).report.refusedTools).toEqual([{ name: "t", reason: "invalid-run" }]);
+  });
+
+  it("refuses entries that are not tools, and lists that are not lists, without a TypeError", () => {
+    const good = tool("ok", { authority: "read" });
+    const hostile = (extra: object) => ({ ...withTools([good]), ...extra }) as unknown as ChatPlugin;
+    const { report, tools } = install(hostile({ tools: [null, 5, "x", [], good] }));
+    expect(report.tools).toEqual(["ok"]);
+    expect(report.refusedTools.map((r) => r.reason)).toEqual(["invalid-name", "invalid-name", "invalid-name", "invalid-name"]);
+    expect(tools.has("ok")).toBe(true);
+    const bare = installChatPlugin(new CardRegistry(BUILTIN_CARDS), { ...withTools([]), tools: [null] } as unknown as ChatPlugin, { tools: new ToolRegistry() });
+    expect(bare.refusedTools).toEqual([{ name: "null", reason: "invalid-name" }]);
+    for (const extra of [{ tools: {} }, { tools: "abc" }, { cardKinds: null }, { cardKinds: [null] }, { cardKinds: [5] }, { cardKinds: [{ kind: 3 }] }]) {
+      expect(() => installChatPlugin(new CardRegistry(BUILTIN_CARDS), hostile(extra))).toThrow(PluginInstallError);
+    }
+  });
+
   it("installs cards but no tools when no tool registry is given", () => {
     const cards = new CardRegistry(BUILTIN_CARDS);
     const report = installChatPlugin(cards, withTools([tool("t", { authority: "read" })]));
@@ -289,5 +310,22 @@ describe("plugin tools", () => {
     const { report } = install(plugin);
     expect(report.panelKinds).toEqual([EDITOR_CARD_KIND]);
     expect(report.unsupportedSurfaces).toEqual([]);
+  });
+});
+
+describe("MountController with a mount that returns no handle", () => {
+  it("reports it once at attach and stays detached, instead of failing on every update", async () => {
+    for (const bad of [null, undefined, 5, {}, { update() {} }, Promise.resolve({ update() {}, destroy() {} })]) {
+      const errors: unknown[] = [];
+      const c = new MountController((() => bad) as never, (e) => errors.push(e));
+      c.attach(container, {}, ctx);
+      c.update({}, ctx);
+      c.detach();
+      expect(c.attached).toBe(false);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toBeInstanceOf(TypeError);
+    }
+    const c = new MountController((() => Promise.resolve(handle())) as never, () => {});
+    c.attach(container, {}, ctx);
   });
 });

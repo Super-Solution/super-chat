@@ -62,10 +62,16 @@ export function TableCardView({ spec, partial }: CardRendererProps<TableCard>) {
       const bv = b[sortBy];
       // Numeric when both sides are numeric, lexical otherwise — a mixed column
       // sorted purely as strings puts "10" before "9".
-      const an = Number(av);
-      const bn = Number(bv);
+      // A missing or empty cell sorts last in either direction: as a number it would be a 0 and sit among the real zeros.
+      const emptyA = av == null || (typeof av === "string" && av.trim() === "");
+      const emptyB = bv == null || (typeof bv === "string" && bv.trim() === "");
+      if (emptyA || emptyB) return emptyA && emptyB ? 0 : emptyA ? 1 : -1;
+      const an = typeof av === "number" ? av : typeof av === "string" ? Number(av) : Number.NaN;
+      const bn = typeof bv === "number" ? bv : typeof bv === "string" ? Number(bv) : Number.NaN;
       const cmp =
-        Number.isFinite(an) && Number.isFinite(bn) ? an - bn : String(av ?? "").localeCompare(String(bv ?? ""));
+        Number.isFinite(an) && Number.isFinite(bn)
+          ? an - bn
+          : (typeof av === "object" ? JSON.stringify(av) : String(av)).localeCompare(typeof bv === "object" ? JSON.stringify(bv) : String(bv));
       return sortDir === "asc" ? cmp : -cmp;
     });
   }, [spec.rows, sortBy, sortDir]);
@@ -102,7 +108,7 @@ export function TableCardView({ spec, partial }: CardRendererProps<TableCard>) {
   return (
     <div className="sc-card">
       {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <div className="sc-table-wrap">
+      <div className="sc-table-wrap" tabIndex={0}>
         <table className="sc-table">
           <thead>
             <tr>
@@ -357,7 +363,7 @@ const CODE_EXT: Record<string, string> = {
 
 function codeFilename(spec: CodeCard): string {
   if (spec.filename) return spec.filename;
-  const ext = (spec.language && CODE_EXT[spec.language.toLowerCase()]) || "txt";
+  const ext = (spec.language && Object.hasOwn(CODE_EXT, spec.language.toLowerCase()) && CODE_EXT[spec.language.toLowerCase()]) || "txt";
   return `snippet.${ext}`;
 }
 

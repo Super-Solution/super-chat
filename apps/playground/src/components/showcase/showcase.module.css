@@ -10,16 +10,17 @@
 .pause {
   min-height: 36px;
   padding: 0 14px;
-  border: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.14);
+  /* Darkening, not lightening: white text on a lightened accent backdrop was 4.17:1 (WCAG AA wants 4.5). */
+  background: rgba(0, 0, 0, 0.22);
   color: inherit;
   font: 600 14px/20px inherit;
   cursor: pointer;
   transition: background-color var(--sc-dur-1) var(--sc-ease-out), color var(--sc-dur-1) var(--sc-ease-out);
 }
 .scenes button:hover,
-.pause:hover { background: rgba(255, 255, 255, 0.24); }
+.pause:hover { background: rgba(0, 0, 0, 0.34); }
 .scenes button[aria-pressed="true"] { background: #ffffff; color: #111113; }
 .pause { flex: none; background: transparent; }
 

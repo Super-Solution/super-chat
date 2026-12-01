@@ -11,6 +11,20 @@
 import { AgentError } from "../errors.js";
 import type { DocumentSnapshot, DocumentStore } from "./types.js";
 
+// A stored value is whatever a script, an older version or another tab left there: valid JSON of the wrong shape is
+// "that document is gone", not a document. Records have no prototype so an id like "__proto__" or "constructor"
+// (ids reach us from the model) is stored and found like any other, never the object's own members.
+const record = <T,>(): Record<string, T> => Object.create(null) as Record<string, T>;
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isSnapshot = (v: unknown): v is DocumentSnapshot =>
+  isRecord(v) &&
+  typeof v.id === "string" &&
+  typeof v.markdown === "string" &&
+  typeof v.title === "string" &&
+  typeof v.revision === "number" &&
+  Number.isFinite(v.revision) &&
+  typeof v.updatedAt === "number";
+
 /** Bounded so a long editing session cannot fill a storage quota. */
 const MAX_HISTORY = 20;
 
@@ -101,25 +115,47 @@ export function createMemoryDocumentStore(): DocumentStore {
 export function createLocalDocumentStore(key = "superchat:documents"): DocumentStore {
   type Persisted = { docs: Record<string, DocumentSnapshot>; past: Record<string, DocumentSnapshot[]> };
 
+  // What the browser refused to store (quota, private mode), kept for this page's life: a document the model was told
+  // it saved is still there to read, edit and undo, though a reload will not bring it back.
+  let refused: Persisted | null = null;
+  const copy = (all: Persisted): Persisted => ({ docs: Object.assign(record<DocumentSnapshot>(), all.docs), past: Object.assign(record<DocumentSnapshot[]>(), all.past) });
+
   const read = (): Persisted => {
+    if (refused) return copy(refused);
     try {
       const raw = globalThis.localStorage?.getItem(key) ?? null;
       const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-      if (typeof parsed !== "object" || parsed === null) return { docs: {}, past: {} };
-      const p = parsed as Partial<Persisted>;
-      return { docs: p.docs ?? {}, past: p.past ?? {} };
+      if (typeof parsed !== "object" || parsed === null) return { docs: record(), past: record() };
+      const p = parsed as { docs?: unknown; past?: unknown };
+      const docs = record<DocumentSnapshot>();
+      const past = record<DocumentSnapshot[]>();
+      if (isRecord(p.docs)) for (const [id, doc] of Object.entries(p.docs)) if (isSnapshot(doc)) docs[id] = doc;
+      if (isRecord(p.past)) {
+        for (const [id, list] of Object.entries(p.past)) if (Array.isArray(list)) past[id] = list.filter(isSnapshot);
+      }
+      return { docs, past };
     } catch {
-      return { docs: {}, past: {} };
+      return { docs: record(), past: record() };
     }
   };
 
   const write = (all: Persisted) => {
-    try {
-      globalThis.localStorage?.setItem(key, JSON.stringify(all));
-    } catch {
-      // Quota or private mode. A lost document is bad; a thrown exception in
-      // the middle of an approved edit is worse — the user already said yes.
+    const store = globalThis.localStorage;
+    if (!store) {
+      refused = all;
+      return;
     }
+    // The undo history is the heavy part and the least precious: when the whole does not fit, keep the documents.
+    for (const [attempt, history] of [[all, true], [{ docs: all.docs, past: record<DocumentSnapshot[]>() }, false]] as const) {
+      try {
+        store.setItem(key, JSON.stringify(attempt));
+        refused = history ? null : all;
+        return;
+      } catch {
+        // Quota or private mode: try the smaller write. Never throw in the middle of an approved edit.
+      }
+    }
+    refused = all;
   };
 
   return {

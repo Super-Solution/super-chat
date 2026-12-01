@@ -10,7 +10,7 @@
 import { AgentError, toAgentError } from "../../errors.js";
 import { errorFromResponse, withRetry } from "../../transport/retry.js";
 import type { RetryPolicy, Transport } from "../../transport/types.js";
-import { withDefaultTimeout } from "../shared.js";
+import { count, readObject, text, withDefaultTimeout } from "../shared.js";
 import type {
   CallOptions,
   FileUploadRequest,
@@ -167,13 +167,13 @@ export function createOpenAIProvider(config: OpenAIProviderConfig): Provider {
     parallelToolCalls: capabilities.parallelToolCalls,
   });
 
-  function resultFromResponses(r: ResponsesResponse): GenerateResult {
+  function resultFromResponses(r: ResponsesResponse, fallbackModel: string): GenerateResult {
     return {
       parts: partsFromResponses(r),
       finishReason: finishFromResponses(r),
       usage: usageFromResponses(r.usage),
-      responseId: r.id,
-      modelId: r.model,
+      responseId: text(r.id),
+      modelId: text(r.model) ?? fallbackModel,
       raw: r,
     };
   }
@@ -190,21 +190,24 @@ export function createOpenAIProvider(config: OpenAIProviderConfig): Provider {
 
       if (dialect === "responses") {
         const res = await call("/responses", { method: "POST", body: buildResponsesRequest(req, buildOpts()) }, opts);
-        const json = (await res.json()) as ResponsesResponse;
+        const json = (await readObject(res, id)) as ResponsesResponse;
         if (json.status === "failed" && json.error) {
-          throw new AgentError("unknown", json.error.message, { provider: id, detail: json.error });
+          const message = text((json.error as { message?: unknown }).message);
+          throw new AgentError("unknown", message ?? "The provider reported that the response failed.", { provider: id, detail: json.error });
         }
-        return resultFromResponses(json);
+        return resultFromResponses(json, req.model);
       }
 
       const res = await call("/chat/completions", { method: "POST", body: buildChatRequest(req, buildOpts()) }, opts);
-      const json = (await res.json()) as ChatResponse;
+      const json = (await readObject(res, id)) as ChatResponse;
+      const firstChoice: unknown = Array.isArray(json.choices) ? json.choices[0] : undefined;
+      const finish = typeof firstChoice === "object" && firstChoice !== null ? (firstChoice as { finish_reason?: unknown }).finish_reason : undefined;
       return {
         parts: partsFromChat(json),
-        finishReason: finishFromChat(json.choices?.[0]?.finish_reason),
+        finishReason: finishFromChat(text(finish)),
         usage: usageFromChat(json.usage),
-        responseId: json.id,
-        modelId: json.model,
+        responseId: text(json.id),
+        modelId: text(json.model) ?? req.model,
         raw: json,
       };
     },
@@ -244,32 +247,35 @@ export function createOpenAIProvider(config: OpenAIProviderConfig): Provider {
       const req = applyCapabilities(rawReq);
       const body = buildResponsesRequest({ ...req, background: true }, buildOpts());
       const res = await call("/responses", { method: "POST", body }, opts);
-      const json = (await res.json()) as ResponsesResponse;
-      return { provider: id, id: json.id, model: json.model || req.model, createdAt: Date.now() };
+      const json = (await readObject(res, id)) as ResponsesResponse;
+      const jobId = text(json.id);
+      if (!jobId) throw new AgentError("unknown", `Provider "${id}" started a background response without an id.`, { provider: id });
+      return { provider: id, id: jobId, model: text(json.model) || req.model, createdAt: Date.now() };
     },
 
     async pollJob(handle, opts): Promise<JobSnapshot> {
       const res = await call(`/responses/${encodeURIComponent(handle.id)}`, { method: "GET" }, opts);
-      const json = (await res.json()) as ResponsesResponse;
+      const json = (await readObject(res, id)) as ResponsesResponse;
 
       if (json.status === "failed") {
+        const error = typeof json.error === "object" && json.error !== null ? (json.error as { message?: unknown; code?: unknown }) : {};
         return {
           handle,
           status: "failed",
-          error: { message: json.error?.message ?? "Background response failed.", code: json.error?.code },
+          error: { message: text(error.message) ?? "Background response failed.", code: text(error.code) },
         };
       }
       if (json.status === "completed" || json.status === "incomplete") {
         // `incomplete` still carries usable output (it hit a cap mid-answer), so
         // it resolves as a result with a `length` finish reason rather than an error.
-        return { handle, status: json.status, result: resultFromResponses(json) };
+        return { handle, status: json.status, result: resultFromResponses(json, handle.model) };
       }
       return { handle, status: json.status };
     },
 
     async cancelJob(handle, opts): Promise<JobSnapshot> {
       const res = await call(`/responses/${encodeURIComponent(handle.id)}/cancel`, { method: "POST" }, opts);
-      const json = (await res.json()) as ResponsesResponse;
+      const json = (await readObject(res, id)) as ResponsesResponse;
       return { handle, status: json.status === "cancelled" ? "cancelled" : json.status };
     },
 
@@ -330,14 +336,18 @@ export function createOpenAIProvider(config: OpenAIProviderConfig): Provider {
         },
         opts,
       );
-      const json = (await res.json()) as { id: string; bytes?: number; created_at?: number; filename?: string };
+      const json = await readObject(res, id);
+      const fileId = text(json.id);
+      if (!fileId) throw new AgentError("unknown", `Provider "${id}" stored the file but sent no file id.`, { provider: id });
+      const bytes = count(json.bytes);
+      const createdAt = count(json.created_at);
       return {
         kind: "providerFile",
-        id: json.id,
+        id: fileId,
         provider: id,
-        filename: json.filename ?? req.filename,
-        ...(json.bytes != null ? { sizeBytes: json.bytes } : {}),
-        ...(json.created_at != null ? { createdAt: json.created_at * 1000 } : {}),
+        filename: text(json.filename) ?? req.filename,
+        ...(bytes != null ? { sizeBytes: bytes } : {}),
+        ...(createdAt != null ? { createdAt: createdAt * 1000 } : {}),
       };
     },
 
@@ -349,10 +359,14 @@ export function createOpenAIProvider(config: OpenAIProviderConfig): Provider {
       if (config.models) return config.models;
       try {
         const res = await call("/models", { method: "GET" }, opts);
-        const json = (await res.json()) as { data?: { id: string }[] };
-        const remote = (json.data ?? []).map((m) => ({
-          id: m.id,
-          ...(modelCapabilities(m.id) ? { supports: modelCapabilities(m.id) } : {}),
+        const json = await readObject(res, id);
+        const ids = (Array.isArray(json.data) ? json.data : []).flatMap((m: unknown) => {
+          const mid = typeof m === "object" && m !== null ? text((m as { id?: unknown }).id) : undefined;
+          return mid ? [mid] : [];
+        });
+        const remote = ids.map((mid) => ({
+          id: mid,
+          ...(modelCapabilities(mid) ? { supports: modelCapabilities(mid) } : {}),
         }));
         return remote.length ? remote : OPENAI_MODELS;
       } catch {

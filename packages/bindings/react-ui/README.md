@@ -1,13 +1,13 @@
 # @supersolutions/super-chat-ui
 
-Card renderers and chat primitives for [@supersolutions/super-chat-core](../core/README.md) +
+Card renderers and chat primitives for [@supersolutions/super-chat-core](../../core/README.md) +
 [@supersolutions/super-chat-react](../react/README.md). Ships a self-contained plain-CSS
 baseline — no Tailwind, no preprocessor, no build step imposed on the host.
 
-Part of the [superchat](../../README.md) monorepo. Design tokens, breakpoints,
+Part of the [superchat](../../../README.md) monorepo. Design tokens, breakpoints,
 theming and the full component spec live in
-[../../docs/UI-SPEC.md](../../docs/UI-SPEC.md); load-bearing decisions are in
-[../../docs/HANDOFF.md](../../docs/HANDOFF.md).
+[../../../docs/UI-SPEC.md](../../../docs/UI-SPEC.md); load-bearing decisions are in
+[../../../docs/HANDOFF.md](../../../docs/HANDOFF.md).
 
 ## What's in here
 

@@ -134,7 +134,7 @@ export default function RequestsPanel() {
       </PanelHeader>
 
       <div className="dev__row">
-        <select className="dev__select" value={scenario} onChange={(e) => setScenario(e.target.value)}>
+        <select className="dev__select" aria-label="Scenario" value={scenario} onChange={(e) => setScenario(e.target.value)}>
           {Object.keys(SCENARIOS).map((k) => (
             <option key={k} value={k}>
               {k}
@@ -151,7 +151,7 @@ export default function RequestsPanel() {
 
       <section className="dev__section" style={{ marginTop: 18 }}>
         <h2 className="dev__section-title">Input — NormalizedRequest</h2>
-        <pre className="sc-pre dev__code" style={{ maxHeight: 300 }}>
+        <pre tabIndex={0} className="sc-pre dev__code" style={{ maxHeight: 300 }}>
           {JSON.stringify(normalized, null, 2)}
         </pre>
       </section>
@@ -159,7 +159,7 @@ export default function RequestsPanel() {
       <div className="dev__split" style={{ marginTop: 22 }}>
         <div className="dev__spec">
           <div className="dev__spec-label">POST /v1/responses</div>
-          <pre className="sc-pre dev__code" style={{ maxHeight: 560 }}>
+          <pre tabIndex={0} className="sc-pre dev__code" style={{ maxHeight: 560 }}>
             {JSON.stringify(responses, null, 2)}
           </pre>
         </div>
@@ -170,7 +170,7 @@ export default function RequestsPanel() {
               <strong>Rejected:</strong> {chatError}
             </div>
           ) : (
-            <pre className="sc-pre dev__code" style={{ maxHeight: 560 }}>
+            <pre tabIndex={0} className="sc-pre dev__code" style={{ maxHeight: 560 }}>
               {JSON.stringify(chat, null, 2)}
             </pre>
           )}
@@ -179,11 +179,11 @@ export default function RequestsPanel() {
 
       <section className="dev__section">
         <h2 className="dev__section-title">Where they disagree</h2>
-        <div className="sc-table-wrap">
+        <div className="sc-table-wrap" tabIndex={0}>
           <table className="sc-table">
             <thead>
               <tr>
-                <th />
+                <th><span className="sc-sr-only">Field</span></th>
                 <th>Responses</th>
                 <th>Chat Completions</th>
               </tr>

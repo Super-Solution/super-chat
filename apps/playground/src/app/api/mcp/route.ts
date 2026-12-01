@@ -78,6 +78,10 @@ export async function POST(request: Request): Promise<Response> {
   } catch {
     return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400 });
   }
+  // `null`, a number or a list parses as JSON but is not a request.
+  if (typeof rpc !== "object" || rpc === null || Array.isArray(rpc) || typeof rpc.method !== "string") {
+    return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } }, { status: 400 });
+  }
 
   const reply = (result: unknown) => json({ jsonrpc: "2.0", id: rpc.id ?? null, result });
 
@@ -100,7 +104,8 @@ export async function POST(request: Request): Promise<Response> {
       return new Response(null, { status: 202 });
 
     case "tools/list": {
-      const cursor = Number(rpc.params?.["cursor"] ?? 0);
+      const asked = Number(rpc.params?.["cursor"] ?? 0);
+      const cursor = Number.isInteger(asked) && asked >= 0 ? asked : 0;
       const page = TOOLS.slice(cursor, cursor + PAGE_SIZE);
       const next = cursor + PAGE_SIZE < TOOLS.length ? String(cursor + PAGE_SIZE) : undefined;
       return reply({ tools: page, ...(next ? { nextCursor: next } : {}) });
@@ -108,7 +113,8 @@ export async function POST(request: Request): Promise<Response> {
 
     case "tools/call": {
       const name = String(rpc.params?.["name"] ?? "");
-      const args = (rpc.params?.["arguments"] ?? {}) as Record<string, unknown>;
+      const given = rpc.params?.["arguments"];
+      const args = (typeof given === "object" && given !== null && !Array.isArray(given) ? given : {}) as Record<string, unknown>;
       return reply(callTool(name, args));
     }
 

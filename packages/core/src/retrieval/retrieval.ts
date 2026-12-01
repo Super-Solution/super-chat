@@ -41,13 +41,38 @@ export type RetrievalSourceOptions = {
   minQueryLength?: number;
 };
 
+/**
+ * A retriever is usually a thin wrapper over a vendor's reply, so what it returns is read as data: not a list is no
+ * hits, and a hit with no text (or a text that is not a string) is left out instead of ending the whole turn's
+ * evidence layer. Ids and labels that are not strings are dropped; a missing id becomes its position.
+ */
+function readable(hits: unknown): RetrievedChunk[] {
+  if (!Array.isArray(hits)) return [];
+  const out: RetrievedChunk[] = [];
+  for (const h of hits as unknown[]) {
+    if (typeof h !== "object" || h === null) continue;
+    const c = h as Record<string, unknown>;
+    if (typeof c.text !== "string" || !c.text.trim()) continue;
+    const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+    out.push({
+      id: str(c.id) ?? (typeof c.id === "number" ? String(c.id) : `hit-${out.length + 1}`),
+      text: c.text,
+      ...(str(c.source) ? { source: str(c.source)! } : {}),
+      ...(str(c.title) ? { title: str(c.title)! } : {}),
+      ...(str(c.uri) ? { uri: str(c.uri)! } : {}),
+      ...(typeof c.score === "number" && Number.isFinite(c.score) ? { score: c.score } : {}),
+    });
+  }
+  return out;
+}
+
 /** Plug a retriever into context assembly as a cited-evidence layer. */
 export function createRetrievalSource(retriever: Retriever, opts: RetrievalSourceOptions = {}): ContextSource {
   return {
     id: opts.id ?? "retrieval",
     async run({ query, vars, signal }) {
       if (query.trim().length < (opts.minQueryLength ?? 8)) return {};
-      const chunks = (await retriever.retrieve(query, { limit: opts.limit ?? 5, signal, vars })).slice(
+      const chunks = readable(await retriever.retrieve(query, { limit: opts.limit ?? 5, signal, vars })).slice(
         0,
         opts.limit ?? 5,
       );
@@ -88,6 +113,7 @@ export type RetrievalDoc = { id: string; text: string; title?: string; source?: 
 export function createKeywordRetriever(docs: readonly RetrievalDoc[]): Retriever {
   type Chunk = RetrievedChunk & { terms: Set<string>; idx: number };
   const chunks: Chunk[] = docs
+    .filter((doc) => typeof doc === "object" && doc !== null && typeof doc.text === "string")
     .flatMap((doc) =>
       doc.text
         .split(/\n\s*\n/)
@@ -123,23 +149,19 @@ export function createKeywordRetriever(docs: readonly RetrievalDoc[]): Retriever
       const queryTerms = tokenize(query);
       if (!queryTerms.length) return [];
 
-      const seen = new Set<Chunk>();
-      const candidates: Chunk[] = [];
-      for (const term of queryTerms) {
-        for (const chunk of invertedIndex.get(term) ?? []) {
-          if (!seen.has(chunk)) {
-            seen.add(chunk);
-            candidates.push(chunk);
-          }
-        }
+      // Each distinct query term once, with how often the query repeats it: a long query (a pasted document) must
+      // cost its distinct terms, not its length times the number of candidate chunks.
+      const queryCounts = new Map<string, number>();
+      for (const term of queryTerms) queryCounts.set(term, (queryCounts.get(term) ?? 0) + 1);
+
+      const hitsOf = new Map<Chunk, number>();
+      for (const [term, count] of queryCounts) {
+        for (const chunk of invertedIndex.get(term) ?? []) hitsOf.set(chunk, (hitsOf.get(chunk) ?? 0) + count);
       }
-      candidates.sort((a, b) => a.idx - b.idx);
+      const candidates = [...hitsOf.keys()].sort((a, b) => a.idx - b.idx);
 
       const scored = candidates
-        .map((c) => {
-          const hits = queryTerms.filter((t) => c.terms.has(t)).length;
-          return { chunk: c, score: hits / Math.sqrt(c.terms.size || 1) };
-        })
+        .map((c) => ({ chunk: c, score: hitsOf.get(c)! / Math.sqrt(c.terms.size || 1) }))
         .filter((s) => s.score > 0)
         .sort((a, b) => b.score - a.score)
         .slice(0, opts.limit ?? 5);

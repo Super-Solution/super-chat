@@ -38,3 +38,33 @@ export function describeCall(
     summary: finished ? attempt(display.summary && (() => display.summary!(output))) : undefined,
   };
 }
+
+/**
+ * A tool's input or output as the text shown when its row is opened.
+ *
+ * Both are whatever the model sent and the tool returned, so plain `JSON.stringify` is not safe on
+ * them: a circular structure and a bigint throw, and `undefined` (a tool that returns nothing)
+ * comes back as `undefined` instead of a string. Any of those thrown from a render takes the whole
+ * thread down with it. This always answers with a string.
+ */
+export function previewJson(value: unknown, space = 2): string {
+  const ancestors: unknown[] = [];
+  try {
+    const text = JSON.stringify(
+      value,
+      function (this: unknown, _key, v: unknown) {
+        if (typeof v === "bigint") return `${v}n`;
+        if (typeof v !== "object" || v === null) return v;
+        // `this` is the object being walked: anything above it on the path has been left.
+        while (ancestors.length && ancestors[ancestors.length - 1] !== this) ancestors.pop();
+        if (ancestors.includes(v)) return "[Circular]";
+        ancestors.push(v);
+        return v;
+      },
+      space,
+    );
+    return text ?? String(value);
+  } catch {
+    return "[could not be shown]";
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeCall } from "./tool-display.js";
+import { describeCall, previewJson } from "./tool-display.js";
 
 const tool = {
   display: {
@@ -32,5 +32,36 @@ describe("describeCall", () => {
     expect(label).not.toContain("\n");
     expect(label!.length).toBeLessThanOrEqual(140);
     expect(label!.endsWith("…")).toBe(true);
+  });
+});
+
+describe("previewJson", () => {
+  it("prints ordinary values as indented JSON", () => {
+    expect(previewJson({ a: [1, 2] })).toBe('{\n  "a": [\n    1,\n    2\n  ]\n}');
+  });
+
+  it("answers a string for what JSON.stringify cannot print, instead of throwing out of a render", () => {
+    const loop: Record<string, unknown> = { a: 1 };
+    loop.self = loop;
+    expect(previewJson(loop)).toContain('"self": "[Circular]"');
+    expect(previewJson({ n: 10n })).toContain('"n": "10n"');
+    expect(previewJson(undefined)).toBe("undefined");
+    expect(previewJson(() => 1)).toBe("() => 1");
+    expect(previewJson({ toJSON: () => { throw new Error("no"); } })).toBe("[could not be shown]");
+  });
+
+  it("does not call a value repeated in two places circular", () => {
+    const shared = { x: 1 };
+    const text = previewJson({ a: shared, b: shared, c: [shared, shared] });
+    expect(text).not.toContain("Circular");
+    expect(text.match(/"x": 1/g)).toHaveLength(4);
+  });
+
+  it("finds a loop several levels down", () => {
+    const a: Record<string, unknown> = { name: "a" };
+    const b = { name: "b", up: a };
+    a.down = { b };
+    (b as Record<string, unknown>).again = a;
+    expect(previewJson(a)).toContain("[Circular]");
   });
 });

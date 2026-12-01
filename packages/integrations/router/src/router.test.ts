@@ -74,6 +74,16 @@ describe("createSuperRouterGateway", () => {
     const down = createSuperRouterGateway({ baseUrl: "https://r.test", apiKey: "k", fetch: (async () => { throw new TypeError("fetch failed"); }) as typeof fetch });
     await expect(down.infer({ service: "s", customer_id: "c", messages: [] }, "k")).rejects.toMatchObject({ code: "network_error" });
   });
+
+  it("a reply that is not what the API sends is a GatewayError, never a bare SyntaxError or a non-string code", async () => {
+    const make = (reply: () => Response) => createSuperRouterGateway({ baseUrl: "https://r.test", apiKey: "k", fetch: (async () => reply()) as typeof fetch });
+    const call = { service: "s", customer_id: "c", messages: [] };
+    await expect(make(() => new Response("<html>bad gateway</html>", { status: 200 })).infer(call, "k")).rejects.toMatchObject({ code: "bad_response", status: 200 });
+    await expect(make(() => Response.json({ error: { code: { x: 1 }, request_id: 7 } }, { status: 400 })).infer(call, "k")).rejects.toMatchObject({ code: "http_error", status: 400, requestId: undefined });
+    await expect(make(() => Response.json(null, { status: 500 })).infer(call, "k")).rejects.toMatchObject({ code: "http_error", status: 500 });
+    const bad = make(() => new Response("event: output.delta\ndata: {oops\n\n", { status: 200, headers: { "content-type": "text/event-stream" } }));
+    await expect((async () => { for await (const _ of bad.stream(call, "k")); })()).rejects.toMatchObject({ code: "bad_response" });
+  });
 });
 
 const fakeGateway = (events: RouterEvent[], captured: InferenceRequest[] = []): InferenceGateway => ({
@@ -122,6 +132,41 @@ describe("createSuperRouterProvider", () => {
     for await (const e of provider.stream(req())) out.push(e);
     expect(out.map((e) => e.type)).toEqual(["start", "text-delta", "text-delta", "finish"]);
     expect(out.at(-1)).toMatchObject({ type: "finish", finishReason: "stop" });
+  });
+
+  it("reports a stream that closes early, and skips what is not an event", async () => {
+    const run = async (events: unknown[]) => {
+      const provider = createSuperRouterProvider({ gateway: fakeGateway(events as never), customerId: "c" });
+      const out: StreamEvent[] = [];
+      for await (const e of provider.stream(req())) out.push(e);
+      return out;
+    };
+    const cut = await run([{ type: "output.delta", request_id: "r", sequence: 1, text: "Hel" }]);
+    expect(cut.some((e) => e.type === "finish")).toBe(false);
+    expect(cut.at(-1)).toMatchObject({ type: "error", error: { kind: "network" } });
+
+    const empty = await run([]);
+    expect(empty).toMatchObject([{ type: "error", error: { kind: "network" } }]);
+
+    const odd = await run([null, 5, { type: "output.delta", request_id: "r", sequence: 1, text: "ok" }, { type: "request.completed", request_id: "r", sequence: 2, execution_status: "succeeded", billing_status: "settled" }]);
+    expect(odd.map((e) => e.type)).toEqual(["start", "text-delta", "finish"]);
+  });
+
+  it("refuses a completed tool call that has no id or name", async () => {
+    const provider = createSuperRouterProvider({ gateway: fakeGateway([{ type: "output.tool_call.completed", request_id: "r", sequence: 1, index: 0, arguments: "{}" }] as never), customerId: "c" });
+    const out: StreamEvent[] = [];
+    for await (const e of provider.stream(req())) out.push(e);
+    expect(out.at(-1)).toMatchObject({ type: "error", error: { message: expect.stringContaining("without an id or name") } });
+  });
+
+  it("sends a whole number of output tokens between 1 and 8192", async () => {
+    const seen: number[] = [];
+    const gateway: InferenceGateway = { infer: async () => ({}) as never, stream: async function* (r) { seen.push(r.max_output_tokens!); } };
+    for (const wanted of [Number.NaN, 12.7, -5, 1e9, Infinity, undefined]) {
+      const provider = createSuperRouterProvider({ gateway, customerId: "c" });
+      for await (const _ of provider.stream({ ...req(), maxOutputTokens: wanted })) void _;
+    }
+    expect(seen).toEqual([1024, 12, 1, 8192, 1024, 1024]);
   });
 
   it("refuses to pass a stored request without output off as an answer", async () => {
@@ -315,5 +360,44 @@ describe("createSuperRouterProvider tool calling", () => {
     await gateway.infer({ service: "s", customer_id: "c", messages: [] }, "k2");
     expect(bodies[0].input).toEqual({ messages: [], tools, tool_choice: "auto" });
     expect(bodies[1].input).toEqual({ messages: [] });
+  });
+
+  it("reads a reply of the wrong shape as an AgentError or a gateway error, never a TypeError", async () => {
+    const withBody = (body: unknown) =>
+      createSuperRouterGateway({ baseUrl: "https://r.test", apiKey: "k", fetch: (async () => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } })) as typeof fetch });
+    for (const body of [null, "x", 5, [1], true]) {
+      await expect(withBody(body).infer({ service: "s", customer_id: "c", messages: [] }, "k")).rejects.toMatchObject({ code: "bad_response" });
+    }
+    // Through the provider: a reply with no `usage`, a content that is not text, a calls list that is not a list, a call with no name.
+    const via = (result: unknown) =>
+      createSuperRouterProvider({ gateway: { infer: async () => result, stream: async function* () {} } as unknown as InferenceGateway, customerId: "c" });
+    const ok = { id: "r", execution_status: "succeeded", billing_status: "settled", usage: { status: "confirmed" } };
+    const a = await via({ ...ok, output: { role: "assistant", content: { x: 1 }, tool_calls: "nope" }, usage: undefined }).generate(req());
+    expect(a.parts).toEqual([{ type: "text", text: "" }]);
+    expect(a.usage).toEqual({});
+    const b = await via({ ...ok, usage: { status: "confirmed", meters: { input: "5", output: null, cached: -1, cache_write: NaN } }, output: { role: "assistant", content: "hi" } }).generate(req());
+    expect(b.usage).toEqual({ inputTokens: 0, outputTokens: 0, totalTokens: 0 });
+    for (const bad of ["text", 7]) {
+      await expect(via({ ...ok, output: bad }).generate(req())).rejects.toBeInstanceOf(AgentError);
+    }
+    await expect(via({ ...ok, output: { role: "assistant", content: "", tool_calls: [{ arguments: "{}" }] } }).generate(req())).rejects.toBeInstanceOf(AgentError);
+    await expect(via({ ...ok, output: { role: "assistant", content: "", tool_calls: [null] } }).generate(req())).rejects.toBeInstanceOf(AgentError);
+  });
+
+  it("a stream frame that is not an object is a gateway error, and an event text that is not text adds nothing", async () => {
+    const frames = (body: string) =>
+      createSuperRouterGateway({ baseUrl: "https://r.test", apiKey: "k", fetch: (async () => new Response(`event: output.delta\ndata: ${body}\n\n`, { headers: { "Content-Type": "text/event-stream" } })) as typeof fetch });
+    for (const bad of ["null", '"abc"', "5", "[1]"]) {
+      const it = frames(bad).stream({ service: "s", customer_id: "c", messages: [] }, "k");
+      await expect((async () => { for await (const _ of it) { /* drain */ } })()).rejects.toMatchObject({ code: "bad_response" });
+    }
+    const provider = createSuperRouterProvider({
+      gateway: { infer: async () => ({}), stream: async function* () { yield { type: "output.delta", request_id: "r", sequence: 1, text: 5 }; yield { type: "output.delta", request_id: "r", sequence: 2, text: "ok" }; yield { type: "request.completed", request_id: "r", sequence: 3, execution_status: "succeeded", billing_status: "settled" }; } } as unknown as InferenceGateway,
+      customerId: "c",
+    });
+    const events: StreamEvent[] = [];
+    for await (const e of provider.stream!(req())) events.push(e);
+    expect(events.filter((e) => e.type === "text-delta")).toEqual([{ type: "text-delta", delta: "ok" }]);
+    expect(events.some((e) => e.type === "error")).toBe(false);
   });
 });

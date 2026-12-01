@@ -63,6 +63,54 @@ export const check = {
   },
 };
 
+const typeName = (v: unknown): string => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v);
+const isType = (t: unknown, v: unknown): boolean =>
+  t === "string" ? typeof v === "string"
+  : t === "number" || t === "integer" ? typeof v === "number"
+  : t === "boolean" ? typeof v === "boolean"
+  : t === "array" ? Array.isArray(v)
+  : t === "object" ? isObj(v)
+  : t === "null" ? v === null
+  : true;
+/** Items checked per array: a 10,000-row table is one pass over the first 500 rows, not ten thousand. */
+const SHAPE_ITEMS = 500;
+
+/**
+ * The first place a value breaks the types its JSON Schema declares, as `path must be a <type> (got <type>)`, or
+ * `undefined`. Types only (not enums, lengths, formats or which fields are required: a card that leaves out a field the
+ * renderer can do without is drawn, as before): a field the renderer reads as a string must be one. An
+ * optional property may be absent or null. This is what the model was told it may send, enforced where the card is
+ * accepted, so a wrong field comes back to the model as an error instead of failing in the renderer.
+ */
+export function shapeError(value: unknown, schema: unknown, path: string, optional = false): string | undefined {
+  if (!isObj(schema)) return undefined;
+  if ((value === undefined || value === null) && optional) return undefined;
+  const alts = (schema["anyOf"] ?? schema["oneOf"]) as unknown;
+  if (Array.isArray(alts)) {
+    const errors = alts.map((alt) => shapeError(value, alt, path, optional));
+    return errors.some((e) => e === undefined) ? undefined : errors[0];
+  }
+  const type = schema["type"];
+  if (type !== undefined) {
+    const types = Array.isArray(type) ? type : [type];
+    if (!types.some((t) => isType(t, value))) return `${path} must be ${types.length === 1 ? `${/^[aeiou]/.test(String(types[0])) ? "an" : "a"} ${types[0]}` : `one of ${types.join(", ")}`} (got ${typeName(value)}).`;
+  }
+  if (Array.isArray(value) && isObj(schema["items"])) {
+    for (let i = 0; i < Math.min(value.length, SHAPE_ITEMS); i++) {
+      const e = shapeError(value[i], schema["items"], `${path}[${i}]`);
+      if (e) return e;
+    }
+  } else if (isObj(value) && isObj(schema["properties"])) {
+    const required = Array.isArray(schema["required"]) ? schema["required"] : [];
+    for (const [key, sub] of Object.entries(schema["properties"])) {
+      if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
+      const e = shapeError(value[key], sub, `${path}.${key}`, !required.includes(key));
+      if (e) return e;
+    }
+  }
+  return undefined;
+}
+
 export const failed = (v: unknown): v is CardValidation => isObj(v) && "ok" in v && (v as { ok: unknown }).ok === false;
 
 export class CardRegistry {

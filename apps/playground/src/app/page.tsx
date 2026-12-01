@@ -121,7 +121,7 @@ export default function Home() {
               </ul>
             </div>
             <div className={styles.stack}>
-              <pre className={styles.code}>{CUSTOM_CODE}</pre>
+              <pre className={styles.code} tabIndex={0}>{CUSTOM_CODE}</pre>
               <div className={styles.customCard}>
                 <CardRenderer card={{ id: "custom_vendor", spec: VENDOR_QUOTE }} />
               </div>
@@ -141,7 +141,7 @@ export default function Home() {
             <h2 className={styles.h2} style={{ maxWidth: 860 }}>A production backend in ten lines. Your server, your keys.</h2>
             <RequestFlow />
             <div className={styles.split} style={{ gap: 24 }}>
-              <pre className={styles.code}>{PROXY_CODE}</pre>
+              <pre className={styles.code} tabIndex={0}>{PROXY_CODE}</pre>
               <div className={styles.cells}>
                 <div className={styles.cell}><strong>Only the paths you name</strong></div>
                 <div className={styles.cell}><strong>Your sessions and quotas</strong></div>
@@ -174,7 +174,7 @@ export default function Home() {
                 <CardRenderer card={{ id: "flavor_c_confirm", spec: PURCHASE_CONFIRM }} />
               </div>
             </div>
-            <pre className={styles.code}>{TOKENS_CODE}</pre>
+            <pre className={styles.code} tabIndex={0}>{TOKENS_CODE}</pre>
           </div>
         </section>
 
@@ -230,7 +230,7 @@ export default function Home() {
           <div className={styles.foot}>
             <strong className={styles.footLine}>The library for every answer.</strong>
             <div className={styles.footCols}>
-              <div><span className={styles.mono}>superchat</span><small>Apache-2.0 · v0.5.0</small><small>Sample data on this site is synthetic.</small></div>
+              <div><span className={styles.mono}>superchat</span><small>Apache-2.0 · v0.5.1</small><small>Sample data on this site is synthetic.</small></div>
               <div><strong>Library</strong><a href="#cards">Cards</a><a href="#materials">Materials</a><a href="#backend">Backend</a><a href="#flavors">Flavors</a></div>
               <div><strong>Build</strong><Link href="/install">Install</Link><Link href="/docs">Guide</Link><Link href={playgroundPath("/cards")}>Playground</Link><a href={`${REPO_URL}/blob/main/CHANGELOG.md`}>Changelog</a></div>
               <div><strong>Project</strong><a href={REPO_URL}>GitHub</a><a href="https://www.npmjs.com/package/@supersolutions/super-chat-core">npm</a><a href={`${REPO_URL}/blob/main/LICENSE`}>License</a></div>

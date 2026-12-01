@@ -128,7 +128,7 @@ function QuoteReadout() {
           Clear {bus.quotes.length}
         </button>
       </div>
-      <pre className="sc-pre dev__code">{JSON.stringify(bus.quotes, null, 2)}</pre>
+      <pre tabIndex={0} className="sc-pre dev__code">{JSON.stringify(bus.quotes, null, 2)}</pre>
     </>
   );
 }
@@ -220,7 +220,7 @@ export default function DocumentsPanel() {
           Editing is directed — &quot;the third section&quot;, &quot;the bit about renewal&quot; — not a similarity
           search, so the model navigates rather than retrieves. One line per block, and never the body.
         </p>
-        <pre className="sc-pre dev__code">{JSON.stringify(outline, null, 2)}</pre>
+        <pre tabIndex={0} className="sc-pre dev__code">{JSON.stringify(outline, null, 2)}</pre>
       </section>
 
       <section className="dev__section">
@@ -249,7 +249,7 @@ export default function DocumentsPanel() {
         </div>
 
         <p className="dev__section-note">{attempt.note}</p>
-        <pre className="sc-pre dev__code">{JSON.stringify(attempt.edits, null, 2)}</pre>
+        <pre tabIndex={0} className="sc-pre dev__code">{JSON.stringify(attempt.edits, null, 2)}</pre>
 
         {review ? (
           <EditReviewCardView
@@ -297,7 +297,7 @@ export default function DocumentsPanel() {
           <summary className="dev__section-note" style={{ cursor: "pointer" }}>
             The generated .eml
           </summary>
-          <pre className="sc-pre dev__code">{buildEml(email)}</pre>
+          <pre tabIndex={0} className="sc-pre dev__code">{buildEml(email)}</pre>
         </details>
       </section>
     </div>

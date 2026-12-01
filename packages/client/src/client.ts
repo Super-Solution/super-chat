@@ -479,10 +479,16 @@ export class AgentClient {
     try {
       for await (const event of runner(messages, runConfig, turn)) {
         if (gen !== this.generation) return; // thread switched under us — drop the rest
+        // A host's runner reads a server's frames; one that is not an event is not worth ending the turn for.
+        if (event === null || typeof event !== "object") continue;
         this.apply(event);
       }
+      // A runner that returns without ever saying how the turn ended (a server that closed the stream early) must not
+      // leave the thread reading "running" for good: nothing is left to answer a card or to finish the run.
+      if (gen === this.generation) this.endUnfinished(stop.requested, undefined);
     } catch (e) {
-      if (gen === this.generation) this.store.set((s) => ({ ...s, status: "error", error: e }));
+      // A person's stop aborts the signal, and a fetch-backed runner reports that as a throw. That is the stop they asked for.
+      if (gen === this.generation) this.endUnfinished(stop.requested, e);
     } finally {
       // Only what is still this turn's: a turn left behind can unwind after the
       // next one has started, and must not take that one's controller with it.
@@ -493,6 +499,24 @@ export class AgentClient {
         this.drainSurfaceQueue();
       }
     }
+  }
+
+  /**
+   * How a turn ends when its runner returned or threw without a `run-finish`. A person's stop is a finished turn, not a fault
+   * (an abort the runner reports as a throw included); anything else that is still running was cut off.
+   */
+  private endUnfinished(stopRequested: boolean, thrown: unknown): void {
+    const aborted = thrown !== undefined && (thrown as { name?: unknown } | null)?.name === "AbortError";
+    this.store.set((s) => {
+      // What the runner's own events said: a runner that yielded nothing (a resume with nothing to follow) is not a cut-off turn.
+      if (thrown === undefined && s.run.status !== "running" && s.run.status !== "awaiting-user") return s;
+      if (stopRequested && (thrown === undefined || aborted)) {
+        const run = reduceRunEvent(s.run, { type: "run-finish", runId: s.run.runId, finishReason: "cancelled", usage: s.run.usage, steps: s.run.steps });
+        return { ...s, run, status: run.status };
+      }
+      const error = thrown === undefined ? new Error("The run ended before it finished.") : thrown;
+      return { ...s, status: "error", error };
+    });
   }
 
   private awaitDecision = (callId: string, card: Card): Promise<CardAction> =>
@@ -553,7 +577,7 @@ export class AgentClient {
       // too rather than leave a half-drawn card on an errored turn.
       const run = s.run.partialTools && Object.keys(s.run.partialTools).length ? { ...s.run, partialTools: {} } : s.run;
       const parts = run.parts;
-      if (!parts.length && !run.cards.length) return { ...s, run, status };
+      if (!parts.length && !run.cards.length) return { ...s, run, status, stopping: false };
 
       // `data` carries the answer alongside the spec: an answered card that
       // re-renders from history has to show what the user actually chose, and
@@ -592,7 +616,7 @@ export class AgentClient {
         tree,
         headId: linked.id,
         messages: pathTo(tree, linked.id),
-        status: s.run.status,
+        status,
         stopping: false,
       };
     });
@@ -649,6 +673,7 @@ export class AgentClient {
       run: initialRunState("", this.config.mode ?? "stream"),
       status: "idle",
       error: undefined,
+      stopping: false,
       surfaceActivity: {},
     }));
     return true;
@@ -672,6 +697,7 @@ export class AgentClient {
       run: initialRunState("", this.config.mode ?? "stream"),
       status: "idle",
       error: undefined,
+      stopping: false,
       surfaces: {},
       surfaceActivity: {},
     }));

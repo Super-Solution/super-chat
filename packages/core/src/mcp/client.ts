@@ -81,6 +81,18 @@ export class McpRpcError extends Error {
   }
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** A server is a third party: what it sends for a tool is kept only where it has the shape this client uses. */
+function readTool(raw: unknown): McpTool | undefined {
+  if (!isObject(raw) || typeof raw.name !== "string" || raw.name === "") return undefined;
+  return {
+    name: raw.name,
+    ...(typeof raw.description === "string" ? { description: raw.description } : {}),
+    inputSchema: (isObject(raw.inputSchema) ? raw.inputSchema : { type: "object" }) as McpTool["inputSchema"],
+  };
+}
+
 /** More pages than any real server has; past this, pagination is treated as a loop. */
 const MAX_TOOL_PAGES = 1000;
 
@@ -127,14 +139,18 @@ export class McpClient {
       // handler we keep the capability undeclared and decline defensively.
       capabilities: this.onElicit ? { elicitation: {} } : {},
       clientInfo: this.clientInfo,
-    })) as { protocolVersion?: string; serverInfo?: McpServerInfo };
+    })) as unknown;
+    const reply = isObject(result) ? result : {};
+    const info = isObject(reply.serverInfo) && typeof reply.serverInfo.name === "string" ? reply.serverInfo : undefined;
 
     // Fire the initialized notification; a server may 202 it with no body.
     await this.post({ jsonrpc: "2.0", method: "notifications/initialized" });
 
     this.handshake = {
-      serverInfo: result.serverInfo ?? { name: "unknown" },
-      protocolVersion: result.protocolVersion ?? this.protocolVersion,
+      serverInfo: info
+        ? { name: info.name as string, ...(typeof info.version === "string" ? { version: info.version } : {}) }
+        : { name: "unknown" },
+      protocolVersion: typeof reply.protocolVersion === "string" ? reply.protocolVersion : this.protocolVersion,
     };
     return this.handshake;
   }
@@ -148,11 +164,14 @@ export class McpClient {
     const seen = new Set<string>();
     let cursor: string | undefined;
     do {
-      const page = (await this.rpc("tools/list", cursor ? { cursor } : {}, opts)) as {
-        tools?: McpTool[];
-        nextCursor?: string;
-      };
-      if (Array.isArray(page.tools)) tools.push(...page.tools);
+      const reply = await this.rpc("tools/list", cursor ? { cursor } : {}, opts);
+      const page: { tools?: unknown; nextCursor?: unknown } = isObject(reply) ? reply : {};
+      if (Array.isArray(page.tools)) {
+        for (const raw of page.tools) {
+          const tool = readTool(raw);
+          if (tool) tools.push(tool);
+        }
+      }
       cursor = typeof page.nextCursor === "string" && page.nextCursor !== "" ? page.nextCursor : undefined;
       if (cursor !== undefined) {
         if (seen.has(cursor) || seen.size >= MAX_TOOL_PAGES) {
@@ -176,8 +195,13 @@ export class McpClient {
   ): Promise<McpCallResult> {
     await this.ensureConnected();
     try {
-      const result = (await this.rpc("tools/call", { name, arguments: args ?? {} }, opts)) as McpCallResult;
-      return { ...result, content: result.content ?? [] };
+      const result = await this.rpc("tools/call", { name, arguments: args ?? {} }, opts);
+      if (!isObject(result)) return { content: [{ type: "text", text: "The MCP server sent no result." }], isError: true };
+      return {
+        ...(result.structuredContent !== undefined ? { structuredContent: result.structuredContent } : {}),
+        content: (Array.isArray(result.content) ? result.content.filter(isObject) : []) as McpCallResult["content"],
+        ...(result.isError === true ? { isError: true } : {}),
+      };
     } catch (e) {
       if (e instanceof McpRpcError) {
         return { content: [{ type: "text", text: e.message }], isError: true };

@@ -128,8 +128,9 @@ html, body {
 
 /* Folded to icons: labels and group names step aside, the icons stay put. */
 .dev[data-collapsed] .dev__link-label,
-.dev[data-collapsed] .dev__search-label,
 .dev[data-collapsed] .dev__search kbd { display: none; }
+/* The search button's name is its text, so folded it is hidden from the eye only. */
+.dev[data-collapsed] .dev__search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .dev[data-collapsed] .dev__group-label { visibility: hidden; height: 6px; padding: 0; }
 .dev[data-collapsed] .dev__link,
 .dev[data-collapsed] .dev__search { justify-content: center; padding: 0; }
@@ -195,7 +196,8 @@ html, body {
   .dev__nav { flex-direction: row; align-items: center; gap: 6px; padding: 8px 12px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--sc-border); scrollbar-width: none; }
   .dev__nav::-webkit-scrollbar { display: none; }
   .dev__groups, .dev__group { display: flex; gap: 4px; margin: 0; }
-  .dev__group-label, .dev__collapse, .dev__search-label, .dev__search kbd { display: none; }
+  .dev__group-label, .dev__collapse, .dev__search kbd { display: none; }
+  .dev__search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
   .dev__search { width: 40px; justify-content: center; padding: 0; }
   .dev[data-collapsed] .dev__link-label { display: inline; }
   .dev__link { flex: none; min-height: 40px; }
@@ -268,6 +270,9 @@ html, body {
   padding: 10px 16px;
   border-bottom: 1px solid var(--sc-border);
 }
+/* A row that is switched off or left out is greyed with the muted ink, not faded: half-transparent text falls below readable contrast. */
+.dev__row--off > td { color: var(--sc-text-muted); }
+.dev__row--off code { color: inherit; }
 .dev__select {
   padding: 5px 8px;
   border-radius: 6px;
@@ -277,7 +282,7 @@ html, body {
   font: inherit;
   font-size: 12px;
 }
-.dev__banner { margin: 0; padding: 8px 16px; font-size: 12px; line-height: 1.5; border-bottom: 1px solid var(--sc-border); background: color-mix(in srgb, var(--sc-info) 12%, transparent); color: var(--sc-info); }
+.dev__banner { margin: 0; padding: 8px 16px; font-size: 12px; line-height: 1.5; border-bottom: 1px solid var(--sc-border); background: color-mix(in srgb, var(--sc-info) 12%, transparent); color: color-mix(in srgb, var(--sc-info) 80%, var(--sc-text)); }
 
 .dev__events { padding: 14px 16px; }
 .dev__event {

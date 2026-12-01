@@ -20,3 +20,23 @@ describe("formatValue options", () => {
     expect(formatDelta(-6.4, "percent", { locale: "de-DE" })).toBe("−6,4%");
   });
 });
+
+describe("formatValue on values that are not the kind the format needs", () => {
+  it("does not turn an empty string, a flag or a list into a number", () => {
+    for (const format of ["number", "currency", "percent", "bytes", "duration"] as const) {
+      expect(formatValue("", format, STABLE_FORMAT)).toBe("—");
+      expect(formatValue("  ", format, STABLE_FORMAT)).toBe("—");
+      expect(formatValue(true, format, STABLE_FORMAT)).toBe("true");
+      expect(formatValue([5], format, STABLE_FORMAT)).toBe("[5]");
+      expect(formatValue({ a: 1 }, format, STABLE_FORMAT)).toBe('{"a":1}');
+    }
+    expect(formatValue(["x"], "datetime", STABLE_FORMAT)).toBe('["x"]');
+    expect(formatValue(true, "datetime", STABLE_FORMAT)).toBe("true");
+  });
+
+  it("still reads a number sent as text", () => {
+    expect(formatValue("12.5", "percent", STABLE_FORMAT)).toBe("12.5%");
+    expect(formatValue(" 1500 ", "currency", STABLE_FORMAT)).toBe("$1,500");
+    expect(formatValue("2048", "bytes", STABLE_FORMAT)).toBe("2.0 KB");
+  });
+});

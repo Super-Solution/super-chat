@@ -149,7 +149,10 @@ export function createLocalJobStore(prefix = "superchat:jobs"): JobStore {
   const readJob = (id: string): StoredJob | undefined => {
     try {
       const raw = globalThis.localStorage?.getItem(jobKey(id)) ?? null;
-      return raw ? (JSON.parse(raw) as StoredJob) : undefined;
+      const job = raw ? (JSON.parse(raw) as Partial<StoredJob> | null) : undefined;
+      // Valid JSON of another shape (a hand edit, an older build) is as good as absent: `reap` reads the handle and the age.
+      const usable = job && typeof job === "object" && job.handle && typeof job.handle.id === "string" && typeof job.status === "string" && typeof job.createdAt === "number";
+      return usable ? (job as StoredJob) : undefined;
     } catch {
       return undefined;
     }

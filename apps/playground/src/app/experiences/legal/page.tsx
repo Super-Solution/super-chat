@@ -114,7 +114,7 @@ function Clause({ risk, active, staged, enabled, onSelect }: {
       type="button"
       className={`${styles.clause} ${active ? styles.clauseActive : ""} ${staged ? styles.clauseStaged : ""}`}
       aria-pressed={active}
-      aria-label={`${risk.section}, ${risk.title}. ${staged ? "Fallback language staged." : "Open finding."}`}
+      aria-label={`${staged ? `${risk.current} ${risk.fallback}` : risk.current}. ${risk.section}, ${risk.title}. ${staged ? "Fallback language staged." : "Open finding."}`}
       disabled={!enabled}
       onClick={onSelect}
     >
@@ -277,7 +277,7 @@ export default function LegalExperience() {
         </button>
       </header>
 
-      <main className={styles.workspace}>
+      <div className={styles.workspace}>
         <aside className={styles.findingsPane} aria-label="Contract findings">
           <header className={styles.paneHeader}>
             <h1>Findings</h1>
@@ -331,7 +331,7 @@ export default function LegalExperience() {
             </div>
           </div>
 
-          <div className={styles.documentCanvas}>
+          <div className={styles.documentCanvas} tabIndex={0} role="region" aria-label="Contract">
             <article className={styles.paper} aria-label="Synthetic Vertex Master Services Agreement">
               <header className={styles.paperHeader}>
                 <span>Vertex Systems, Inc.</span>
@@ -435,7 +435,7 @@ export default function LegalExperience() {
             </div>
           )}
         </aside>
-      </main>
+      </div>
 
       <footer className={styles.statusBar}>
         <div className={styles.runStatus} role="status" aria-live="polite">

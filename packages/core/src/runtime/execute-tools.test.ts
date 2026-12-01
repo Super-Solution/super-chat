@@ -282,3 +282,31 @@ describe("a failed call that left out a required argument", () => {
     expect(out.output).toEqual({ error: "nope" });
   });
 });
+
+describe("a tool output that cannot be sent as JSON", () => {
+  const returning = (value: () => unknown): ToolDefinition => ({ name: "t", description: "t", inputSchema: { type: "object" }, execute: () => ({ output: value() }) });
+  const cycle = () => {
+    const o: Record<string, unknown> = { a: 1 };
+    o.self = o;
+    return o;
+  };
+
+  it.each([
+    ["a cycle", cycle],
+    ["a BigInt", () => ({ n: 10n })],
+    ["a getter that throws", () => ({ get x(): number { throw new Error("getter"); } })],
+    ["a function", () => () => 1],
+  ])("%s becomes a failed call the model can read, not a run that ends", async (_name, value) => {
+    const outcome = await executeToolCall({ callId: "c", name: "t", input: {} }, { tools: [returning(value)], vars: {} });
+    expect(outcome.failure).toBe("execution-error");
+    expect((outcome.output as { error: string }).error).toMatch(/cannot be sent as JSON/);
+    expect(() => JSON.stringify(outcome)).not.toThrow();
+  });
+
+  it("leaves ordinary outputs alone (strings, null, undefined, NaN, nested data)", async () => {
+    for (const value of ["text", null, undefined, { n: Number.NaN, list: [1, { a: "b" }] }]) {
+      const outcome = await executeToolCall({ callId: "c", name: "t", input: {} }, { tools: [returning(() => value)], vars: {} });
+      expect(outcome.failure).toBeUndefined();
+    }
+  });
+});

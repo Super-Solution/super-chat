@@ -59,3 +59,34 @@ describe("threadToMarkdown", () => {
     expect(md).not.toContain("`ok`");
   });
 });
+
+describe("threadToMarkdown on odd data", () => {
+  const card = (spec: unknown): Message => msg("assistant", [{ type: "artifact", id: "c", kind: "card:x", data: { spec } } as never]);
+
+  it("keeps a table in shape when a cell holds a pipe or a line break, and shows an object cell as JSON", () => {
+    const md = threadToMarkdown([card({ kind: "table", columns: [{ key: "a", label: "A|B" }, { key: "b", label: "B" }], rows: [{ a: "x|y", b: "l1\nl2" }, { a: { k: 1 }, b: null }] })]);
+    const lines = md.split("\n").filter((l) => l.startsWith("|"));
+    expect(lines).toEqual(["| A\\|B | B |", "| --- | --- |", "| x\\|y | l1<br>l2 |", '| {"k":1} |  |']);
+  });
+
+  it("uses a fence the code inside cannot close", () => {
+    const md = threadToMarkdown([card({ kind: "code", language: "md", code: "a\n```js\nb\n```\nc" })]);
+    expect(md).toContain("````md\na\n```js\nb\n```\nc\n````");
+  });
+
+  it("does not throw on a createdAt that is not a time, a table with null columns or rows, null card data or an input that cannot be stringified", () => {
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    const out = threadToMarkdown([
+      { ...msg("user", [{ type: "text", text: "hi" }]), createdAt: 1e21 },
+      { ...msg("user", [{ type: "text", text: "hi" }]), createdAt: "yesterday" as never },
+      card({ kind: "table", columns: [null, { key: "a", label: "A" }], rows: [null, { a: 1 }] }),
+      msg("assistant", [{ type: "artifact", id: "n", kind: "card:x", data: null } as never]),
+      msg("assistant", [{ type: "tool-call", callId: "c", name: "t", input: cyclic, status: "done" }]),
+      card({ kind: "chart", data: cyclic }),
+    ]);
+    expect(out).toContain("## You\n");
+    expect(out).toContain("| A |");
+    expect(out).toContain("- `t(…)`");
+  });
+});

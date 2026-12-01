@@ -531,6 +531,7 @@
 
 /* table */
 .sc-table-wrap { overflow-x: auto; scrollbar-color: var(--sc-line-strong) transparent; }
+.sc-table-wrap:focus-visible { outline: 2px solid var(--sc-live-accent-strong); outline-offset: -2px; }
 .sc-table { width: 100%; border-collapse: collapse; font-size: var(--sc-fs-ui); }
 .sc-table th, .sc-table td { padding: var(--sc-sp-8) var(--sc-sp-10); border-bottom: 1px solid var(--sc-border); }
 .sc-table th { font-weight: 600; font-size: var(--sc-fs-meta); color: var(--sc-text-muted); }
@@ -1524,8 +1525,8 @@
   font-size: var(--sc-fs-ui);
   line-height: 18px;
   font-weight: 500;
-  /* softer than the verb, so "for Ns" sits behind it in the hierarchy */
-  color: color-mix(in srgb, var(--sc-text-muted) 78%, transparent);
+  /* a little softer than the verb, so "for Ns" sits behind it, but still 4.5:1 on the page (78% was 3.4:1) */
+  color: color-mix(in srgb, var(--sc-text-muted) 92%, transparent);
   letter-spacing: -0.005em;
 }
 .sc-think__verb { color: var(--sc-text-muted); }
@@ -1973,6 +1974,8 @@
   overflow-x: auto;
   scrollbar-color: var(--sc-line-strong) transparent;
 }
+/* A long line scrolls sideways: the body takes focus so the keyboard can scroll it. */
+.sc-code__body:focus-visible { outline: 2px solid var(--sc-live-accent-strong); outline-offset: -2px; }
 /* the gutter rule, drawn once rather than per row */
 .sc-code__body::before {
   content: "";

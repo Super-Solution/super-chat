@@ -310,3 +310,64 @@ describe("threadSnapshot", () => {
     expect(JSON.parse(JSON.stringify(snap)).messages).toEqual(rich);
   });
 });
+
+describe("a stored thread with malformed content", () => {
+  const meta = { id: "t", createdAt: 1, updatedAt: 1, messageCount: 1 };
+  const text = (id: string, role: string, parentId?: string) => ({ id, role, ...(parentId ? { parentId } : {}), parts: [{ type: "text", text: id }] });
+  const withLocal = async (stored: unknown) => {
+    const data = new Map<string, string>([["p:t", JSON.stringify(stored)]]);
+    (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    return createLocalThreadStore("p").load("t");
+  };
+
+  it("drops the messages and parts that are not shaped like one and keeps the rest", async () => {
+    const loaded = await withLocal({
+      version: 2,
+      meta,
+      messages: [null, 5, {}, { id: "x", role: "user" }, text("a", "user"), { id: "b", role: "assistant", parentId: "a", parts: [null, { type: "text", text: "kept" }, { type: 3 }, 7] }],
+      headId: "b",
+    });
+    expect(loaded?.messages.map((m) => m.id)).toEqual(["a", "b"]);
+    expect(loaded?.messages[1]?.parts).toEqual([{ type: "text", text: "kept" }]);
+    expect(loaded?.headId).toBe("b");
+  });
+
+  it("drops a part whose fields the client reads but are not there: text that is not a string, a media part with no source, a call with no name", async () => {
+    const parts = [
+      { type: "text", text: 7 },
+      { type: "text" },
+      { type: "reasoning", text: null },
+      { type: "image" },
+      { type: "image", source: { kind: "url" } },
+      { type: "file", source: { kind: "base64", data: "AAAA" } },
+      { type: "audio", source: { kind: "base64", data: "AAAA" }, mediaType: "audio/wav", transcript: ["x"] },
+      { type: "tool-call", callId: "c", input: {}, status: "done" },
+      { type: "tool-result", name: "echo", output: 1 },
+      { type: "artifact", kind: "chart", data: 1 },
+      { type: "text", text: "ok" },
+      { type: "image", source: { kind: "url", url: "https://x/y.png" } },
+      { type: "tool-call", callId: "c", name: "echo", input: null, status: "done" },
+      { type: "future-part", whatever: 1 },
+    ];
+    const loaded = await withLocal({ version: 2, meta, messages: [{ id: "a", role: "assistant", parentId: 5, parts }] });
+    expect(loaded?.messages[0]?.parts.map((p) => p.type)).toEqual(["text", "image", "tool-call", "future-part"]);
+    expect(loaded?.messages[0]?.parentId).toBeNull();
+    // The rest of the client reads what is left without a TypeError.
+    const { trimHistory } = await import("../context/compaction.js");
+    expect(() => trimHistory(loaded!.messages, { maxTokens: 10 } as never)).not.toThrow();
+  });
+
+  it("falls back to the last message when the head is not in the thread, and keeps an explicit null head", async () => {
+    expect((await withLocal({ version: 2, meta, messages: [text("a", "user"), text("b", "assistant", "a")], headId: "gone" }))?.headId).toBe("b");
+    expect((await withLocal({ version: 2, meta, messages: [text("a", "user")] }))?.headId).toBe("a");
+    expect((await withLocal({ version: 2, meta, messages: [text("a", "user")], headId: null }))?.headId).toBeNull();
+  });
+
+  it("a record without a meta id reads as absent, and a v1 record is cleaned the same way", async () => {
+    expect(await withLocal({ version: 2, meta: {}, messages: [] })).toBeUndefined();
+    const v1 = await withLocal({ version: 1, meta, messages: [null, text("a", "user"), { id: "b" }, text("c", "assistant")] });
+    expect(v1?.messages.map((m) => m.id)).toEqual(["a", "c"]);
+    expect(v1?.messages[1]?.parentId).toBe("a");
+    expect(v1?.headId).toBe("c");
+  });
+});

@@ -1,5 +1,5 @@
 import { approvalCard, type CardRegistry, type ToolDefinition, type ToolExecutionContext, type ToolRegistry, type ToolResult, type ToolSide } from "@supersolutions/super-chat-core";
-import { PLUGIN_TOOL_PRESETS, panelCardKinds, pluginToolAuthority as declaredAuthority, validateChatPlugin, type ChatPlugin, type PluginTool, type PluginToolAuthority } from "@supersolutions/super-protocol";
+import { PLUGIN_TOOL_PRESETS, panelCardKinds, pluginToolAuthority as declaredAuthority, validateChatPlugin, type ChatPlugin, type Issue, type PluginTool, type PluginToolAuthority } from "@supersolutions/super-protocol";
 
 /**
  * A tool as a plugin declared it. `authority` and `confirm` are untrusted until they are
@@ -12,7 +12,7 @@ const pluginToolAuthority = (tool: DeclaredPluginTool) => declaredAuthority(tool
 export class PluginInstallError extends Error {
   constructor(
     public plugin: string,
-    public issues: { path: string; message: string }[],
+    public issues: Issue[],
   ) {
     super(`Cannot install plugin ${plugin}: ${issues.map((i) => `${i.path || "plugin"}: ${i.message}`).join("; ")}`);
     this.name = "PluginInstallError";
@@ -26,7 +26,15 @@ export type InstallChatPluginOptions = {
 
 export type RefusedPluginTool = {
   name: string;
-  reason: "no-tool-registry" | "undeclared-authority" | "invalid-confirm" | "not-in-manifest" | "invalid-name" | "invalid-schema";
+  reason:
+    | "no-tool-registry"
+    | "undeclared-authority"
+    | "invalid-confirm"
+    | "not-in-manifest"
+    | "invalid-name"
+    | "invalid-schema"
+    | "invalid-description"
+    | "invalid-run";
 };
 
 export type PluginInstallReport = {
@@ -53,6 +61,10 @@ function refusalOf(tool: DeclaredPluginTool, declared: ReadonlySet<string>): Ref
   if (!declared.has(tool.name)) return "not-in-manifest";
   const schema: unknown = tool.inputSchema;
   if (typeof schema !== "object" || schema === null || (schema as { type?: unknown }).type !== "object") return "invalid-schema";
+  // A description that is not text would be sent to the model provider as it is and refused on every step;
+  // a tool with nothing to run would be offered and then fail on every call.
+  if (typeof tool.description !== "string") return "invalid-description";
+  if (typeof tool.run !== "function") return "invalid-run";
   return null;
 }
 
@@ -91,16 +103,32 @@ function toToolDefinition(tool: DeclaredPluginTool, authority: PluginToolAuthori
  * is listed in `refusedTools`.
  */
 export function installChatPlugin(registry: CardRegistry, plugin: ChatPlugin, options: InstallChatPluginOptions = {}): PluginInstallReport {
+  // A plugin is untrusted input: a list that is not a list, or an entry that is not an object, must not throw a
+  // TypeError out of the validator (`validateChatPlugin` in super-protocol 0.4.1 did; 0.4.2 does not, and this stays as a first line of defence). The lists are checked first; what the validator
+  // sees has only objects in it, and a tool entry that is not an object is refused below like any other bad tool.
+  const name = (plugin as { manifest?: { name?: unknown } } | null)?.manifest?.name;
+  const pluginName = typeof name === "string" ? name : "(unknown)";
+  const listIssues: Issue[] = [];
+  const isObject = (e: unknown): e is object => typeof e === "object" && e !== null;
+  if (plugin?.cardKinds !== undefined && !Array.isArray(plugin.cardKinds)) listIssues.push({ path: "cardKinds", code: "type", message: "must be an array" });
+  if (plugin?.tools !== undefined && !Array.isArray(plugin.tools)) listIssues.push({ path: "tools", code: "type", message: "must be an array" });
+  if (Array.isArray(plugin?.cardKinds)) {
+    plugin.cardKinds.forEach((def, i) => {
+      if (!isObject(def) || typeof (def as { kind?: unknown }).kind !== "string") listIssues.push({ path: `cardKinds[${i}]`, code: "type", message: "must be a card kind with a name" });
+    });
+  }
+  if (listIssues.length) throw new PluginInstallError(pluginName, listIssues);
+  const forValidator = plugin && Array.isArray(plugin.tools) ? { ...plugin, tools: plugin.tools.filter(isObject) } : plugin;
+
   // A malformed tool is refused on its own below, with a reason in the report, so it
   // does not stop the plugin's cards and other tools from installing.
-  const issues = validateChatPlugin(plugin).filter((issue) => !/^tools\[\d+\]\.(authority|confirm)$/.test(issue.path));
-  const name = plugin?.manifest?.name ?? "(unknown)";
-  if (issues.length) throw new PluginInstallError(name, issues);
+  const issues = validateChatPlugin(forValidator).filter((issue) => !/^tools\[\d+\]\.(authority|confirm)$/.test(issue.path));
+  if (issues.length) throw new PluginInstallError(pluginName, issues);
 
   const seen = new Set<string>();
   for (const def of plugin.cardKinds ?? []) {
     if (registry.has(def.kind) || seen.has(def.kind)) {
-      issues.push({ path: "cardKinds", message: `card kind "${def.kind}" is already registered` });
+      issues.push({ path: "cardKinds", code: "unique", message: `card kind "${def.kind}" is already registered` });
     }
     seen.add(def.kind);
   }
@@ -110,8 +138,12 @@ export function installChatPlugin(registry: CardRegistry, plugin: ChatPlugin, op
   const refusedTools: RefusedPluginTool[] = [];
   const names = new Set<string>();
   for (const tool of (plugin.tools ?? []) as DeclaredPluginTool[]) {
+    if (typeof tool !== "object" || tool === null) {
+      refusedTools.push({ name: String(tool), reason: "invalid-name" });
+      continue;
+    }
     if (!options.tools) {
-      refusedTools.push({ name: tool.name, reason: "no-tool-registry" });
+      refusedTools.push({ name: String(tool.name), reason: "no-tool-registry" });
       continue;
     }
     const reason = refusalOf(tool, declared);
@@ -119,11 +151,11 @@ export function installChatPlugin(registry: CardRegistry, plugin: ChatPlugin, op
       refusedTools.push({ name: String(tool.name), reason });
       continue;
     }
-    if (options.tools.has(tool.name) || names.has(tool.name)) issues.push({ path: "tools", message: `tool "${tool.name}" is already registered` });
+    if (options.tools.has(tool.name) || names.has(tool.name)) issues.push({ path: "tools", code: "unique", message: `tool "${tool.name}" is already registered` });
     names.add(tool.name);
     accepted.push({ tool, authority: pluginToolAuthority(tool)! });
   }
-  if (issues.length) throw new PluginInstallError(name, issues);
+  if (issues.length) throw new PluginInstallError(pluginName, issues);
 
   for (const def of plugin.cardKinds ?? []) registry.register(def);
   for (const { tool, authority } of accepted) options.tools!.register(toToolDefinition(tool, authority), PLUGIN_TOOL_PRESETS[authority]);

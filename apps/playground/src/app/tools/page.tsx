@@ -103,7 +103,7 @@ export default function ToolsPanel() {
             {all.map((t) => {
               const grants = registry.presetsFor(t.name);
               return (
-                <tr key={t.name} style={{ opacity: exposed.has(t.name) ? 1 : 0.45 }}>
+                <tr key={t.name} className={exposed.has(t.name) ? undefined : "dev__row--off"}>
                   <td>
                     <button type="button" className="sc-th-btn" onClick={() => setOpen(open === t.name ? null : t.name)}>
                       <code className="sc-mono">{t.name}</code>
@@ -144,7 +144,7 @@ export default function ToolsPanel() {
             <code className="sc-mono">{open}</code> — what the model sees
           </h2>
           <p className="dev__section-note">{registry.get(open)?.description}</p>
-          <pre className="sc-pre dev__code">{JSON.stringify(registry.get(open)?.inputSchema, null, 2)}</pre>
+          <pre tabIndex={0} className="sc-pre dev__code">{JSON.stringify(registry.get(open)?.inputSchema, null, 2)}</pre>
         </section>
       ) : null}
 
@@ -155,7 +155,7 @@ export default function ToolsPanel() {
           selection. The adapter then reshapes it per dialect — flat for Responses, nested under{" "}
           <code className="sc-mono">function</code> for Chat Completions. See the wire panel.
         </p>
-        <pre className="sc-pre dev__code" style={{ maxHeight: 420 }}>
+        <pre tabIndex={0} className="sc-pre dev__code" style={{ maxHeight: 420 }}>
           {JSON.stringify(specs, null, 2)}
         </pre>
       </section>
@@ -216,7 +216,7 @@ export default function ToolsPanel() {
           All three work, so a tool author never has to know which one the runtime checks. Whichever is used, the card
           reaches the UI and is stripped from the output before the next provider call.
         </p>
-        <pre className="sc-pre dev__code">{`// 1. explicit result field
+        <pre tabIndex={0} className="sc-pre dev__code">{`// 1. explicit result field
 return { output: { n: 1 }, card: { kind: "stats", items: [...] } };
 
 // 2. embedded in the output
