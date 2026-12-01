@@ -14,10 +14,16 @@ export function backoffDelay(attempt: number, policy: RetryPolicy, retryAfterSec
 export function parseRetryAfter(headers: Headers): number | undefined {
   const raw = headers.get("retry-after");
   if (!raw) return undefined;
-  const seconds = Number(raw);
-  if (Number.isFinite(seconds)) return Math.max(0, seconds);
-  const date = Date.parse(raw); // HTTP-date form
-  if (Number.isFinite(date)) return Math.max(0, (date - Date.now()) / 1000);
+  // Delta-seconds is digits (a fraction is tolerated), nothing else around it but spaces and tabs: `Number()` alone also reads
+  // "0x10" as 16, "1e3" as 1000 and a blank as 0.
+  const trimmed = raw.replace(/^[ \t]+|[ \t]+$/g, "");
+  if (/^\d+(\.\d+)?$/.test(trimmed)) return Math.max(0, Number(trimmed));
+  // HTTP-date form, in the one format the header allows. `Date.parse` alone accepts "foo 1" as a date in 2001, which reads as
+  // "retry now".
+  if (/^[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(trimmed)) {
+    const date = Date.parse(trimmed);
+    if (Number.isFinite(date)) return Math.max(0, (date - Date.now()) / 1000);
+  }
   return undefined;
 }
 
@@ -76,6 +82,19 @@ export async function withRetry<T>(
  * message out of the body so the user sees "model X does not exist" rather than
  * "HTTP 404".
  */
+/**
+ * The provider's own sentence from an error body. OpenAI and Anthropic send `{ error: { message } }`; compatible servers send
+ * `{ error: "text" }`, `{ message }` or `{ detail }` (FastAPI). Only text counts: an object there would print as "[object Object]".
+ */
+function messageOf(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null) return undefined;
+  const b = body as { error?: unknown; message?: unknown; detail?: unknown };
+  const error = b.error;
+  const candidates = [typeof error === "object" && error !== null ? (error as { message?: unknown }).message : error, b.message, b.detail];
+  for (const c of candidates) if (typeof c === "string" && c.trim()) return c;
+  return undefined;
+}
+
 export async function errorFromResponse(res: Response, provider: string): Promise<AgentError> {
   const retryAfter = parseRetryAfter(res.headers);
   let detail: unknown;
@@ -84,9 +103,9 @@ export async function errorFromResponse(res: Response, provider: string): Promis
     const bodyText = await res.text();
     if (bodyText) {
       try {
-        const parsed = JSON.parse(bodyText) as { error?: { message?: string; code?: string; type?: string } };
+        const parsed = JSON.parse(bodyText) as unknown;
         detail = parsed;
-        if (parsed?.error?.message) message = parsed.error.message;
+        message = messageOf(parsed) ?? message;
       } catch {
         detail = bodyText;
         message = bodyText.slice(0, 500);
