@@ -66,9 +66,30 @@ export function isAgentError(e: unknown): e is AgentError {
  * Classify anything thrown. Used for errors that never went through an adapter
  * (a DNS failure, an aborted signal) and as the fallback in adapter mapping.
  */
+/** A provider's own error code (OpenAI `server_error`, Anthropic `overloaded_error`) → kind. Unknown codes give `undefined`. */
+function kindFromCode(code: string): AgentErrorKind | undefined {
+  if (/context.?length/i.test(code)) return "context-length";
+  if (/rate.?limit|too.?many.?requests|quota/i.test(code)) return "rate-limit";
+  if (/overload|server.?error|api.?error|unavailable|internal/i.test(code)) return "overloaded";
+  if (/invalid.?api.?key|authentication|permission|unauthorized|forbidden/i.test(code)) return "auth";
+  if (/invalid.?request|bad.?request/i.test(code)) return "invalid-request";
+  if (/content.?filter|content.?policy|safety/i.test(code)) return "content-filter";
+  return undefined;
+}
+
 export function toAgentError(e: unknown, provider?: string): AgentError {
   if (isAgentError(e)) return e;
-  const msg = e instanceof Error ? e.message : String(e);
+  // A stream's own error event is a plain `{ message, code }`, not an `Error`: String() of it is "[object Object]".
+  if (typeof e === "object" && e !== null && !(e instanceof Error)) {
+    const { message, code, type } = e as { message?: unknown; code?: unknown; type?: unknown };
+    const text = typeof message === "string" && message.trim() ? message : undefined;
+    const label = typeof code === "string" && code ? code : typeof type === "string" ? type : "";
+    if (text || label) {
+      const kind = kindFromCode(label) ?? toAgentError(new Error(text ?? label), provider).kind;
+      return new AgentError(kind, text ?? "The model's stream reported an error.", { provider, detail: e });
+    }
+  }
+  const msg = e instanceof Error ? e.message : typeof e === "object" && e !== null ? "Unknown error." : String(e);
   if (e instanceof Error && e.name === "AbortError") {
     return new AgentError("cancelled", "Request was cancelled.", { provider, cause: e });
   }

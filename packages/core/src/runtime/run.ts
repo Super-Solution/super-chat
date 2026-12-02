@@ -122,6 +122,10 @@ export async function* runAgent(
   const reportedModels = new Set<string>();
 
   try {
+    // A step limit below one would end the turn with no model call and no answer, silently.
+    if (!Number.isFinite(maxSteps) || maxSteps < 1) {
+      throw new AgentError("invalid-request", `maxSteps must be a number of at least 1, not ${String(config.maxSteps)}.`, { provider: config.provider.id });
+    }
     // ── context, built once per run ────────────────────────────────────────
     // Rebuilding per step would let skills flap in and out mid-turn and would
     // break the cacheable prompt prefix. Tool RESULTS extend history within the

@@ -103,7 +103,7 @@ export async function* streamAnthropic(body: ReadableStream<Uint8Array>): AsyncG
       }
 
       case "error":
-        yield { type: "error", error: new Error(text(event.error?.message) ?? "Stream error") };
+        yield { type: "error", error: { message: text(event.error?.message) ?? "Stream error", code: text(event.error?.type) } };
         return;
 
       default:

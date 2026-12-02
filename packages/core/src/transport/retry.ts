@@ -108,7 +108,8 @@ export async function errorFromResponse(res: Response, provider: string): Promis
         message = messageOf(parsed) ?? message;
       } catch {
         detail = bodyText;
-        message = bodyText.slice(0, 500);
+        // A gateway's error page (Cloudflare 502, nginx 500) is HTML: the status line says it better than markup in the chat.
+        if (!/^\s*</.test(bodyText)) message = bodyText.slice(0, 500);
       }
     }
   } catch {

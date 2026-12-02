@@ -6,6 +6,11 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 ### Fixed
 
+- **A step limit below 1 ends the turn with a message, not with no answer** (`@supersolutions/super-chat-core`). `maxSteps: 0` (or a negative or `NaN`) made `runAgent` skip the loop: no model call and an empty "Assistant replied". It now fails with an `invalid-request` error that names `maxSteps`.
+
+- **A stream's own error event shows its message, and a gateway's HTML error page no longer fills the chat** (`@supersolutions/super-chat-core`). A provider's `error` event (OpenAI `{ message, code }`, Anthropic `overloaded_error`) reached the reader as `[object Object]` and was never classed as retryable; `toAgentError` now reads a plain `{ message, code | type }`, classes it by the provider's code, and the Anthropic stream passes the type on. A non-JSON error body that is markup (a Cloudflare 502, an nginx 500) is kept in `detail`, and the message is the status line.
+- **Plugin cards know the reader's language** (`@supersolutions/super-chat-plugin`). `CardMountContext.locale` was never set, so an Editor card showed `Updated: 2026-12-02T19:30:37.769Z` and Plot formatted numbers without it. The mount now gets `navigator.language`, as the built-in cards already use after hydration (a mount runs in an effect, never on the server).
+
 - **A provider named like an `Object.prototype` member is unknown to the proxy handler** (`@supersolutions/super-chat-server`). An envelope naming `__proto__`, `constructor` or `toString` was looked up on the provider table as if it were a provider and refused later with "Path not allowed"; it now reads as an unknown provider (404), and only the providers the host listed can be named.
 
 - **The proxy handler answers 400 for an envelope `fetch` would refuse** (`@supersolutions/super-chat-server`). A GET or HEAD with a body, a header whose name is not a token or whose value has a line break, is not text or is outside Latin-1, a multipart body with text `fields` or a file without a field name or filename all went to `fetch`, failed there and came back as `502`, metered as an upstream failure. A `query` given as text became `?0=a&1=b`, and an object header or query value was sent as `[object Object]`. Now each is a `400` with the reason, before the provider is called. A `body: null` on a GET is ignored.

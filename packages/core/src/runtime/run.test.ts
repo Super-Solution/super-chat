@@ -84,6 +84,28 @@ async function collect(gen: AsyncGenerator<RunEvent>): Promise<RunEvent[]> {
 }
 
 describe("runAgent", () => {
+  it("refuses a step limit below one instead of ending the turn with no answer", async () => {
+    for (const maxSteps of [0, -1, Number.NaN]) {
+      const h = harness([respondText("never sent")]);
+      const events = await collect(
+        runAgent([userMessage("hi")], {
+          provider: h.provider,
+          model: "gpt-5.2",
+          contextBuilder: h.contextBuilder,
+          tools: h.registry,
+          toolResolution: { presets: ["observer"] },
+          mode: "sync",
+          maxSteps,
+        }),
+      );
+      const failure = events.find((e) => e.type === "error") as Extract<RunEvent, { type: "error" }> | undefined;
+      expect(failure, String(maxSteps)).toBeDefined();
+      expect((failure!.error as AgentError).kind).toBe("invalid-request");
+      expect(String((failure!.error as AgentError).message)).toContain("maxSteps");
+      expect(h.transport.sent).toHaveLength(0);
+    }
+  });
+
   it("runs a plain turn and emits a well-ordered event stream", async () => {
     const h = harness([respondText("Hello there.")]);
     const events = await collect(
