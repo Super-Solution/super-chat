@@ -6,6 +6,7 @@ Found by running axe-core over the playground (every page, light and dark, 360 a
 
 ### Fixed
 
+- **A chart (or other wide) card no longer makes the chat wider than the screen** (`@supersolutions/super-chat-react-ui`). A tool result is a grid whose single column sized to its content, so a chart card (about 908 px) kept that width at every viewport and a key-value card with a long value pushed the whole thread sideways by up to 1,900 px on a phone. The column is now `minmax(0, 1fr)` (the chart card is 334 px wide at 390 px), and key and value text wrap anywhere. Tables and code keep scrolling inside their own box.
 - **A step limit below 1 ends the turn with a message, not with no answer** (`@supersolutions/super-chat-core`). `maxSteps: 0` (or a negative or `NaN`) made `runAgent` skip the loop: no model call and an empty "Assistant replied". It now fails with an `invalid-request` error that names `maxSteps`.
 
 - **A stream's own error event shows its message, and a gateway's HTML error page no longer fills the chat** (`@supersolutions/super-chat-core`). A provider's `error` event (OpenAI `{ message, code }`, Anthropic `overloaded_error`) reached the reader as `[object Object]` and was never classed as retryable; `toAgentError` now reads a plain `{ message, code | type }`, classes it by the provider's code, and the Anthropic stream passes the type on. A non-JSON error body that is markup (a Cloudflare 502, an nginx 500) is kept in `detail`, and the message is the status line.
