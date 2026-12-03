@@ -559,8 +559,8 @@
 
 .sc-kv { margin: 0; display: grid; gap: var(--sc-sp-6); }
 .sc-kv__row { display: flex; justify-content: space-between; gap: var(--sc-sp-16); font-size: var(--sc-fs-ui); }
-.sc-kv__row dt { color: var(--sc-text-muted); }
-.sc-kv__row dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.sc-kv__row dt { color: var(--sc-text-muted); min-width: 0; overflow-wrap: anywhere; }
+.sc-kv__row dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
 
 /* chart */
 .sc-chart { container-type: inline-size; }
@@ -974,7 +974,8 @@
 
 .sc-msg { margin-bottom: calc(var(--sc-sp-24) * var(--sc-density)); }
 [data-sc-density="compact"] { --sc-density: 0.7; }
-.sc-tooloutput { display: grid; gap: var(--sc-sp-10); }
+/* One column that may shrink: a grid track is `auto` by default and grows to the widest card inside it (a chart workspace is 908px wide), which pushed the card past its message at every width. */
+.sc-tooloutput { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sc-sp-10); }
 /* A card whose spec is still arriving. What it shows is real, so it gets no
    shimmer over it — just a write-head along its bottom edge while more is
    coming, which goes when the validated card replaces it. */

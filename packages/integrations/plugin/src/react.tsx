@@ -115,6 +115,8 @@ export function PluginCard({ mount, props, onCardError = logCardError }: { mount
     // Where the host draws it: the mount adapts (a compact card in the chat, the full tool in the panel).
     placement: placement ?? "inline",
     ...(ref.current ? ({ hostTheme: readChatTheme(ref.current) } satisfies Partial<CardMountContext>) : {}),
+    // The reader's own language, as the built-in cards use after hydration. A mount runs in an effect, never on the server.
+    ...(typeof navigator !== "undefined" && navigator.language ? { locale: navigator.language } : {}),
     ...(partial ? { partial: true } : {}),
     ...(respond && !answered
       ? { respond: (action) => respond({ ...action, kind: spec.kind, cardId: card.id, ...(card.callId ? { callId: card.callId } : {}) }) }

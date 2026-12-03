@@ -69,4 +69,12 @@ describe("errorFromResponse", () => {
       expect(err.message, body).toMatch(/^p request failed with 500/);
     }
   });
+
+  it("does not put a gateway's HTML error page in the chat", async () => {
+    const err = await fail("<html><body><h1>502 Bad Gateway</h1></body></html>", 502);
+    expect(err.message).toMatch(/^p request failed with 502/);
+    expect(err.kind).toBe("overloaded");
+    expect(String(err.detail)).toContain("502 Bad Gateway");
+    expect((await fail("upstream connect error", 503)).message).toBe("upstream connect error");
+  });
 });
