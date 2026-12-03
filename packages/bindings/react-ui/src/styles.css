@@ -1394,6 +1394,73 @@
 }
 .sc-quote__remove:hover { color: var(--sc-text); }
 
+/* Clips: what the user pointed at in the conversation, or pinned on a document, riding with the
+   next message. Chips like the quote's, shorter, side by side. */
+.sc-clips { list-style: none; margin: 0 0 var(--sc-sp-8); padding: 0; display: flex; flex-wrap: wrap; gap: var(--sc-sp-6); }
+/* The composer is a row that wraps: the chips take a line of their own above the input. */
+.sc-composer > .sc-clips { flex: 0 0 100%; }
+.sc-clip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-6);
+  max-width: 100%;
+  padding: var(--sc-sp-4) var(--sc-sp-8);
+  border-radius: var(--sc-radius-sm);
+  border: 1px solid var(--sc-border);
+  background: var(--sc-surface-2);
+  font-size: var(--sc-fs-meta);
+  color: var(--sc-text);
+}
+.sc-clip__icon { flex: none; color: var(--sc-text-muted); }
+.sc-clip--annotations .sc-clip__text { font-weight: 600; }
+/* One line, clipped, like a quote: a long selection must never grow the composer. */
+.sc-clip__text { min-width: 0; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-clip__remove { flex: none; border: 0; background: none; color: var(--sc-text-muted); font: inherit; font-size: var(--sc-fs-micro); cursor: pointer; padding: 0 var(--sc-sp-2); }
+.sc-clip__remove:hover, .sc-clip__remove:focus-visible { color: var(--sc-text); }
+/* Under a sent message the chips sit right-aligned over the bubble, like its attachments. */
+.sc-clips--sent { flex: 0 0 100%; justify-content: flex-end; margin: 0 0 var(--sc-sp-4); }
+.sc-msg--user { flex-wrap: wrap; }
+
+/* The bar beside selected words: "Add to chat" and "Ask in side chat". Fixed to the window and
+   anchored to the selection by the component; it never takes focus. */
+.sc-selbar {
+  position: fixed;
+  z-index: 60;
+  display: inline-flex;
+  align-items: stretch;
+  transform: translate(-50%, -100%);
+  background: var(--sc-surface);
+  color: var(--sc-text);
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius-pill);
+  box-shadow: var(--sc-shadow-overlay);
+  font-family: var(--sc-sans);
+  font-size: var(--sc-fs-meta);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sc-selbar[data-below] { transform: translate(-50%, 0); }
+.sc-selbar__btn {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: var(--sc-sp-8) var(--sc-sp-12);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sc-selbar__btn + .sc-selbar__btn { border-left: 1px solid var(--sc-border); }
+.sc-selbar__btn:hover, .sc-selbar__btn:focus-visible { background: var(--sc-surface-2); }
+
+/* The side chat: a second conversation that fills the column the host gives it. */
+.sc-sidechat { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--sc-bg); color: var(--sc-text); font-family: var(--sc-sans); container-type: inline-size; }
+.sc-sidechat__header { display: flex; align-items: center; gap: var(--sc-sp-8); padding: var(--sc-sp-8) var(--sc-sp-12); border-bottom: 1px solid var(--sc-border); flex: none; }
+.sc-sidechat__title { margin: 0; flex: 1; min-width: 0; font-size: var(--sc-fs-ui); font-weight: 600; }
+.sc-sidechat__body { flex: 1; min-height: 0; display: flex; }
+.sc-sidechat__empty { margin: 0; padding: var(--sc-sp-16); text-align: center; }
+.sc-sidechat > .sc-composer { flex: none; margin: var(--sc-sp-8) var(--sc-sp-12) var(--sc-sp-12); }
+
 /* ── edit review ──────────────────────────────────────────────────────────
    The diff IS the approval, so it is built to be read line by line rather than
    skimmed: monospace, one change per row, and a sign in front of every line so

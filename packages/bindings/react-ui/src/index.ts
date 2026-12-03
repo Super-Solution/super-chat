@@ -72,6 +72,32 @@ export {
   type SurfaceCustomRendererProps,
 } from "./surfaces/SurfaceView.js";
 export { AgentSurface, SurfaceCardView, type AgentSurfaceProps } from "./surfaces/AgentSurface.js";
+export {
+  ContextClipProvider,
+  ClipChips,
+  SentClips,
+  clipLabel,
+  useContextClips,
+  type ClipBus,
+  type ClipSource,
+} from "./clips.js";
+export {
+  SelectionActions,
+  readSelectedWords,
+  DEFAULT_SELECTION_AREA,
+  type SelectionActionsProps,
+  type SelectedWords,
+} from "./selection.js";
+export {
+  SideChat,
+  SideChatProvider,
+  useSideChat,
+  useOptionalSideChat,
+  sideChatConfigFrom,
+  type SideChatProps,
+  type SideChatProviderProps,
+  type SideChatState,
+} from "./side-chat.js";
 export { ContextInspector } from "./ContextInspector.js";
 export { ToastProvider, ConnectionBanner, useToast, type Toast } from "./Toast.js";
 export { CardRefProvider, ProseHtml, useCardRefHost } from "./card-refs.js";

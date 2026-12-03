@@ -16,6 +16,19 @@ export {
   type DocumentQuoteRef,
   type QuoteDrift,
 } from "./content/quotes.js";
+export {
+  formatClips,
+  withClips,
+  stripClips,
+  clipsOf,
+  clipPreview,
+  CLIPS_METADATA_KEY,
+  MAX_CLIP_CHARS,
+  type ContextClip,
+  type ExcerptClip,
+  type AnnotationClip,
+  type AnnotationMark,
+} from "./content/clips.js";
 
 // errors
 export { AgentError, isAgentError, toAgentError, kindFromStatus, type AgentErrorKind } from "./errors.js";

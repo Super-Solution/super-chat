@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **Select words in the conversation: "Add to chat" and "Ask in side chat"** (`@supersolutions/super-chat-react-ui`, `-core`, `-client`, `-react`). A bar beside selected words puts them above the composer as a chip that rides with the next message, or opens a second, small conversation (`SideChat`) with them attached. New: `SelectionActions`, `ContextClipProvider` / `useContextClips` / `ClipChips`, `SideChatProvider` / `SideChat` / `useSideChat`; in core `ContextClip` (`excerpt`, `annotations`), `formatClips`, `withClips`, `stripClips`, `clipsOf`; `client.send(input, { clips })`, and `editMessage(id, input, { clips })` keeps the clips of a reworded message. A sent message shows the user's own words with the clips as chips, not as fenced text. Everything is optional and a host with its own composer reads the bus with `useContextClips()`. See `docs/guide/selection.md`. The stylesheet budget goes from 38 to 40 KB (37.1 KB measured, from 36.1).
+
 Found by running axe-core over the playground (every page, light and dark, 360 and 1000 px).
 
 ### Fixed

@@ -25,6 +25,7 @@ export const PANEL_GROUPS: { label: string; panels: Panel[] }[] = [
       { href: "/agent-ui", label: "Agent parts", hint: "Thinking, orbs, composer", icon: "orb" },
       { href: "/dev-ani", label: "Animations", hint: "Every motion, replayable", icon: "motion" },
       { href: "/documents", label: "Documents", hint: "Previewer, quotes, edit refusals", icon: "doc" },
+      { href: "/side-chat", label: "Side chat", hint: "Select words: add to chat, ask aside", icon: "run" },
     ],
   },
   {

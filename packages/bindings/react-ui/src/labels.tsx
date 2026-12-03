@@ -83,6 +83,26 @@ export type Labels = {
   fileNotAccepted: (name: string) => string;
   quotedFromDocument: string;
   removeQuote: (title: string) => string;
+  // Selecting words in the conversation, and the clips that ride with the next message
+  /** The accessible name of the pair of buttons that appears beside a selection. */
+  selectionActions: string;
+  addToChat: string;
+  askInSideChat: string;
+  /** The accessible name of the list of clips above the composer. */
+  clipsAdded: string;
+  /** The chip of a selection from the conversation, when it has no words to show. */
+  excerpt: string;
+  removeClip: (what: string) => string;
+  annotationCount: (count: number) => string;
+  /** Under the chip of an excerpt: whose words it came from. */
+  excerptFromAnswer: string;
+  excerptFromYou: string;
+  // The side chat
+  sideChat: string;
+  sideChatClose: string;
+  sideChatNew: string;
+  sideChatPlaceholder: string;
+  sideChatEmpty: string;
   // Composer
   placeholder: string;
   send: string;
@@ -232,6 +252,20 @@ export const enLabels: Labels = {
   fileNotAccepted: (name) => `${name} is not a type that can be attached.`,
   quotedFromDocument: "Quoted from a document",
   removeQuote: (title) => `Remove quote from ${title}`,
+  selectionActions: "Selection actions",
+  addToChat: "Add to chat",
+  askInSideChat: "Ask in side chat",
+  clipsAdded: "Added to this message",
+  excerpt: "Selected text",
+  removeClip: (what) => `Remove ${what}`,
+  annotationCount: (count) => (count === 1 ? "1 annotation" : `${count} annotations`),
+  excerptFromAnswer: "From the answer",
+  excerptFromYou: "From your message",
+  sideChat: "Side chat",
+  sideChatClose: "Close side chat",
+  sideChatNew: "New side chat",
+  sideChatPlaceholder: "Ask about this…",
+  sideChatEmpty: "Ask a question about the selected text. This conversation stays beside the main one and is not added to it.",
   placeholder: "Ask anything…",
   send: "Send",
   stop: "Stop",
@@ -374,6 +408,20 @@ export const zhTW: Labels = {
   fileNotAccepted: (name) => `${name} 的類型不能附加。`,
   quotedFromDocument: "引用自文件",
   removeQuote: (title) => `移除來自「${title}」的引用`,
+  selectionActions: "選取文字的動作",
+  addToChat: "加入對話",
+  askInSideChat: "在側邊聊天詢問",
+  clipsAdded: "會隨這則訊息送出",
+  excerpt: "選取的文字",
+  removeClip: (what) => `移除${what}`,
+  annotationCount: (count) => `${count} 則標註`,
+  excerptFromAnswer: "來自回答",
+  excerptFromYou: "來自你的訊息",
+  sideChat: "側邊聊天",
+  sideChatClose: "關閉側邊聊天",
+  sideChatNew: "開新的側邊聊天",
+  sideChatPlaceholder: "針對這段提問…",
+  sideChatEmpty: "針對選取的文字提問。這段對話在主對話旁邊進行，不會加進主對話。",
   placeholder: "有什麼想問的？",
   send: "送出",
   stop: "停止",
