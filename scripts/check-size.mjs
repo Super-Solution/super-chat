@@ -58,8 +58,8 @@ const FILES = [
   {
     name: "styles.css (as served)",
     file: `${UI}/src/styles.css`,
-    budget: 38,
-    note: "review proposed 30, which the file did not meet before this work either (32.7 KB); now 36.1 KB, about 5% headroom",
+    budget: 40,
+    note: "review proposed 30, which the file did not meet before this work either (32.7 KB); now 37.1 KB with the clip chips, selection bar and side chat, about 7% headroom",
   },
 ];
 

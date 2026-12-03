@@ -11,10 +11,13 @@ import {
   SURFACE_CARD_KIND,
   SURFACE_EVENT_METADATA_KEY,
   estimateTokens,
+  clipsOf,
   hasTurnOrder,
   isCardCarrier,
   layoutTurn,
+  stripClips,
   type Card,
+  type ContextClip,
   type CardSpec,
   type ContentPart,
   type MediaSource,
@@ -40,6 +43,7 @@ import { useMarkdownOptions } from "./markdown-options.js";
 import { CardRefProvider, ProseHtml, useCardRefHost } from "./card-refs.js";
 import { builtinCardRefHost } from "./card-ref-targets.js";
 import { useDocumentQuotes } from "./quotes.js";
+import { ClipChips, SentClips, useContextClips } from "./clips.js";
 import {
   applyPick,
   findTrigger,
@@ -289,13 +293,17 @@ export const MessageView = /* @__PURE__ */ memo(function MessageView({ message, 
     // Attachments render inside the bubble: a file the user sent that vanishes
     // from the transcript makes the following answer unexplainable.
     const media = rest.filter((p) => p.type === "image" || p.type === "file");
+    // What the user pointed at rides in the text for the model; the bubble shows their own words
+    // and the clips as chips, so a selection does not read as a wall of fenced text.
+    const clips = clipsOf(message.metadata);
     return (
-      <div className="sc-msg sc-msg--user">
+      <div className="sc-msg sc-msg--user" data-message-id={message.id}>
         {/* Attachments render above the bubble: a file the user sent that
             vanishes from the transcript makes the following answer
             unexplainable. */}
         {media.length ? <MediaParts parts={media} /> : null}
-        <UserBubble message={message} text={text} />
+        {clips.length ? <SentClips clips={clips} /> : null}
+        <UserBubble message={message} text={stripClips(text, clips)} clips={clips} />
         <BranchNav messageId={message.id} />
       </div>
     );
@@ -306,7 +314,7 @@ export const MessageView = /* @__PURE__ */ memo(function MessageView({ message, 
   }
 
   return (
-    <div className="sc-msg sc-msg--assistant">
+    <div className="sc-msg sc-msg--assistant" data-message-id={message.id}>
       {/* A finished turn: the reasoning is complete, so it folds into its
           summary. History carries no timing — the summary reads a bare
           "Thought" rather than persisting a decorative number. */}
@@ -381,7 +389,7 @@ function BranchNav({ messageId }: { messageId: string }) {
  * branch is the same question reworded, not the same question with its evidence taken away.
  * The box takes focus when it opens; Escape cancels it and Ctrl or Cmd with Enter sends.
  */
-function UserBubble({ message, text }: { message: Message; text: string }) {
+function UserBubble({ message, text, clips }: { message: Message; text: string; clips: readonly ContextClip[] }) {
   const client = useAgentClient();
   const labels = useLabels();
   const { isRunning } = useThread();
@@ -409,7 +417,8 @@ function UserBubble({ message, text }: { message: Message; text: string }) {
     if (!words || isRunning) return;
     setEditing(false);
     const kept = message.parts.filter((p) => p.type !== "text");
-    void client.editMessage(message.id, kept.length ? [...kept, { type: "text", text: words }] : words);
+    // Only the words are edited; the clips the question was about go with the reworded one.
+    void client.editMessage(message.id, kept.length ? [...kept, { type: "text", text: words }] : words, clips.length ? { clips } : {});
   };
 
   if (!editing) {
@@ -1162,6 +1171,8 @@ export function Composer({
   const { send, stop, isRunning, stopping, messages } = useThread();
   const quoteBus = useDocumentQuotes();
   const quotes = quoteBus?.quotes ?? [];
+  const clipBus = useContextClips();
+  const clipCount = clipBus?.clips.length ?? 0;
   const { skills } = useSkills();
   const { all: allTools } = useTools();
   const staged = useAttachments();
@@ -1270,7 +1281,7 @@ export function Composer({
     setAttachments((prev) => [...prev, ...read.filter((r) => !prev.some((p) => p.id === r.id))]);
   };
 
-  const hasContent = hasComposerContent(value, attachments.length, quotes.length);
+  const hasContent = hasComposerContent(value, attachments.length, quotes.length + clipCount);
 
   const submit = () => {
     const text = value.trim();
@@ -1292,7 +1303,10 @@ export function Composer({
     // quotes off app-state was meant to avoid in the first place.
     const sending = quotes;
     quoteBus?.clear();
-    void send(parts, sending.length ? { quotes: sending } : undefined);
+    // Clips are taken the same way: what the user pointed at belongs to this message, and the
+    // bus tells whoever owns them (an editor's annotations) that they went out with it.
+    const clipped = clipBus ? clipBus.take() : [];
+    void send(parts, sending.length || clipped.length ? { ...(sending.length ? { quotes: sending } : {}), ...(clipped.length ? { clips: clipped } : {}) } : undefined);
     // Auto-grow only expands the box; clearing the value must collapse it
     // back to the CSS base height instead of leaving a tall empty textarea.
     const el = inputRef.current;
@@ -1361,6 +1375,7 @@ export function Composer({
       {trigger && suggestions.length ? (
         <SuggestMenu items={suggestions} active={activeIdx} onPick={pick} />
       ) : null}
+      <ClipChips />
       {quotes.length ? (
         <ul className="sc-quotes" aria-label={labels.quotedFromDocument}>
           {quotes.map((q, i) => (

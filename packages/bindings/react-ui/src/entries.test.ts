@@ -41,6 +41,9 @@ describe("subpath entries", () => {
       "ChatPanel", "ChatPanelProvider", "PanelCardLine", "useChatPanel", "useOptionalChatPanel",
       "ContextInspector", "ToastProvider", "ConnectionBanner", "useToast", "ProseHtml",
       "MarkdownProvider", "useMarkdownOptions", "DocumentQuoteProvider", "useDocumentQuotes",
+      "ContextClipProvider", "ClipChips", "SentClips", "clipLabel", "useContextClips",
+      "SelectionActions", "readSelectedWords", "DEFAULT_SELECTION_AREA",
+      "SideChat", "SideChatProvider", "useSideChat", "useOptionalSideChat", "sideChatConfigFrom",
     ]);
     const missing = Object.keys(index).filter((k) => !reachable.has(k) && !threadOnly.has(k));
     expect(missing).toEqual([]);

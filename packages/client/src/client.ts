@@ -38,6 +38,10 @@ import {
   formatQuotes,
   checkQuoteDrift,
   QUOTES_METADATA_KEY,
+  CLIPS_METADATA_KEY,
+  withClips,
+  formatClips,
+  type ContextClip,
   type DocumentQuoteRef,
   type DocumentStore,
   type CardRegistry,
@@ -318,7 +322,7 @@ export class AgentClient {
    */
   async send(
     input: string | ContentPart[],
-    opts: { forceSkillIds?: string[]; quotes?: readonly DocumentQuoteRef[] } = {},
+    opts: { forceSkillIds?: string[]; quotes?: readonly DocumentQuoteRef[]; clips?: readonly ContextClip[] } = {},
   ): Promise<void> {
     if (this.isRunning) throw new Error("A run is already in progress. Call stop() first.");
     const { documentStore } = this.config;
@@ -332,17 +336,28 @@ export class AgentClient {
     // dropping it.
     if (gen !== this.generation) return;
     const staged = this.store.get().attachments;
+    const clips = opts.clips ?? [];
     const quoted: string | ContentPart[] =
       quotes.length === 0
         ? input
         : typeof input === "string"
           ? withQuotes(input, quotes)
           : [{ type: "text", text: formatQuotes(quotes) } as ContentPart, ...input];
-    const parts: ContentPart[] = typeof quoted === "string" ? [{ type: "text", text: quoted }] : [...quoted];
-    const base = userMessage(staged.length ? [...parts, ...staged] : quoted);
-    const message: Message = quotes.length
-      ? { ...base, metadata: { ...base.metadata, [QUOTES_METADATA_KEY]: quotes } }
-      : base;
+    // Clips go first of all, so the bubble can take them off the front again (`stripClips`).
+    const clipPrefix = formatClips(clips);
+    const flattened: string | ContentPart[] = !clipPrefix
+      ? quoted
+      : typeof quoted === "string"
+        ? withClips(quoted, clips)
+        : [{ type: "text", text: clipPrefix } as ContentPart, ...quoted];
+    const parts: ContentPart[] = typeof flattened === "string" ? [{ type: "text", text: flattened }] : [...flattened];
+    const base = userMessage(staged.length ? [...parts, ...staged] : flattened);
+    const metadata = {
+      ...base.metadata,
+      ...(quotes.length ? { [QUOTES_METADATA_KEY]: quotes } : {}),
+      ...(clips.length ? { [CLIPS_METADATA_KEY]: clips } : {}),
+    };
+    const message: Message = quotes.length || clips.length ? { ...base, metadata } : base;
     this.appendMessage(message, undefined, { attachments: [] });
     // Persist the user turn before running — a reload mid-run keeps it.
     this.persist();
@@ -387,12 +402,25 @@ export class AgentClient {
    * Edit a user message: a SIBLING fork under the same parent, preserving the
    * original and everything under it. The edited branch runs immediately.
    */
-  async editMessage(messageId: string, input: string | ContentPart[], opts: { forceSkillIds?: string[] } = {}): Promise<void> {
+  async editMessage(
+    messageId: string,
+    input: string | ContentPart[],
+    opts: { forceSkillIds?: string[]; clips?: readonly ContextClip[] } = {},
+  ): Promise<void> {
     if (this.isRunning) throw new Error("A run is already in progress.");
     const original = this.store.get().tree.find((m) => m.id === messageId);
     if (!original || original.role !== "user") return;
     this.flushSurfaceWrites();
-    this.appendMessage(userMessage(input), original.parentId ?? null);
+    // The branch is the same question reworded: the clips it was asked about go with it.
+    const clips = opts.clips ?? [];
+    const clipPrefix = formatClips(clips);
+    const edited: string | ContentPart[] = !clipPrefix
+      ? input
+      : typeof input === "string"
+        ? withClips(input, clips)
+        : [{ type: "text", text: clipPrefix } as ContentPart, ...input];
+    const reworded = userMessage(edited);
+    this.appendMessage(clips.length ? { ...reworded, metadata: { ...reworded.metadata, [CLIPS_METADATA_KEY]: clips } } : reworded, original.parentId ?? null);
     this.store.set(onPath);
     this.persist();
     await this.run([...this.store.get().messages], opts, "edit");

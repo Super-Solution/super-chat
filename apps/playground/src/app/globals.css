@@ -350,3 +350,9 @@ html, body {
 @media (max-width: 900px) {
   .dev__planrow { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* The side-chat panel: the main conversation, and a second one beside it once it is opened. */
+.sidechat-demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; height: min(640px, 72vh); }
+.sidechat-demo[data-side-open] { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.sidechat-demo__main, .sidechat-demo__side { display: flex; flex-direction: column; min-height: 0; min-width: 0; border: 1px solid var(--sc-border); border-radius: var(--sc-radius); background: var(--sc-bg); overflow: hidden; }
+.sidechat-demo__main > .sc-composer { flex: none; margin: 0 12px 12px; }

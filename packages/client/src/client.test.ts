@@ -10,6 +10,10 @@ import {
   createMemoryThreadStore,
   createOpenAIProvider,
   quotesOf,
+  clipsOf,
+  stripClips,
+  CLIPS_METADATA_KEY,
+  type ContextClip,
   threadSnapshot,
   QUOTES_METADATA_KEY,
   type Transport,
@@ -517,5 +521,77 @@ describe("AgentClient commit order", () => {
     const assistant = client.store.get().messages.find((m) => m.role === "assistant");
     const committed = assistant!.parts.flatMap((p) => (p.type === "tool-call" || p.type === "tool-result" ? [`${p.type}:${p.callId}`] : []));
     expect(committed).toEqual(["tool-call:c_slow", "tool-call:c_fast", "tool-result:c_slow", "tool-result:c_fast"]);
+  });
+});
+
+describe("AgentClient + context clips", () => {
+  const clips: ContextClip[] = [
+    { kind: "excerpt", id: "e1", text: "FIPS 205 is a stateless hash-based signature.", from: { role: "assistant", messageId: "m1" } },
+    { kind: "annotations", id: "doc_1", docId: "doc_1", title: "Vendor review", marks: [{ id: "a1", note: "Per claim or aggregate?", quote: "cap is 12 months" }] },
+  ];
+
+  function capturing() {
+    const seen: string[] = [];
+    const provider = createOpenAIProvider({
+      transport: {
+        kind: "custom",
+        credentialSafe: true,
+        async fetch(req: TransportRequest): Promise<Response> {
+          seen.push(typeof req.body === "string" ? req.body : JSON.stringify(req.body));
+          return new Response(JSON.stringify(respondText("ok")), { status: 200, headers: { "content-type": "application/json" } });
+        },
+      } as Transport,
+      dialect: "responses",
+    });
+    return { seen, client: makeClient([], { provider }) };
+  }
+
+  it("sends the clips in the user's own message and keeps them structured on metadata, off the wire", async () => {
+    const { seen, client } = capturing();
+    await client.send("what does this mean?", { clips });
+    await flush();
+    const user = client.store.get().messages.find((m) => m.role === "user")!;
+    expect(seen[0]).toContain("FIPS 205 is a stateless hash-based signature.");
+    expect(seen[0]).toContain("Per claim or aggregate?");
+    expect(seen[0]).toContain("what does this mean?");
+    expect(clipsOf(user.metadata)).toEqual(clips);
+    expect(seen[0]).not.toContain(CLIPS_METADATA_KEY);
+    // The bubble shows the user's words only.
+    const text = user.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+    expect(stripClips(text, clips)).toBe("what does this mean?");
+  });
+
+  it("is a complete message when the clips are all there is", async () => {
+    const { seen, client } = capturing();
+    await client.send("", { clips: [clips[0]!] });
+    await flush();
+    expect(seen[0]).toContain("FIPS 205");
+  });
+
+  it("puts clips ahead of document quotes, so the bubble can take them off the front", async () => {
+    const { client } = capturing();
+    await client.send("tighten this", {
+      clips: [clips[0]!],
+      quotes: [{ docId: "d", title: "Plan", revision: 1, blocks: [0, 0], start: 0, end: 4, text: "Cap." }],
+    });
+    await flush();
+    const user = client.store.get().messages.find((m) => m.role === "user")!;
+    const text = user.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+    expect(text.startsWith("Excerpt the user selected")).toBe(true);
+    expect(stripClips(text, [clips[0]!]).startsWith("Quoted from")).toBe(true);
+  });
+
+  it("keeps the clips on a reworded message", async () => {
+    const { seen, client } = capturing();
+    await client.send("what does this mean?", { clips });
+    await flush();
+    const user = client.store.get().messages.find((m) => m.role === "user")!;
+    await client.editMessage(user.id, "explain it simply", { clips });
+    await flush();
+    const edited = client.store.get().messages.find((m) => m.role === "user")!;
+    expect(edited.id).not.toBe(user.id);
+    expect(clipsOf(edited.metadata)).toEqual(clips);
+    expect(seen.at(-1)).toContain("FIPS 205");
+    expect(seen.at(-1)).toContain("explain it simply");
   });
 });

@@ -90,7 +90,7 @@ export function useThread() {
       stopping,
       send: (input: Parameters<AgentClient["send"]>[0], opts?: Parameters<AgentClient["send"]>[1]) => client.send(input, opts),
       regenerate: () => client.regenerate(),
-      editMessage: (id: string, input: Parameters<AgentClient["send"]>[0]) => client.editMessage(id, input),
+      editMessage: (id: string, input: Parameters<AgentClient["send"]>[0], opts?: Parameters<AgentClient["editMessage"]>[2]) => client.editMessage(id, input, opts),
       stop: () => client.stop(),
       /** Follow a turn that is already running on a server. Does nothing on a client without a `runner`. */
       resume: () => client.resume(),
