@@ -26,7 +26,7 @@ a first translation: improve it by overriding, or send a fix.
 ## Markdown: what it does and the three slots
 
 The renderer handles what models write: headings, lists (including task lists), tables with alignment,
-fenced code, block quotes, links, images, inline code, strikethrough. Three
+fenced code, block quotes, links, images, inline code, strikethrough. Four
 choices are the host's, through `MarkdownProvider`:
 
 ```tsx
@@ -36,6 +36,7 @@ import { MarkdownProvider } from "@supersolutions/super-chat-ui";
   highlight={(code, lang) => myHighlighter(code, lang)} // HTML for the inside of <code>, or undefined
   math={(tex, display) => katex.renderToString(tex, { displayMode: display })}
   images="embed"
+  autolink={(text) => findTickers(text)} // [{ start, end, href }]
 >
   <Thread />
 </MarkdownProvider>
@@ -49,6 +50,14 @@ import { MarkdownProvider } from "@supersolutions/super-chat-ui";
 - **`images`.** `"link"` (default) shows an image as a link and fetches nothing, because an `<img>` sends the
   reader's address to whoever the model named. `"embed"` loads them. There is no list of allowed origins to
   configure: a host that wants one decides inside its own `embed` path.
+
+- **`autolink`.** A function `(text) => [{ start, end, href }]` that finds your own words in the running text
+  (a statute and its article, a ticket number, a ticker) and makes them links, so the model does not have to write
+  them. It reads the text between code, links and maths, never inside them. A match that is out of range, overlaps
+  another or has a destination that is not `http(s)` is ignored, and a matcher that throws changes nothing. The
+  link is `<a class="sc-autolink" href target="_blank">`: a host that wants a click to open something in its own
+  page (a side panel, say) listens for clicks on `.sc-autolink` and calls `preventDefault`; a click it does not
+  answer still opens the destination.
 
 Pass functions that are stable between renders (define them outside the component): a new function starts a
 streamed answer over.

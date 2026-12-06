@@ -5,6 +5,7 @@ import { AgentClient, serverRunConfig } from "@supersolutions/super-chat-client"
 import { AgentProvider } from "@supersolutions/super-chat-react";
 import { MessageView } from "./Thread.js";
 import { LabelsProvider, zhTW } from "./labels.js";
+import { MarkdownProvider } from "./markdown-options.js";
 
 const answer: Message = { id: "m1", role: "assistant", parts: [{ type: "text", text: "It is **done**." }] };
 const render = (node: React.ReactNode) => {
@@ -43,5 +44,20 @@ describe("an answer's row of controls", () => {
     const html = render(<MessageView message={answer} actions={(m, source) => <button data-extra={`${m.id}:${source}`}>Share</button>} />);
     expect(html).toContain('data-extra="m1:It is **done**."');
     expect(html.indexOf("Copy")).toBeLessThan(html.indexOf("Share"));
+  });
+});
+
+describe("words the host links by itself", () => {
+  it("turns what an autolink matcher found in an answer into links, inside MarkdownProvider", () => {
+    const law = (t: string) =>
+      [...t.matchAll(/民法第\d+條/g)].map((m) => ({ start: m.index!, end: m.index! + m[0].length, href: `https://x.test/read?q=${encodeURIComponent(m[0])}` }));
+    const said: Message = { id: "m2", role: "assistant", parts: [{ type: "text", text: "依民法第184條，應負賠償責任。" }] };
+    const html = render(
+      <MarkdownProvider autolink={law}>
+        <MessageView message={said} />
+      </MarkdownProvider>,
+    );
+    expect(html).toContain('<a class="sc-autolink" href="https://x.test/read?q=%E6%B0%91%E6%B3%95%E7%AC%AC184%E6%A2%9D" target="_blank" rel="noopener noreferrer">民法第184條</a>');
+    expect(render(<MessageView message={said} />)).not.toContain("sc-autolink");
   });
 });

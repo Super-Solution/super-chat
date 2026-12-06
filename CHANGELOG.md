@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+
+- **A host can turn its own words in an answer into links** (`@supersolutions/super-chat-ui-core`, `-react-ui`). `MarkdownOptions.autolink` (and `<MarkdownProvider autolink>`) takes `(text) => [{ start, end, href }]`: the matcher sees the text between code, links and maths, unescaped, and each match it returns becomes `<a class="sc-autolink">`. Until now a statute name and article in an answer ("民法第184條") could only be a link if the model wrote one; a host that knows what its words mean can now make every one of them open the thing it names. Matches that are out of range, overlap, are empty or have a destination that is not `http(s)` are ignored, a matcher that throws changes nothing, and a streamed answer renders exactly as it would at the end (the block cache starts over only when the matcher itself changes). Prose with no matcher is as fast as before. New: `AutolinkMatch`. See `docs/guide/ui.md`.
+
 ## 0.6.0
 
 ### Added

@@ -37,6 +37,7 @@
 // so a pathological `> > > > …` cannot recurse without end.
 
 import { splitBlocks, type MarkdownBlock } from "@supersolutions/super-chat-core";
+import { safeHref } from "./format.js";
 import { highlightCode } from "./highlight.js";
 
 /**
@@ -70,13 +71,30 @@ export type MarkdownOptions = {
    * answers them. Off by default so a plain `renderMarkdown` string has no dead buttons in it.
    */
   actions?: boolean;
+  /**
+   * Turn words in running text into links the host chose: `(text) => matches`, where each match
+   * is `{ start, end, href }` (character offsets into `text`, and an `http(s)` destination). For a
+   * host that knows what its own words refer to (a statute's name and article, a ticket number, a
+   * ticker) and wants them to open the thing they name, without asking the model to write links.
+   *
+   * It is given the text between the things already marked up (code, links, maths), one stretch at
+   * a time, unescaped, and never sees a link's own words. A match that is out of range, overlaps
+   * another, is empty or has an unsafe destination is ignored; a matcher that throws changes
+   * nothing. The link is an `<a class="sc-autolink">` like any other: the host answers its click.
+   * Pass a function that does not change between renders; a new one starts a streamed answer over.
+   */
+  autolink?: (text: string) => readonly AutolinkMatch[] | undefined;
 };
+
+/** One word or phrase an `autolink` matcher found. */
+export type AutolinkMatch = { start: number; end: number; href: string };
 
 type Ctx = {
   highlight: ((code: string, lang: string) => string | undefined) | false;
   math: MarkdownOptions["math"];
   embed: boolean;
   actions: boolean;
+  autolink: MarkdownOptions["autolink"];
 };
 
 const contextOf = (o: MarkdownOptions | undefined): Ctx => ({
@@ -84,6 +102,7 @@ const contextOf = (o: MarkdownOptions | undefined): Ctx => ({
   math: o?.math,
   embed: o?.images === "embed",
   actions: o?.actions === true,
+  autolink: typeof o?.autolink === "function" ? o.autolink : undefined,
 });
 
 export type AnchoredMarkdown = {
@@ -115,7 +134,9 @@ const isPlainProse = (raw: string, ctx: Ctx) =>
   !SETEXT_EQUALS.test(raw) &&
   !AUTOLINKABLE.test(raw) &&
   !ENTITY.test(raw) &&
-  !(ctx.math && raw.includes("$"));
+  !(ctx.math && raw.includes("$")) &&
+  // A matcher may find words in any prose, so none of it can be skipped.
+  !ctx.autolink;
 
 /** How deep a quote or list may nest before its interior is rendered flat. */
 const MAX_DEPTH = 4;
@@ -211,7 +232,28 @@ const emphasize = (s: string) =>
 const unescapeHtml = (s: string) =>
   s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 
-type Link = { text: string; url: string; ref: boolean; plain: boolean; image?: boolean };
+type Link = { text: string; url: string; ref: boolean; plain: boolean; image?: boolean; auto?: boolean };
+
+/** The host's matches for one stretch of text, kept only if each is a real, safe, non-overlapping span. */
+function autolinkMatches(matcher: NonNullable<MarkdownOptions["autolink"]>, text: string): AutolinkMatch[] {
+  let found: readonly AutolinkMatch[] | undefined;
+  try {
+    found = matcher(text);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(found)) return [];
+  const out: AutolinkMatch[] = [];
+  let at = 0;
+  for (const m of [...found].sort((a, b) => (a?.start ?? 0) - (b?.start ?? 0))) {
+    if (!m || !Number.isInteger(m.start) || !Number.isInteger(m.end) || m.start < at || m.end <= m.start || m.end > text.length) continue;
+    const href = safeHref(m.href);
+    if (!href) continue;
+    out.push({ start: m.start, end: m.end, href });
+    at = m.end;
+  }
+  return out;
+}
 
 function inline(raw: string, ctx: Ctx): string {
   const spans: string[] = [];
@@ -270,6 +312,29 @@ function inline(raw: string, ctx: Ctx): string {
     return lift({ text: url, url, ref: false, plain: true }) + all.slice(url.length);
   });
 
+  // The host's own words, in the stretches of text between everything lifted so far. The text is
+  // unescaped for the matcher and escaped again around each match, which is exact for the four
+  // characters `escapeHtml` touches, so a stretch without a match is left as it was.
+  if (ctx.autolink) {
+    const matcher = ctx.autolink;
+    s = s
+      .split(/(\0[A-Z]?\d+\0)/)
+      .map((piece, i) => {
+        if (i % 2 === 1 || piece === "") return piece;
+        const text = unescapeHtml(piece);
+        const matches = autolinkMatches(matcher, text);
+        if (matches.length === 0) return piece;
+        let out = "";
+        let at = 0;
+        for (const m of matches) {
+          out += escapeHtml(text.slice(at, m.start)) + lift({ text: escapeHtml(text.slice(m.start, m.end)), url: escapeHtml(m.href), ref: false, plain: true, auto: true });
+          at = m.end;
+        }
+        return out + escapeHtml(text.slice(at));
+      })
+      .join("");
+  }
+
   s = emphasize(s.replace(ESCAPED_ENTITY, "&$1;"));
 
   // A link's text may hold another lifted construct (an image inside a link). Drawn from the
@@ -287,6 +352,7 @@ function inline(raw: string, ctx: Ctx): string {
       if (inside) return alt || link.url;
       return `<a class="sc-md-image" href="${link.url}" target="_blank" rel="noopener noreferrer">${alt || link.url}</a>`;
     }
+    if (link.auto) return `<a class="sc-autolink" href="${link.url}" target="_blank" rel="noopener noreferrer">${link.text}</a>`;
     if (link.ref) return `<span class="sc-ref" data-ref="${link.url}">${nest(emphasize(link.text))}</span>`;
     return `<a href="${link.url}" target="_blank" rel="noopener noreferrer">${nest(link.plain ? link.text : emphasize(link.text))}</a>`;
   };
