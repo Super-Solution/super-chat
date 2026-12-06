@@ -180,6 +180,8 @@ describe("fuzz: whatever the input, the HTML stays inside the allowlist", () => 
         ["renderMarkdown", renderMarkdown(src)],
         ["anchored", renderMarkdownWithAnchors(src).html],
         ["with actions, images and maths", renderMarkdown(src, { actions: true, images: "embed", math: (tex, display) => `<span class="sc-math">${display ? "D" : "I"}${tex.length}</span>` })],
+        // A matcher that links every run of letters, to a destination full of characters that could break out.
+        ["with an autolink matcher", renderMarkdown(src, { autolink: (t) => [...t.matchAll(/[A-Za-z]{2,}/g)].map((m) => ({ start: m.index!, end: m.index! + m[0].length, href: `https://e.com/?q=${m[0]}"<b>&x` })) })],
       ] as const) {
         const problem = violation(html);
         if (problem) throw new Error(`${label} broke an invariant: ${problem}\n  source: ${JSON.stringify(src)}\n  html:   ${JSON.stringify(html)}`);

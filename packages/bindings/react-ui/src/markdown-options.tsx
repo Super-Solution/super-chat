@@ -22,7 +22,8 @@ export type MarkdownProviderProps = Omit<MarkdownOptions, "actions"> & { childre
 
 /**
  * Sets how Markdown is drawn below it: `highlight` (a code highlighter), `math` (a typesetter
- * for `$…$`) and `images` (`"embed"` to load pictures; links by default). Pass functions
+ * for `$…$`), `images` (`"embed"` to load pictures; links by default) and `autolink` (a function that
+ * finds the host's own words in the text, so they become links; see `MarkdownOptions`). Pass functions
  * that do not change between renders (define them outside the component), because a new one
  * starts the streamed answer over.
  *
@@ -33,15 +34,16 @@ export type MarkdownProviderProps = Omit<MarkdownOptions, "actions"> & { childre
  * </MarkdownProvider>
  * ```
  */
-export function MarkdownProvider({ highlight, math, images, children }: MarkdownProviderProps) {
+export function MarkdownProvider({ highlight, math, images, autolink, children }: MarkdownProviderProps) {
   const options = useMemo<MarkdownOptions>(
     () => ({
       actions: true,
       ...(highlight !== undefined ? { highlight } : {}),
       ...(math ? { math } : {}),
       ...(images ? { images } : {}),
+      ...(autolink ? { autolink } : {}),
     }),
-    [highlight, math, images],
+    [highlight, math, images, autolink],
   );
   return <Context.Provider value={options}>{children}</Context.Provider>;
 }
