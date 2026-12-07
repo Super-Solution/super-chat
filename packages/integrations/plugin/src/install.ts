@@ -104,7 +104,7 @@ function toToolDefinition(tool: DeclaredPluginTool, authority: PluginToolAuthori
  */
 export function installChatPlugin(registry: CardRegistry, plugin: ChatPlugin, options: InstallChatPluginOptions = {}): PluginInstallReport {
   // A plugin is untrusted input: a list that is not a list, or an entry that is not an object, must not throw a
-  // TypeError out of the validator (`validateChatPlugin` in super-protocol 0.4.1 did; 0.4.2 does not, and this stays as a first line of defence). The lists are checked first; what the validator
+  // TypeError out of the validator (`validateChatPlugin` in super-protocol 0.4.1 did; 0.4.2 and the pinned 0.6.0 do not, and this stays as a first line of defence). The lists are checked first; what the validator
   // sees has only objects in it, and a tool entry that is not an object is refused below like any other bad tool.
   const name = (plugin as { manifest?: { name?: unknown } } | null)?.manifest?.name;
   const pluginName = typeof name === "string" ? name : "(unknown)";
