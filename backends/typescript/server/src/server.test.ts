@@ -324,3 +324,127 @@ describe("createProxyHandler envelope mistakes", () => {
   });
 });
 
+describe("createProxyHandler upstreamTimeoutMs", () => {
+  const providers = { openai: { baseUrl: "https://api.openai.com/v1", apiKey: "sk-test", allowPaths: ["/responses"] } };
+  const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const signalOf = (fetchImpl: ReturnType<typeof vi.fn>) => (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].signal as AbortSignal;
+
+  /** A client request whose connection the test can drop. */
+  const abortable = (over: Record<string, unknown> = {}) => {
+    const client = new AbortController();
+    const request = new Request("http://app.local/api/agent", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ provider: "openai", path: "/responses", method: "POST", body: {}, ...over }),
+      signal: client.signal,
+    });
+    return { client, request };
+  };
+
+  /** An upstream that keeps a stream open, one chunk every `every` ms, until it has sent `count`. */
+  const slowStream = (count: number, every: number) =>
+    new ReadableStream<Uint8Array>({
+      async start(controller) {
+        for (let i = 0; i < count; i++) {
+          await delay(every);
+          try {
+            controller.enqueue(new TextEncoder().encode(`data: ${i}\n\n`));
+          } catch {
+            return; // cancelled by the reader
+          }
+        }
+        controller.close();
+      },
+    });
+
+  it("answers 504 when the upstream sends no headers in time, even if fetch ignores its signal", async () => {
+    // Never settles and never looks at the signal: the worst case a host's fetch can be.
+    const upstream = vi.fn(() => new Promise<Response>(() => undefined));
+    const onRequest = vi.fn();
+    const res = await createProxyHandler({ providers, fetchImpl: upstream as never, upstreamTimeoutMs: 30, onRequest })(envelope());
+
+    expect(res.status).toBe(504);
+    expect(res.headers.get("content-type")).toBe("application/json");
+    expect(await res.json()).toEqual({ error: { message: "Upstream did not respond within 30 ms." } });
+    expect(onRequest).toHaveBeenCalledWith(expect.objectContaining({ provider: "openai" }), expect.objectContaining({ ok: false, status: 504 }));
+    expect(signalOf(upstream).aborted).toBe(true);
+  });
+
+  it("does not cut a stream that keeps sending after its headers for longer than the timeout", async () => {
+    const upstream = vi.fn(async () => new Response(slowStream(5, 20), { status: 200, headers: { "content-type": "text/event-stream" } }));
+    const res = await createProxyHandler({ providers, fetchImpl: upstream as never, upstreamTimeoutMs: 30 })(envelope({ stream: true }));
+
+    expect(res.status).toBe(200);
+    // About 100 ms of body against a 30 ms deadline.
+    expect(await res.text()).toBe("data: 0\n\ndata: 1\n\ndata: 2\n\ndata: 3\n\ndata: 4\n\n");
+    expect(signalOf(upstream).aborted).toBe(false);
+  });
+
+  it("still aborts the upstream when the client disconnects before headers", async () => {
+    const upstream = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_, reject) => init.signal!.addEventListener("abort", () => reject(new Error("aborted")), { once: true })),
+    );
+    const onRequest = vi.fn();
+    const { client, request } = abortable();
+    const pending = createProxyHandler({ providers, fetchImpl: upstream as never, upstreamTimeoutMs: 10_000, onRequest })(request);
+    await delay(10);
+    client.abort();
+    const res = await pending;
+
+    expect(signalOf(upstream).aborted).toBe(true);
+    // The client leaving is not the provider being slow, so it is not reported as a timeout.
+    expect(res.status).toBe(502);
+    expect(onRequest).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: 502 }));
+  });
+
+  it("still aborts the upstream when the client disconnects after headers", async () => {
+    const upstream = vi.fn(async () => new Response(slowStream(50, 20), { status: 200, headers: { "content-type": "text/event-stream" } }));
+    const { client, request } = abortable({ stream: true });
+    const res = await createProxyHandler({ providers, fetchImpl: upstream as never, upstreamTimeoutMs: 10_000 })(request);
+
+    expect(res.status).toBe(200);
+    expect(signalOf(upstream).aborted).toBe(false);
+    client.abort();
+    expect(signalOf(upstream).aborted).toBe(true);
+    await res.body?.cancel();
+  });
+
+  it("links the client's abort by hand on a runtime without AbortSignal.any", async () => {
+    const any = Object.getOwnPropertyDescriptor(AbortSignal, "any");
+    Object.defineProperty(AbortSignal, "any", { value: undefined, configurable: true, writable: true });
+    try {
+      const upstream = vi.fn(async () => new Response(slowStream(50, 20), { status: 200, headers: { "content-type": "text/event-stream" } }));
+      const { client, request } = abortable({ stream: true });
+      const res = await createProxyHandler({ providers, fetchImpl: upstream as never, upstreamTimeoutMs: 10_000 })(request);
+
+      expect(signalOf(upstream).aborted).toBe(false);
+      client.abort();
+      expect(signalOf(upstream).aborted).toBe(true);
+      await res.body?.cancel();
+
+      const hung = vi.fn(() => new Promise<Response>(() => undefined));
+      expect((await createProxyHandler({ providers, fetchImpl: hung as never, upstreamTimeoutMs: 20 })(envelope())).status).toBe(504);
+    } finally {
+      if (any) Object.defineProperty(AbortSignal, "any", any);
+    }
+  });
+
+  it("applies no deadline when the option is unset", async () => {
+    const upstream = vi.fn(async () => {
+      await delay(60);
+      return new Response(JSON.stringify({ id: "resp_1" }), { status: 200 });
+    });
+    const { request } = abortable();
+    const res = await createProxyHandler({ providers, fetchImpl: upstream as never })(request);
+
+    expect(res.status).toBe(200);
+    // Unset means the client's own signal goes upstream as before, untouched.
+    expect(signalOf(upstream)).toBe(request.signal);
+  });
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])("refuses %s as a timeout at construction", (upstreamTimeoutMs) => {
+    expect(() => createProxyHandler({ providers, upstreamTimeoutMs })).toThrow(RangeError);
+  });
+});
+
