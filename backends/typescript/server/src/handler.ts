@@ -39,7 +39,8 @@ export type ProxyHandlerConfig = {
   providers: Record<string, ProxyProviderConfig>;
   /**
    * Called before anything is forwarded. Return `false` or a Response to reject.
-   * This is where your session/rate-limit/quota logic goes.
+   * This is where your session/rate-limit/quota logic goes: the handler has none of its own, so a
+   * caller over its limit is refused here, e.g. with a 429 Response carrying `retry-after`.
    */
   authorize?: (req: Request, envelope: ProxyEnvelope) => Promise<boolean | Response> | boolean | Response;
   /** Observe every forwarded call (metering, audit log). */
@@ -51,9 +52,30 @@ export type ProxyHandlerConfig = {
    * buffer an arbitrarily large body.
    */
   maxBodyBytes?: number;
+  /**
+   * Longest wait, in milliseconds, for the upstream's response headers (default: no limit). Once headers
+   * arrive the timer stops, so a long SSE stream is never cut. On expiry the upstream call is aborted and
+   * the client gets a 504. Without it a provider that accepts the connection and never answers holds the
+   * function until the platform kills it, and that shows up as a platform error rather than a metered 504.
+   */
+  upstreamTimeoutMs?: number;
 };
 
 const DEFAULT_MAX_BODY_BYTES = 64 * 1024 * 1024;
+
+class UpstreamTimeout extends Error {}
+
+/**
+ * A signal that aborts when the client's does or when `controller` fires. `AbortSignal.any` is missing
+ * on older runtimes (Node before 20.3), so fall back to forwarding the client's abort by hand.
+ */
+function linkSignals(client: AbortSignal, controller: AbortController): AbortSignal {
+  const any = (AbortSignal as { any?: (signals: AbortSignal[]) => AbortSignal }).any;
+  if (typeof any === "function") return any.call(AbortSignal, [client, controller.signal]);
+  if (client.aborted) controller.abort(client.reason);
+  else client.addEventListener("abort", () => controller.abort(client.reason), { once: true });
+  return controller.signal;
+}
 
 class BodyTooLarge extends Error {}
 
@@ -184,6 +206,11 @@ const json = (body: unknown, status: number) =>
 export function createProxyHandler(config: ProxyHandlerConfig) {
   const doFetch = config.fetchImpl ?? globalThis.fetch;
   const maxBodyBytes = config.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+  const upstreamTimeoutMs = config.upstreamTimeoutMs;
+  // Failing at construction beats a NaN or 0 that silently means "no limit" or "fail every call".
+  if (upstreamTimeoutMs !== undefined && !(Number.isFinite(upstreamTimeoutMs) && upstreamTimeoutMs > 0)) {
+    throw new RangeError("upstreamTimeoutMs must be a positive number of milliseconds.");
+  }
   // Precompiled once per provider, at construction time — not per allowPaths
   // entry per incoming request, which is how many requests a proxy handler is
   // built to serve.
@@ -301,14 +328,36 @@ export function createProxyHandler(config: ProxyHandlerConfig) {
     }
 
     let upstream: Response;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      upstream = await doFetch(url.toString(), {
-        method: envelope.method,
-        headers,
-        body,
-        signal: request.signal,
-      });
+      if (upstreamTimeoutMs === undefined) {
+        upstream = await doFetch(url.toString(), { method: envelope.method, headers, body, signal: request.signal });
+      } else {
+        const deadline = new AbortController();
+        // The same signal stays on the fetch after headers, so a client that disconnects mid-stream
+        // still cancels the upstream; only the deadline is disarmed.
+        const signal = linkSignals(request.signal, deadline);
+        const pending = doFetch(url.toString(), { method: envelope.method, headers, body, signal });
+        // Raced rather than trusted to the abort alone: a fetch implementation that ignores its signal
+        // would otherwise hang just as long as the provider does.
+        const expired = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            deadline.abort(new UpstreamTimeout());
+            reject(new UpstreamTimeout());
+            // A response that lands after the 504 has nobody to read it; release its connection.
+            pending.then(
+              (late) => late.body?.cancel().catch(() => undefined),
+              () => undefined,
+            );
+          }, upstreamTimeoutMs);
+        });
+        upstream = await Promise.race([pending, expired]).finally(() => clearTimeout(timer));
+      }
     } catch (e) {
+      if (e instanceof UpstreamTimeout) {
+        await config.onRequest?.(envelope, { ok: false, status: 504, ms: Date.now() - startedAt });
+        return json({ error: { message: `Upstream did not respond within ${upstreamTimeoutMs} ms.` } }, 504);
+      }
       await config.onRequest?.(envelope, { ok: false, status: 502, ms: Date.now() - startedAt });
       return json({ error: { message: e instanceof Error ? e.message : "Upstream fetch failed." } }, 502);
     }
