@@ -569,7 +569,7 @@
   .runtimeBar label { min-width: 0; display: grid; gap: 0; }
   .runtimeBar select { width: 100%; max-width: none; }
   .runDock { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
-  .runDock > details[open] { width: 100%; }
+  .runDock > details[open] { width: 100%; max-height: calc(100dvh - 250px); }
 }
 
 @media (max-width: 440px) {

@@ -161,7 +161,7 @@
   .runtimeBar label { min-width: 0; display: grid; gap: 1px; }
   .runtimeBar select { width: 100%; max-width: none; }
   .runDetails { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
-  .runDetails > details[open] { width: 100%; }
+  .runDetails > details[open] { width: 100%; max-height: calc(100dvh - 250px); }
   .keepsake { padding: 19px; }
   .keepsake blockquote { min-height: 92px; font-size: 21px; }
   .breathCard { grid-template-columns: minmax(0, 1fr) 128px; padding: 20px; }
