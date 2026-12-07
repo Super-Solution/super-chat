@@ -10,7 +10,7 @@ draft of the React Native binding. The example uses a synthetic local stream.
 | Native size check | Thread and Composer bundle measured 16.3 KiB gzip with React Native external. |
 | Local pack | Manifest has exact internal versions. Files are the manifest, built entry and declarations, source map, readme and licence notices. |
 | Expo consumer | Android and iOS Hermes export passed from the packed example. The later iOS bundle also passed, and the installed JavaScript entry matched the local build SHA-256. |
-| Android emulator | Work in progress. Initial native build hit the Windows Ninja path limit. Retrying from a shorter checkout path. |
+| Android emulator | The Expo sample built, installed and launched on the x86_64 emulator. The composer accepted typed text with the keyboard open, submitted it, and displayed the synthetic streamed reply. APK SHA-256 `566566d0f54c9b0804bfccb5e9e31308d548623ae5956f9789c31fc97ac52a55`. A short build path and a newer Ninja worked around the Windows path limit. |
 | iOS runtime | Pending. The Windows host can run Metro export. iOS runtime checks require a Mac with Xcode or a compatible device build. |
 
 ## Remaining device checks

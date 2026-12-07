@@ -29,7 +29,11 @@ const provider = createOpenAIProvider({
           controller.close();
         },
       });
-      return new Response(stream, { headers: { "content-type": "text/event-stream" } });
+      // Native Fetch polyfills may only accept buffered bodies in the Response
+      // constructor. The test transport supplies its local stream explicitly.
+      const result = new Response(null, { headers: { "content-type": "text/event-stream" } });
+      Object.defineProperty(result, "body", { value: stream });
+      return result;
     },
   },
 });
