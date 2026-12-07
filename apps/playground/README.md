@@ -9,7 +9,7 @@ runtime, tools and context builder do the actual work.
 | route | panel |
 | --- | --- |
 | `/` | Product gallery — three domain agents on one runtime |
-| `/experiences/legal` | Counsel Workspace — document review with clause highlights and a legal brief |
+| `/experiences/legal` | Counsel Workspace — clause findings from the agent's tools, citations, quoting and redlines |
 | `/experiences/companion` | Milo — memory-aware companion with generated keepsakes and effects |
 | `/experiences/defi` | SupWallet — simulated portfolio execution through an interactive agent card |
 | `/cards` | All 23 card kinds, each beside the spec that produced it |

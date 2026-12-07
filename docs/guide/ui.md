@@ -90,7 +90,8 @@ A file that is the wrong type or too large is not attached silently: it is liste
 
 ## A composer in your own layout
 
-`Composer` is a set of primitives in one arrangement. A host that wants another arrangement (a one-line
+`Composer` is a set of primitives in one arrangement: `<Composer/>` renders them in its default layout with the
+same markup it always had. A host that wants another arrangement (a one-line
 `<input>` in a header, an icon for send) keeps the rules by using the primitives, or only the hook, instead
 of writing its own `<form>`.
 

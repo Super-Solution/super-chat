@@ -34,6 +34,12 @@ const renderers = { ...BUILTIN_RENDERERS, ...pluginRenderers(plugins) };
 
 Load `@supersolutions/super-editor-ui/styles.css` once on the page.
 
+`installChatPlugin` registers each plugin card kind through `defineCardKind`, so a spec the model sends is held to
+the types the kind's schema declares as well as to the plugin's own validator. If a plugin's kinds are registered
+but `pluginRenderers` is left out of the renderers, `CardRendererProvider` names those kinds in a console warning
+in development. On React Native, pass the same registry to `CardRegistryProvider` (or `CardHost`) as `cards`; it
+defaults to the agent client's.
+
 **Licence:** the Chart and Editor plugins are GPL-3.0-or-later. Super Chat stays Apache-2.0 because it never depends
 on them, but an app that imports them takes on the GPL unless it has a commercial licence.
 
