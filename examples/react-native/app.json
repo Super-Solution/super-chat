@@ -1,0 +1,8 @@
+{
+  "expo": {
+    "name": "Super Chat native example",
+    "slug": "super-chat-native-example",
+    "android": { "package": "io.supersolution.chatnativeexample" },
+    "ios": { "bundleIdentifier": "io.supersolution.chatnativeexample" }
+  }
+}

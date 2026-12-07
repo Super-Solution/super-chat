@@ -9,6 +9,7 @@ Packages depend only downward. Install the layers you need.
 | client / server / headless UI | `-client`, `-server`, `-ui-core` | `core` |
 | gateway binding | `-router` | `core`, `super-protocol` |
 | React | `-react` → `-ui` | `client`, `core`, `ui-core` |
+| React Native | `-react-native` | `core`, `react`, platform-neutral `ui/mobile-agent` entries |
 | plugin host | `-plugin` | `core`, `ui`, `super-protocol` |
 
 Licence boundary: every package here is Apache-2.0 and none may depend on a GPL/AGPL Super package
@@ -26,6 +27,7 @@ packages/
   bindings/            one folder per UI framework
     react/             -react   (hooks)
     react-ui/          -ui      (card renderers and chat primitives)
+    react-native/      -react-native (native thread, composer and card host)
   integrations/        plug into something else
     plugin/            -plugin  (chat plugin host)
     router/            -router  (Super Router / InferenceGateway binding)

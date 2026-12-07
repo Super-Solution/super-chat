@@ -35,6 +35,13 @@ const CASES = [
     note: "review proposed 8, before the built-in highlighter, task lists, maths and image handling (+2.9 KB measured)",
   },
   { name: "ui: Thread + Composer", dir: UI, code: `export { Thread, Composer } from "@supersolutions/super-chat-ui";`, budget: 45 },
+  {
+    name: "native: Thread + Composer",
+    dir: "packages/bindings/react-native",
+    code: `export { Thread, Composer } from "@supersolutions/super-chat-react-native";`,
+    budget: 25,
+    external: ["react-native"],
+  },
   { name: "ui: CodeBlock only", dir: UI, code: `export { CodeBlock } from "@supersolutions/super-chat-ui";`, budget: 5 },
   { name: "ui/agent: CodeBlock", dir: UI, code: `export { CodeBlock } from "@supersolutions/super-chat-ui/agent";`, budget: 5 },
   {
@@ -87,7 +94,7 @@ for (const c of CASES) {
     platform: "browser",
     write: false,
     logLevel: "error",
-    external: ["react", "react/jsx-runtime", "react-dom", "@supersolutions/super-protocol"],
+    external: ["react", "react/jsx-runtime", "react-dom", "@supersolutions/super-protocol", ...(c.external ?? [])],
   });
   const code = out.outputFiles[0].contents;
   rows.push({ name: c.name, min: kb(code.length), gzip: kb(gzipSync(code).length), budget: c.budget, note: c.note });

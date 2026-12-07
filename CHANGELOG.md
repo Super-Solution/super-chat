@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Started the Apache-2.0 React Native binding with a virtualized thread,
+  controlled composer and a native card host. The Expo example consumes a
+  locally packed tarball. Native parity and device checks are in progress.
+
 ## 0.7.0
 
 ### Added

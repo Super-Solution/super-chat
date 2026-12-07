@@ -1,0 +1,24 @@
+{
+  "name": "super-chat-native-example",
+  "version": "0.0.0",
+  "private": true,
+  "main": "index.tsx",
+  "scripts": {
+    "start": "expo start",
+    "export": "expo export --platform android --platform ios",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supersolutions/super-chat-client": "0.7.0",
+    "@supersolutions/super-chat-core": "0.7.0",
+    "@supersolutions/super-chat-react-native": "file:./supersolutions-super-chat-react-native-0.7.0.tgz",
+    "expo": "~58.1.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.2",
+    "typescript": "^5.7.2"
+  }
+}

@@ -26,10 +26,11 @@ const LAYERS = {
   "@supersolutions/super-chat-react": 2,
   "@supersolutions/super-chat-ui": 3,
   "@supersolutions/super-chat-plugin": 4,
+  "@supersolutions/super-chat-react-native": 4,
 };
 /** Layers that must stay independent of any UI framework. */
 const FRAMEWORK_FREE_MAX_LAYER = 1;
-const UI_FRAMEWORKS = ["react", "react-dom", "preact", "solid-js", "vue", "svelte", "next"];
+const UI_FRAMEWORKS = ["react", "react-dom", "react-native", "preact", "solid-js", "vue", "svelte", "next"];
 
 // Workspace globs from pnpm-workspace.yaml (each is `dir/*` or `dir/*/*`).
 const globs = [...readFileSync(join(root, "pnpm-workspace.yaml"), "utf8").matchAll(/^\s*-\s*"?([^"\n]+)"?\s*$/gm)].map((m) => m[1].trim());
