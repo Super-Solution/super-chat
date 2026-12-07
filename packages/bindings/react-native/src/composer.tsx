@@ -36,11 +36,11 @@ export function Composer({ theme, value, onChangeText, labels, accessory, keyboa
   }
 
   async function send() {
-    if (pending.current || disabled) return;
     if (client.isRunning) {
-      client.stop();
+      if (!client.stopping) client.stop();
       return;
     }
+    if (pending.current || disabled) return;
     pending.current = true;
     setSending(true);
     setSendFailed(false);
