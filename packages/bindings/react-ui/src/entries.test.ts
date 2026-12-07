@@ -38,6 +38,9 @@ describe("subpath entries", () => {
     const reachable = new Set(Object.values(entries).flatMap((e) => Object.keys(e)));
     const threadOnly = new Set([
       "Thread", "Composer", "MessageView", "LiveTurn", "matchesAccept", "Suggestions", "EmptyThread",
+      "useComposer", "useComposerContext", "ComposerRoot", "ComposerInput", "ComposerSuggest", "ComposerClips",
+      "ComposerQuotes", "ComposerRejected", "ComposerAttachments", "ComposerAttachButton", "ComposerTokenCount",
+      "ComposerSend", "ComposerStop", "ComposerModelPicker", "ComposerToggles",
       "ChatPanel", "ChatPanelProvider", "PanelCardLine", "useChatPanel", "useOptionalChatPanel",
       "ContextInspector", "ToastProvider", "ConnectionBanner", "useToast", "ProseHtml",
       "MarkdownProvider", "useMarkdownOptions", "DocumentQuoteProvider", "useDocumentQuotes",
