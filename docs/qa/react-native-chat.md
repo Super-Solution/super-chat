@@ -92,10 +92,30 @@ The Client tarball SHA-256 was
 The React Native tarball SHA-256 was
 `05420f970da8604782e58231f66a3fd1a2e6afd6a1d8d56ae9711ac29449335d`.
 
+## Packed example on Android and iOS Metro
+
+The final Client and React Native archives were installed into a standalone
+Expo SDK 58 example on React Native 0.88.1. Both Android and iOS Hermes exports
+passed. The Android API 37 x86_64 emulator used the existing local release host
+with that Android bundle and a QA signature. Its APK SHA-256 was
+`ab711931f46f65dce5eb816d1214f0dca609865d261de23677d68620a6fb0a38`.
+
+- Android staged and removed an attachment, retried a scripted stream, and
+  displayed Traditional Chinese and an emoji. The chart card exposed its
+  original data values.
+- The **Server recovery** fixture first committed a partial answer. Pressing
+  **Retry** restored the completed answer in the same row. A second run also
+  recovered after pressing Home and bringing the app back to the foreground.
+  Both paths preserved a single user message and cleared the interrupted state.
+- At 1.6 system font scale, the emulator opened the composer with the keyboard
+  showing, accepted input, and kept Send reachable.
+- A standalone bare React Native 0.88.1 app with no Expo dependency built its
+  Hermes release APK, installed, and opened Chat with Server recovery available.
+  APK SHA-256 `446c8182fce2eee26dabc09a5df3943137a63c8420904395c35a98b090432616`.
+
 ## Remaining device checks
 
-- An iOS runtime with Xcode or an iOS device build, and a standalone bare React
-  Native host.
+- An iOS runtime with Xcode or an iOS device build.
 - Chinese, Japanese and Korean IME composition, paste, selection, rotation
   and split-window layouts.
 - Live server reconnect and idempotent replay during background, network
