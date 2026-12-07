@@ -1,53 +1,111 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { FlatList, Pressable, Text, View, type ListRenderItem } from "react-native";
-import { layoutTurn, type Card, type CardAction, type ContentPart, type Message } from "@supersolutions/super-chat-core";
-import { useAgentClient, useAgentState, useCardAction, usePartialTools, useRun, useStreamingText } from "@supersolutions/super-chat-react";
-import { SUPERCHAT_MOBILE_AGENT_LOADING } from "@supersolutions/super-chat-ui/mobile-agent";
+import type { CardAction, ContentPart, Message, RunState } from "@supersolutions/super-chat-core";
+import { useAgentClient, useAgentState, useCardAction } from "@supersolutions/super-chat-react";
 import { CardHost } from "./card.js";
+import { PendingPlaceholder, StreamCursor } from "./native-stream-feedback.js";
 import { useChatLayout, useChatTheme, type ChatTheme } from "./theme.js";
+import { savedCards, turnFlow, type FlowItem, type ToolResult, type ToolStatus } from "./turn-flow.js";
+import { subscribeToRecovery, type ThreadRecovery } from "./turn-recovery.js";
 
 export type ThreadProps = {
   theme?: ChatTheme;
+  locale?: string;
   renderText?: (text: string) => ReactNode;
   renderAttachment?: (part: Extract<ContentPart, { type: "image" | "file" | "audio" }>) => ReactNode;
   renderMessageActions?: (message: Message) => ReactNode;
+  renderToolOutput?: (result: ToolResult) => ReactNode;
+  recovery?: ThreadRecovery;
   empty?: ReactNode;
-  labels?: { working?: string; failed?: string; retry?: string; attachment?: string };
+  labels?: {
+    working?: string;
+    failed?: string;
+    retry?: string;
+    attachment?: string;
+    toolStatus?: Partial<Record<ToolStatus, string>>;
+  };
 };
 
-function Prose({ text, theme, renderText }: { text: string; theme: ChatTheme; renderText?: ThreadProps["renderText"] }) {
-  return renderText ? <>{renderText(text)}</> : <Text selectable style={{ color: theme.text, fontSize: 16, lineHeight: 23 }}>{text}</Text>;
+const Prose = memo(function Prose({ text, theme, renderText, streaming }: {
+  text: string;
+  theme: ChatTheme;
+  renderText?: ThreadProps["renderText"];
+  streaming: boolean;
+}) {
+  return <>
+    {renderText ? renderText(text) : <Text selectable style={{ color: theme.text, fontSize: 16, lineHeight: 23 }}>{text}</Text>}
+    {streaming && text ? <StreamCursor text={text} color={theme.accent} /> : null}
+  </>;
+});
+
+const toolLabels: Record<ToolStatus, string> = {
+  pending: "Preparing",
+  running: "Running",
+  "awaiting-approval": "Waiting for response",
+  done: "Completed",
+  error: "Failed",
+  denied: "Declined",
+  interrupted: "Interrupted",
+};
+
+type Respond = (action: Omit<CardAction, "at">) => void;
+type RenderTurnProps = {
+  theme: ChatTheme;
+  locale?: string;
+  renderText?: ThreadProps["renderText"];
+  renderToolOutput?: ThreadProps["renderToolOutput"];
+  labels?: ThreadProps["labels"];
+};
+
+const ToolOutput = memo(function ToolOutput({ item, theme, locale, renderToolOutput, labels, pendingId, respond }: Omit<RenderTurnProps, "renderText"> & {
+  item: Extract<FlowItem, { type: "output" }>;
+  pendingId?: string;
+  respond?: Respond;
+}) {
+  const { name, status, callId, cards, preview, result, loading } = item;
+  const color = status === "error" ? theme.danger : theme.muted;
+  const pending = (status === "pending" || status === "running") && !preview && !cards.length;
+  const announced = useRef(false);
+  return <View style={{ gap: 8 }}>
+    <Text style={{ color, fontSize: 14 }}>{name} · {labels?.toolStatus?.[status] ?? toolLabels[status]}</Text>
+    {pending ? <PendingPlaceholder theme={theme} hint={loading} label={labels?.working} announced={announced} /> : null}
+    {preview ? <CardHost card={{ id: callId, callId, spec: preview }} theme={theme} locale={locale} partial /> : null}
+    {cards.map(card => <CardHost key={card.id} card={card} theme={theme} locale={locale} onRespond={pendingId === card.id ? respond : undefined} />)}
+    {result && renderToolOutput ? renderToolOutput(result) : null}
+  </View>;
+}, (a, b) => a.theme === b.theme && a.locale === b.locale && a.renderToolOutput === b.renderToolOutput && a.labels === b.labels &&
+  a.pendingId === b.pendingId && a.respond === b.respond && a.item.name === b.item.name &&
+  a.item.status === b.item.status && a.item.preview === b.item.preview && a.item.result === b.item.result && a.item.loading === b.item.loading &&
+  a.item.cards.length === b.item.cards.length && a.item.cards.every((card, index) => card === b.item.cards[index]));
+
+function TurnContent({ items, theme, locale, renderText, renderToolOutput, labels, pendingId, respond, streaming = false }: RenderTurnProps & {
+  items: readonly FlowItem[];
+  pendingId?: string;
+  respond?: Respond;
+  streaming?: boolean;
+}) {
+  return items.map((item, index) => {
+    if (item.type === "text") return <Prose key={item.key} text={item.text} theme={theme} renderText={renderText}
+      streaming={streaming && index === items.length - 1} />;
+    if (item.type === "card") return <CardHost key={item.key} card={item.card} theme={theme} locale={locale}
+      onRespond={pendingId === item.card.id ? respond : undefined} />;
+    return <ToolOutput key={item.key} item={item} theme={theme} locale={locale} renderToolOutput={renderToolOutput} labels={labels}
+      pendingId={pendingId} respond={respond} />;
+  });
 }
 
-function artifactCard(part: Extract<ContentPart, { type: "artifact" }>): Card {
-  const { id, callId, action, placement } = part;
-  const data = part.data;
-  const validShape = typeof data === "object" && data !== null && "kind" in data && data.kind === part.kind.slice(5);
-  return {
-    id, callId, placement, action: action as CardAction | undefined,
-    expired: validShape && "expired" in data && data.expired === true,
-    spec: validShape ? data as Card["spec"] : { kind: "", title: part.title },
-  };
-}
-
-const Row = memo(function Row({ message, theme, renderText, renderAttachment, renderMessageActions, labels }: ThreadProps & {
+const Row = memo(function Row({ message, theme, locale, renderText, renderAttachment, renderMessageActions, renderToolOutput, labels }: ThreadProps & {
   message: Message;
   theme: ChatTheme;
 }) {
-  const cards = message.parts.flatMap(part => part.type === "artifact" && part.kind.startsWith("card:") ? [artifactCard(part)] : []);
   return <View style={{
     alignSelf: message.role === "user" ? "flex-end" : "stretch",
     maxWidth: message.role === "user" ? "88%" : "100%",
     backgroundColor: message.role === "user" ? theme.userMessage : theme.surface,
     borderRadius: 14, padding: 12, gap: 8,
   }}>
-    {layoutTurn(message.parts, cards).map(segment => {
-      if (segment.type === "text") return <Prose key={segment.key} text={segment.text} theme={theme} renderText={renderText} />;
-      const items = segment.type === "card" ? [segment.card] : segment.cards;
-      return <View key={segment.key} style={{ gap: 8 }}>
-        {items.map(card => <CardHost key={card.id} card={card} theme={theme} />)}
-      </View>;
-    })}
+    <TurnContent items={turnFlow(message.parts, savedCards(message.parts))}
+      theme={theme} locale={locale} renderText={renderText} renderToolOutput={renderToolOutput} labels={labels} />
     {message.parts.map((part, index) => {
       if (part.type !== "file" && part.type !== "image" && part.type !== "audio") return null;
       const fallback = part.type === "file" ? part.filename : part.type === "audio" ? part.transcript : undefined;
@@ -59,43 +117,60 @@ const Row = memo(function Row({ message, theme, renderText, renderAttachment, re
   </View>;
 });
 
-function LiveTurn({ theme, renderText, labels }: ThreadProps & { theme: ChatTheme }) {
-  const status = useRun(run => run.status);
-  const cards = useRun(run => run.cards);
-  const partial = usePartialTools();
-  const text = useStreamingText();
-  const { pending, respond } = useCardAction();
-  const active = status === "running" || status === "awaiting-user";
-  const [delayed, setDelayed] = useState(false);
-  useEffect(() => {
-    if (!active) return;
-    const timer = setTimeout(() => setDelayed(true), SUPERCHAT_MOBILE_AGENT_LOADING.skeletonDelayMs);
-    return () => { clearTimeout(timer); setDelayed(false); };
-  }, [active]);
-  if (!active) return null;
-
-  const live = new Map<string, { card: Card; partial?: boolean }>();
-  for (const part of Object.values(partial)) {
-    if (part.partialCard) live.set(part.callId, {
-      card: { id: part.callId, callId: part.callId, spec: part.partialCard }, partial: true,
+function useLiveRun(): RunState | null {
+  const client = useAgentClient();
+  const snapshot = useCallback(() => {
+    const state = client.store.get();
+    return state.status === "running" || state.status === "awaiting-user" ? state.run : null;
+  }, [client]);
+  const subscribe = useCallback((notify: () => void) => {
+    let frame: number | undefined;
+    let latest = snapshot();
+    const unsubscribe = client.store.subscribe(() => {
+      const next = snapshot();
+      if (latest === next) return;
+      const transition = latest?.runId !== next?.runId || latest?.status !== next?.status ||
+        latest?.pendingCard !== next?.pendingCard;
+      latest = next;
+      if (transition) {
+        if (frame !== undefined) cancelAnimationFrame(frame);
+        frame = undefined;
+        notify();
+      } else if (frame === undefined) {
+        frame = requestAnimationFrame(() => {
+          frame = undefined;
+          notify();
+        });
+      }
     });
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      unsubscribe();
+    };
+  }, [client, snapshot]);
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+function LiveTurn(props: RenderTurnProps) {
+  const run = useLiveRun();
+  const { pending, respond } = useCardAction();
+  return run ? <LiveContent {...props} run={run} pendingId={pending?.id} respond={respond} /> : null;
+}
+
+function LiveContent({ run, theme, locale, renderText, renderToolOutput, labels, pendingId, respond }: RenderTurnProps & {
+  run: RunState;
+  pendingId?: string;
+  respond: Respond;
+}) {
+  const items = useMemo(() => turnFlow(run.parts, run.cards, run), [run]);
+  const announced = useRef(false);
+  if (items.length === 0) {
+    return run.status === "awaiting-user" ? null :
+      <PendingPlaceholder theme={theme} label={labels?.working ?? "Working…"} announced={announced} padded />;
   }
-  const settled = pending && !cards.some(card => card.id === pending.id) ? [...cards, pending] : cards;
-  const perCall = new Map<string, number>();
-  for (const { callId } of settled) {
-    if (callId) perCall.set(callId, (perCall.get(callId) ?? 0) + 1);
-  }
-  for (const card of settled) {
-    if (card.callId) live.delete(card.callId);
-    const key = card.callId && perCall.get(card.callId) === 1 ? card.callId : card.id;
-    live.set(key, { card });
-  }
-  const working = delayed && !text && live.size === 0;
-  return <View style={{ gap: 8, padding: 12 }} accessibilityState={{ busy: status === "running" }}>
-    {working ? <Text style={{ color: theme.muted }} accessibilityLiveRegion="polite">{labels?.working ?? "Working…"}</Text> : null}
-    {text ? <Prose text={text} theme={theme} renderText={renderText} /> : null}
-    {[...live].map(([key, entry]) => <CardHost key={key} {...entry} theme={theme}
-      onRespond={pending?.id === entry.card.id ? respond : undefined} />)}
+  return <View style={{ gap: 8, padding: 12 }} accessibilityState={{ busy: run.status !== "awaiting-user" }}>
+    <TurnContent items={items} theme={theme} locale={locale} renderText={renderText} renderToolOutput={renderToolOutput}
+      labels={labels} pendingId={pendingId} respond={respond} streaming={run.status === "running"} />
   </View>;
 }
 
@@ -130,20 +205,25 @@ function Failure({ theme, labels }: ThreadProps & { theme: ChatTheme }) {
 }
 
 const messageKey = (message: Message) => message.id;
+const keepVisible = { minIndexForVisible: 0, autoscrollToTopThreshold: 100 };
 
-/** The committed list subscribes only to messages. The live footer subscribes to streamed output. */
-export function Thread({ theme, renderText, renderAttachment, renderMessageActions, labels, empty }: ThreadProps) {
+/** The committed list subscribes only to messages. The live turn subscribes to streamed output. */
+export function Thread({ theme, locale, renderText, renderAttachment, renderMessageActions, renderToolOutput, recovery, labels, empty }: ThreadProps) {
+  const client = useAgentClient();
   const colors = useChatTheme(theme);
   const layout = useChatLayout();
+  const threadId = useAgentState(state => state.id);
   const messages = useAgentState(state => state.messages);
-  const visible = useMemo(() => messages.filter(message => message.role === "user" || message.role === "assistant"), [messages]);
-  const list = useRef<FlatList<Message>>(null);
-  const follow = useRef(true);
-  const renderItem = useCallback<ListRenderItem<Message>>(({ item }) => <Row message={item} theme={colors}
-    renderText={renderText} renderAttachment={renderAttachment} renderMessageActions={renderMessageActions} labels={labels} />,
-  [colors, renderText, renderAttachment, renderMessageActions, labels]);
+  const visible = useMemo(() => messages.filter(message => message.role === "user" || message.role === "assistant").reverse(), [messages]);
+  useEffect(() => recovery ? subscribeToRecovery(client, recovery) : undefined, [client, recovery]);
+  const renderItem = useCallback<ListRenderItem<Message>>(({ item }) => <Row message={item} theme={colors} locale={locale}
+    renderText={renderText} renderAttachment={renderAttachment} renderMessageActions={renderMessageActions}
+    renderToolOutput={renderToolOutput} labels={labels} />,
+  [colors, locale, renderText, renderAttachment, renderMessageActions, renderToolOutput, labels]);
   return <FlatList
-    ref={list}
+    key={threadId}
+    inverted
+    maintainVisibleContentPosition={keepVisible}
     style={{ flex: 1, backgroundColor: colors.surface }}
     data={visible}
     renderItem={renderItem}
@@ -153,14 +233,9 @@ export function Thread({ theme, renderText, renderAttachment, renderMessageActio
       width: "100%", maxWidth: layout.contentMaxWidth, alignSelf: "center",
       padding: layout.gutter, gap: layout.messageGap,
     }}
-    onScroll={({ nativeEvent }) => {
-      follow.current = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - nativeEvent.contentOffset.y < 100;
-    }}
-    scrollEventThrottle={32}
-    onContentSizeChange={() => { if (follow.current) list.current?.scrollToEnd({ animated: false }); }}
-    ListEmptyComponent={empty ? <>{empty}</> : undefined}
-    ListFooterComponent={<>
-      <LiveTurn theme={colors} renderText={renderText} labels={labels} />
+    ListEmptyComponent={empty ? <View>{empty}</View> : undefined}
+    ListHeaderComponent={<>
+      <LiveTurn theme={colors} locale={locale} renderText={renderText} renderToolOutput={renderToolOutput} labels={labels} />
       <Failure theme={colors} labels={labels} />
     </>}
   />;

@@ -1,30 +1,36 @@
-import { Component, createContext, useContext, useMemo, type ComponentType, type ReactNode } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Component, createContext, useContext, useMemo, type ReactNode } from "react";
+import { ScrollView, Text, View, useColorScheme } from "react-native";
 import { BUILTIN_CARDS, type BuiltinCard, type Card, type CardAction, type CardKindDefinition } from "@supersolutions/super-chat-core";
-import { useChatTheme, type ChatTheme } from "./theme.js";
+import { DARK_THEME, LIGHT_THEME, useChatTheme, type ChatTheme } from "./theme.js";
 import { Interactive } from "./interactive.js";
+import { Chart } from "./chart.js";
+import { Media, type RenderCardMedia } from "./media.js";
+import { Funnel, Gauge } from "./metric.js";
+import { nativeCardLabels, type NativeCardLabels } from "./native-card-labels.js";
+import { createNativeCardProps, type NativeCardPresentation, type NativeCardProps, type NativeCardRenderer, type NativeCardResponse } from "./native-card-contract.js";
 
-type Reply = Omit<CardAction, "at" | "kind" | "cardId" | "callId">;
-export type NativeCardProps = {
+type Respond = (action: Omit<CardAction, "at">) => void;
+export type CardViewProps = {
   card: Card;
   theme: ChatTheme;
   partial: boolean;
-  respond?: (reply: Reply) => void;
-};
-
-/** Candidate native renderer contract. Hosts supply the same validator used for the wire kind. */
-export type NativeCardRenderer = Pick<CardKindDefinition, "kind" | "validate" | "interactive"> & {
-  Component: ComponentType<NativeCardProps>;
+  respond?: (reply: NativeCardResponse) => void;
 };
 
 const Registry = createContext<ReadonlyMap<string, NativeCardRenderer>>(new Map());
+const MediaRenderer = createContext<RenderCardMedia | undefined>(undefined);
 const validators = new Map(BUILTIN_CARDS.map(definition => [definition.kind, definition]));
 const supported = new Set([
   "markdown", "callout", "table", "code", "stats", "keyvalue", "timeline", "progress", "checklist", "citations",
-  "document", "email", "comparison", "funnel", "gauge", "tree", "diff",
+  "document", "email", "comparison", "funnel", "gauge", "tree", "diff", "chart", "media",
 ]);
 
-export function CardRegistryProvider({ renderers, children }: { renderers: readonly NativeCardRenderer[]; children: ReactNode }) {
+export function CardRegistryProvider({ renderers, renderMedia, children }: {
+  renderers: readonly NativeCardRenderer[];
+  /** Draw media from a trusted app source. Return null to use the built-in preview. */
+  renderMedia?: RenderCardMedia;
+  children: ReactNode;
+}) {
   const registry = useMemo(() => {
     const map = new Map<string, NativeCardRenderer>();
     for (const renderer of renderers) {
@@ -33,7 +39,9 @@ export function CardRegistryProvider({ renderers, children }: { renderers: reado
     }
     return map;
   }, [renderers]);
-  return <Registry.Provider value={registry}>{children}</Registry.Provider>;
+  return <Registry.Provider value={registry}><MediaRenderer.Provider value={renderMedia}>
+    {children}
+  </MediaRenderer.Provider></Registry.Provider>;
 }
 
 class CardBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -43,65 +51,76 @@ class CardBoundary extends Component<{ fallback: ReactNode; children: ReactNode 
 }
 
 type DisplayCode = "card.invalid" | "card.failed" | "card.expired" | "card.unsupported";
-const labels: Record<DisplayCode, string> = {
-  "card.invalid": "This card contains invalid data.",
-  "card.failed": "This card could not be displayed.",
-  "card.expired": "This card is no longer available.",
-  "card.unsupported": "This card is not supported here yet.",
-};
+const noticeKeys = {
+  "card.invalid": "invalid",
+  "card.failed": "failed",
+  "card.expired": "expired",
+  "card.unsupported": "unsupported",
+} as const satisfies Record<DisplayCode, keyof NativeCardLabels>;
 
-function CardNotice({ card, theme, code, label }: { card: Card; theme: ChatTheme; code: DisplayCode; label?: string }) {
+function CardNotice({ card, theme, code, label }: { card: Card; theme: ChatTheme; code: DisplayCode; label: string }) {
   const title = typeof card.spec === "object" && card.spec !== null && "title" in card.spec && typeof card.spec.title === "string"
     ? card.spec.title : null;
   const alternative = typeof card.spec === "object" && card.spec !== null && "alt" in card.spec ? card.spec.alt : undefined;
   return <View accessibilityRole="alert" style={{ gap: 4 }}>
     {title ? <Text style={{ color: theme.text, fontWeight: "600" }}>{title}</Text> : null}
     {typeof alternative === "string" ? <Text style={{ color: theme.text }}>{alternative}</Text> : null}
-    <Text style={{ color: theme.muted }}>{label ?? labels[code]} [{code}]</Text>
+    <Text style={{ color: theme.muted }}>{label} [{code}]</Text>
   </View>;
 }
 
-export function CardHost({ card, theme, partial = false, onRespond, notices }: {
+export function CardHost({ card, theme, mode, locale, placement, partial = false, onRespond, registerRef, notices }: {
   card: Card;
   theme?: ChatTheme;
+  mode?: NativeCardPresentation["theme"];
+  locale?: string;
+  placement?: NativeCardPresentation["placement"];
   partial?: boolean;
-  onRespond?: (action: Omit<CardAction, "at">) => void;
+  onRespond?: Respond;
+  registerRef?: NativeCardProps["registerRef"];
   notices?: Partial<Record<DisplayCode, string>>;
 }) {
   const colors = useChatTheme(theme);
+  const scheme = useColorScheme();
+  const resolvedMode = mode ?? (theme === DARK_THEME ? "dark" : theme === LIGHT_THEME ? "light" : scheme === "dark" ? "dark" : "light");
   const registry = useContext(Registry);
   const kind = card.spec?.kind;
   const custom = registry.get(kind);
   const definition = validators.get(kind) ?? custom;
   const Renderer = custom?.Component;
-  const notice = (code: DisplayCode) => <CardNotice card={card} theme={colors} code={code} label={notices?.[code]} />;
-  const respond = onRespond && !partial && !card.action && definition?.interactive
-    ? (reply: Reply) => onRespond({ ...reply, cardId: card.id, callId: card.callId, kind }) : undefined;
-  const props = { card, theme: colors, partial, respond };
+  const labels = nativeCardLabels(locale);
+  const notice = (code: DisplayCode) => <CardNotice card={card} theme={colors} code={code} label={notices?.[code] ?? labels[noticeKeys[code]]} />;
   return <View style={{ borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 12 }}>
     <CardBoundary key={`${card.id}:${partial}`} fallback={notice("card.failed")}>
-      <CardContent {...props} definition={definition} Renderer={Renderer} notice={notice} />
+      <CardContent card={card} theme={colors} mode={resolvedMode} locale={locale} placement={placement} partial={partial}
+        onRespond={onRespond} registerRef={registerRef} definition={definition} Renderer={Renderer} notice={notice} labels={labels} />
     </CardBoundary>
   </View>;
 }
 
-function CardContent({ definition, Renderer, notice, ...props }: NativeCardProps & {
-  definition?: Pick<CardKindDefinition, "validate">;
-  Renderer?: ComponentType<NativeCardProps>;
+function CardContent({ definition, Renderer, notice, card, theme, mode, locale, placement, partial, onRespond, registerRef, labels }: Omit<CardViewProps, "respond"> & {
+  mode: NativeCardPresentation["theme"];
+  locale?: string;
+  placement?: NativeCardPresentation["placement"];
+  onRespond?: Respond;
+  registerRef?: NativeCardProps["registerRef"];
+  definition?: Pick<CardKindDefinition, "validate" | "interactive">;
+  Renderer?: NativeCardRenderer["Component"];
   notice: (code: DisplayCode) => ReactNode;
+  labels: NativeCardLabels;
 }) {
-  const { card, theme } = props;
   const kind = card.spec?.kind;
   if (card.expired) return notice("card.expired");
   if (!kind) return notice("card.invalid");
   if (!definition) return notice("card.unsupported");
   if (!definition.validate(card.spec).ok) return notice("card.invalid");
+  const props = createNativeCardProps({ card, theme, mode, locale, placement, partial, interactive: definition.interactive, onRespond, registerRef });
   if (Renderer) return <Renderer {...props} />;
   const spec = card.spec as BuiltinCard;
   if (spec.kind === "choice" || spec.kind === "form" || spec.kind === "confirm" || spec.kind === "editreview") {
-    return <Interactive {...props} spec={spec} />;
+    return <Interactive card={card} theme={theme} partial={partial} respond={props.context.respond} spec={spec} />;
   }
-  return supported.has(kind) ? <Builtin spec={spec} theme={theme} /> : notice("card.unsupported");
+  return supported.has(kind) ? <Builtin spec={spec} theme={theme} labels={labels} /> : notice("card.unsupported");
 }
 
 function cell(value: unknown): string {
@@ -120,7 +139,8 @@ function Tree({ nodes, theme, depth = 0 }: { nodes: Extract<BuiltinCard, { kind:
   </View>;
 }
 
-function Builtin({ spec, theme }: { spec: BuiltinCard; theme: ChatTheme }) {
+function Builtin({ spec, theme, labels }: { spec: BuiltinCard; theme: ChatTheme; labels: NativeCardLabels }) {
+  const renderMedia = useContext(MediaRenderer);
   const ink = { color: theme.text };
   let content: ReactNode;
   switch (spec.kind) {
@@ -187,23 +207,23 @@ function Builtin({ spec, theme }: { spec: BuiltinCard; theme: ChatTheme }) {
       </>;
       break;
     case "comparison":
-      content = <Builtin theme={theme} spec={{
+      content = <Builtin theme={theme} labels={labels} spec={{
         kind: "table",
         columns: [{ key: "criterion", label: "Criterion" }, ...spec.options.map(option => ({ key: option.id, label: option.label }))],
         rows: spec.criteria.map(criterion => ({ ...criterion.values, criterion: criterion.label })),
       }} />;
       break;
     case "funnel":
-      content = spec.stages.map((stage, index) => <Text selectable key={index} style={ink}>
-        {stage.label} · {stage.value}{stage.note ? `\n${stage.note}` : ""}
-      </Text>);
+      content = <Funnel spec={spec} theme={theme} labels={labels} />;
       break;
     case "gauge":
-      content = <>
-        <Text selectable style={ink}>{spec.label ? `${spec.label} · ` : ""}{spec.value}</Text>
-        {spec.min != null && spec.max != null ? <Text style={{ color: theme.muted }}>{spec.min}–{spec.max}</Text> : null}
-        {spec.bands?.map((band, index) => <Text key={index} style={ink}>{band.label} · {band.from}–{band.to}</Text>)}
-      </>;
+      content = <Gauge spec={spec} theme={theme} labels={labels} />;
+      break;
+    case "chart":
+      content = <Chart spec={spec} theme={theme} labels={labels} />;
+      break;
+    case "media":
+      content = <Media spec={spec} theme={theme} labels={labels} renderMedia={renderMedia} />;
       break;
     case "tree":
       content = <Tree nodes={spec.nodes} theme={theme} />;

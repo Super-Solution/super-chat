@@ -42,6 +42,13 @@ shared contract, with its Go and Python ports and the language-neutral conforman
 A Go or Rust backend goes in `backends/<language>/`; it implements the same contract instead of
 importing the TypeScript one, and is tested against that repository's `conformance/`. Rust backends are closed source and live in a private repository, not here.
 
+The React Native binding owns native presentation. Hosts supply safe areas,
+attachment picking, media loading, and transport availability signals. Native
+card renderers receive the same wire spec as Web. The shared renderer contract
+is tracked in [Super Protocol #18](https://github.com/Super-Solution/super-protocol/pull/18).
+See the [native binding readme](../packages/bindings/react-native/README.md)
+and [device QA](qa/react-native-chat.md).
+
 ## Routing through Super Router (or any gateway)
 
 ```ts

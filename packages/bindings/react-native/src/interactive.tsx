@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
 import { Pressable, Switch, Text, TextInput, View } from "react-native";
 import type { BuiltinCard } from "@supersolutions/super-chat-core";
-import type { NativeCardProps } from "./card.js";
+import type { CardViewProps } from "./card.js";
 import { useChatLayout, type ChatTheme } from "./theme.js";
 
 type Decision = Extract<BuiltinCard, { kind: "choice" | "confirm" | "form" | "editreview" }>;
-type Props = NativeCardProps & { spec: Decision };
+type Props = CardViewProps & { spec: Decision };
 
 function Button({ label, theme, disabled, selected, danger, onPress }: {
   label: string; theme: ChatTheme; disabled?: boolean; selected?: boolean; danger?: boolean; onPress: () => void;
@@ -34,7 +34,7 @@ export function Interactive({ card, spec, theme, respond }: Props) {
     spec.kind === "form" ? spec.fields.map(field => [field.name, field.value ?? (field.type === "boolean" ? false : "")]) : [],
   ));
   const disabled = !respond || locked || Boolean(answered);
-  const submit: NonNullable<NativeCardProps["respond"]> = reply => {
+  const submit: NonNullable<CardViewProps["respond"]> = reply => {
     if (disabled || sent.current) return;
     sent.current = true;
     setLocked(true);
