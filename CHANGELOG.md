@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+### Added
+
+- **`@supersolutions/super-chat-react-native`**: the native React binding for iOS and Android, with a virtualized thread, a controlled composer and a native card host. It depends on the other Super Chat packages and pins `@supersolutions/super-protocol` 0.6.0, whose `./chat-native` entry defines the native card contract the host follows. No behaviour of the other eight packages changes; they move to 0.7.1 with it.
+
 ## 0.7.0
 
 ### Added

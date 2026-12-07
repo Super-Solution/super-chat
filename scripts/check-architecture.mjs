@@ -13,6 +13,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 
@@ -26,10 +27,11 @@ const LAYERS = {
   "@supersolutions/super-chat-react": 2,
   "@supersolutions/super-chat-ui": 3,
   "@supersolutions/super-chat-plugin": 4,
+  "@supersolutions/super-chat-react-native": 4,
 };
 /** Layers that must stay independent of any UI framework. */
 const FRAMEWORK_FREE_MAX_LAYER = 1;
-const UI_FRAMEWORKS = ["react", "react-dom", "preact", "solid-js", "vue", "svelte", "next"];
+const UI_FRAMEWORKS = ["react", "react-dom", "react-native", "preact", "solid-js", "vue", "svelte", "next"];
 
 // Workspace globs from pnpm-workspace.yaml (each is `dir/*` or `dir/*/*`).
 const globs = [...readFileSync(join(root, "pnpm-workspace.yaml"), "utf8").matchAll(/^\s*-\s*"?([^"\n]+)"?\s*$/gm)].map((m) => m[1].trim());
@@ -53,6 +55,52 @@ const FIELDS = ["dependencies", "peerDependencies", "optionalDependencies", "dev
 const depsOf = (p) => FIELDS.flatMap((f) => Object.keys(p.json[f] ?? {}));
 const problems = [];
 const fail = (p, msg) => problems.push(`${p.json.name} (${p.dir}): ${msg}`);
+
+const nativePackage = byName.get("@supersolutions/super-chat-react-native");
+if (nativePackage) {
+  const dir = join(root, nativePackage.dir);
+  const declared = new Set(Object.keys({
+    ...nativePackage.json.dependencies,
+    ...nativePackage.json.peerDependencies,
+  }));
+  const mobileUi = new Set([
+    "@supersolutions/super-chat-ui/mobile-agent",
+    "@supersolutions/super-chat-ui/mobile-agent/react-native",
+  ]);
+  const domGlobals = new Set(["document", "window", "HTMLElement", "HTMLCanvasElement"]);
+  const checkImport = (file, name) => {
+    if (name.startsWith(".")) return;
+    const packageName = name.split("/").slice(0, name.startsWith("@") ? 2 : 1).join("/");
+    if (!declared.has(packageName)) fail(nativePackage, `${file} imports undeclared dependency ${name}`);
+    if (packageName === "@supersolutions/super-chat-ui" && !mobileUi.has(name)) {
+      fail(nativePackage, `${file} imports ${name}; only the platform-neutral mobile entries are allowed`);
+    }
+  };
+  const inspect = (folder) => {
+    if (!existsSync(join(dir, folder))) return;
+    for (const entry of readdirSync(join(dir, folder), { withFileTypes: true })) {
+      const file = `${folder}/${entry.name}`;
+      if (entry.isDirectory()) { inspect(file); continue; }
+      if (!/\.[jt]sx?$/.test(entry.name) || /\.test\./.test(entry.name)) continue;
+      const source = ts.createSourceFile(file, readFileSync(join(dir, file), "utf8"), ts.ScriptTarget.Latest, true);
+      const visitNative = (node) => {
+        if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+          checkImport(file, node.moduleSpecifier.text);
+        } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+          const [argument] = node.arguments;
+          if (!argument || !ts.isStringLiteral(argument)) fail(nativePackage, `${file} has a non-static import`);
+          else checkImport(file, argument.text);
+        } else if (ts.isIdentifier(node) && domGlobals.has(node.text)) {
+          fail(nativePackage, `${file} uses the DOM identifier ${node.text}`);
+        }
+        ts.forEachChild(node, visitNative);
+      };
+      visitNative(source);
+    }
+  };
+  inspect("src");
+  inspect("dist");
+}
 
 for (const p of packages) {
   const isPublic = !p.json.private;

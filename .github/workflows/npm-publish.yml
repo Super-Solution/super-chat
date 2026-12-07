@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Exact version committed in all eight packages
+        description: Exact version committed in all nine packages
         required: true
         type: string
       channel:
@@ -47,19 +47,43 @@ jobs:
           const version = process.env.RELEASE_VERSION;
           if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-next\.(0|[1-9]\d*))?$/.test(version)) throw new Error('Unsupported release version');
           if (process.env.RELEASE_CHANNEL !== (version.includes('-') ? 'next' : 'latest')) throw new Error('Release channel mismatch');
-          const dirs = { core: 'packages/core', client: 'packages/client', 'ui-core': 'packages/ui-core', react: 'packages/bindings/react', ui: 'packages/bindings/react-ui', plugin: 'packages/integrations/plugin', router: 'packages/integrations/router', server: 'backends/typescript/server' };
-          for (const part of ['core', 'client', 'server', 'ui-core', 'router', 'react', 'ui', 'plugin']) {
+          const dirs = { core: 'packages/core', client: 'packages/client', 'ui-core': 'packages/ui-core', react: 'packages/bindings/react', ui: 'packages/bindings/react-ui', plugin: 'packages/integrations/plugin', router: 'packages/integrations/router', server: 'backends/typescript/server', 'react-native': 'packages/bindings/react-native' };
+          for (const part of Object.keys(dirs)) {
             const p = JSON.parse(fs.readFileSync(`${dirs[part]}/package.json`, 'utf8'));
             if (p.name !== `@supersolutions/super-chat-${part}` || p.version !== version || p.private === true) throw new Error('Committed package/version mismatch');
           }
           NODE
       - name: Require the super-protocol version these packages pack against on npm
-        # super-protocol is released from Super-Solution/super-protocol, not from this workflow.
-        # The plugin and router packages pin it exactly, so that version must already be on the
-        # registry or the published packages cannot be installed.
+        # Protocol is published separately. Chat React Native releases require
+        # an exact published version exporting the shared native card contract.
         run: |
-          protocol_version="$(node -p "require('./packages/integrations/plugin/package.json').dependencies['@supersolutions/super-protocol']")"
-          npm view "@supersolutions/super-protocol@${protocol_version}" version --registry=https://registry.npmjs.org/
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+          const name = '@supersolutions/super-protocol';
+          const nativeDir = 'packages/bindings/react-native';
+          const dirs = ['packages/integrations/plugin', 'packages/integrations/router', nativeDir];
+          const exactVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-next\.(0|[1-9]\d*))?$/;
+          const lookup = (version, field) => execFileSync('npm', [
+            'view', `${name}@${version}`, field, '--registry=https://registry.npmjs.org/', '--json',
+          ], { encoding: 'utf8' });
+          for (const dir of dirs) {
+            const { dependencies } = JSON.parse(readFileSync(`${dir}/package.json`, 'utf8'));
+            const version = dependencies?.[name];
+            if (typeof version !== 'string' || !exactVersion.test(version)) {
+              throw new Error(`${dir} must pin an exact published ${name} version`);
+            }
+            if (dir === nativeDir) {
+              const exports = JSON.parse(lookup(version, 'exports') || 'null');
+              const entries = Array.isArray(exports) ? exports : [exports];
+              if (!entries.some((entry) => entry && Object.hasOwn(entry, './chat-native'))) {
+                throw new Error(`${name}@${version} must export ./chat-native before Chat React Native can be published`);
+              }
+            } else {
+              lookup(version, 'version');
+            }
+          }
+          NODE
       - name: Install locked dependencies
         run: |
           npm install --global pnpm@9.12.0 --ignore-scripts --no-audit --no-fund
@@ -71,10 +95,11 @@ jobs:
           npm_config_ignore_scripts: 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/npm-release"
-          for part in core client server ui-core router react ui plugin; do
+          for part in core client server ui-core router react ui plugin react-native; do
             case "$part" in
               react) dir=packages/bindings/react ;;
               ui) dir=packages/bindings/react-ui ;;
+              react-native) dir=packages/bindings/react-native ;;
               plugin|router) dir="packages/integrations/$part" ;;
               server) dir=backends/typescript/server ;;
               *) dir="packages/$part" ;;
@@ -83,6 +108,6 @@ jobs:
           done
       - name: Publish in dependency order using OIDC
         run: |
-          for part in core client server ui-core router react ui plugin; do
+          for part in core client server ui-core router react ui plugin react-native; do
             npm publish "$RUNNER_TEMP/npm-release/supersolutions-super-chat-$part-$RELEASE_VERSION.tgz" --registry=https://registry.npmjs.org/ --access=public --tag="$RELEASE_CHANNEL" --ignore-scripts
           done

@@ -12,6 +12,7 @@ export default defineConfig({
       "@supersolutions/super-chat-server": r("./backends/typescript/server/src/index.ts"),
       "@supersolutions/super-chat-client": r("./packages/client/src/index.ts"),
       "@supersolutions/super-chat-react": r("./packages/bindings/react/src/index.ts"),
+      "@supersolutions/super-chat-ui/mobile-agent": r("./packages/bindings/react-ui/src/mobile-agent.ts"),
       "@supersolutions/super-chat-ui": r("./packages/bindings/react-ui/src/index.ts"),
       "@supersolutions/super-chat-plugin": r("./packages/integrations/plugin/src/index.ts"),
       "@supersolutions/super-chat-router": r("./packages/integrations/router/src/index.ts"),
