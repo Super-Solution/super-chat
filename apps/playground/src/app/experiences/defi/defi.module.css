@@ -364,6 +364,25 @@
 }
 .agentSettled > span { display: inline-flex; align-items: center; gap: 6px; font: 700 12px var(--sc-mono); }
 .agentSettled small { color: var(--av-muted); font: 10px var(--sc-mono); }
+.agentDecision { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 14px; }
+.agentDecision .agentRunButton { margin-top: 0; cursor: pointer; }
+.agentDecision .agentRunButton:hover { background: #4d69d6; }
+.agentDeclineButton {
+  min-height: 44px;
+  padding: 0 16px;
+  color: var(--av-ink-2);
+  background: transparent;
+  border: 1px solid var(--av-line-ink);
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.agentDeclineButton:hover { color: var(--av-ink); border-color: var(--av-muted); }
+.agentRunButton:focus-visible, .agentDeclineButton:focus-visible { outline: 2px solid var(--av-accent-ink); outline-offset: 2px; }
+.agentNote { margin: 12px 0 0; color: var(--av-muted); font-size: 12.5px; line-height: 1.5; }
+.agentCardExpired { opacity: .86; }
+.agentCardExpired .agentNote { margin-top: 0; }
 .settledCheck { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 24; stroke-dashoffset: 24; animation: checkDraw 300ms cubic-bezier(.22, 1, .36, 1) 80ms both; }
 
 .proposal {

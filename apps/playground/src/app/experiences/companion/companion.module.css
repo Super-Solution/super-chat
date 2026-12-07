@@ -118,6 +118,8 @@
 .heartField i::before { left: -50%; }
 .heartField i::after { top: -50%; }
 
+.errorLine { margin: 20px 0 0 48px; color: #a33b4f; font-size: 13px; }
+
 .composerArea { padding: 12px 24px 14px; background: var(--paper); border-top: 1px solid var(--line); }
 .runtimeBar { width: min(760px, 100%); display: grid; grid-template-columns: auto auto minmax(240px, 1fr); align-items: center; gap: 14px; margin: 0 auto 10px; }
 .runtimeBar label { display: flex; align-items: center; gap: 7px; }

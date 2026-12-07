@@ -1,66 +1,36 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
-import { CardSkeleton, ThinkingState } from "@supersolutions/super-chat-ui";
+import { useEffect, useRef, useState } from "react";
+import { createLocalThreadStore } from "@supersolutions/super-chat-core";
+import { AgentProvider, useAgentClient } from "@supersolutions/super-chat-react";
+import {
+  BUILTIN_RENDERERS,
+  CardRendererProvider,
+  CardSkeleton,
+  ThinkingState,
+  useComposer,
+  type CardRendererMap,
+} from "@supersolutions/super-chat-ui";
 import {
   ExperienceBar,
+  ExperienceCard,
   FrameworkXray,
-  MockStreamText,
-  type ExperienceTrace,
+  StreamCaret,
+  errorText,
+  useConversation,
+  useExperienceAgent,
+  useRunInspection,
 } from "@/components/experience";
-import {
-  createDemoExperience,
-  DEMO_MODELS as FALLBACK_MODELS,
-  type DemoProvider,
-  type DemoStage,
-  type DemoExperiencePayload as DemoResponse,
-} from "@/agent/demo-experiences";
-import { SupWalletAgentCard } from "./SupWalletAgentCard";
+import { EXPERIENCE_MODELS, type ExperienceAgent } from "@/agent/experiences/agent";
+import { AGENT_ACTIONS, SUPWALLET_ACTION_KIND, createSupWalletAgent, type AgentActionKind } from "@/agent/experiences/defi";
+import { SupWalletActionCardView, SupWalletExpiredCard } from "./SupWalletAgentCard";
 import styles from "./defi.module.css";
 
-type RunPhase = "proposal" | "simulated" | "executing" | "complete";
-type AgentCardKind = "compose" | "scallop" | "bluefinPerp";
+/** Built-ins plus SupWallet's own kind, registered the way any host registers one. */
+const RENDERERS: CardRendererMap = { ...BUILTIN_RENDERERS, [SUPWALLET_ACTION_KIND]: SupWalletActionCardView as CardRendererMap[string] };
 
-const CARD_SCENARIOS: Record<AgentCardKind, {
-  menu: string; intent: string; title: string; summary: string;
-  fromLabel: string; fromValue: string; toLabel: string; toValue: string;
-  policyLabel: string; policyBefore: string; policyAfter: string; policyLimit: string;
-  steps: string[];
-}> = {
-  compose: {
-    menu: "Compose · rebalance", intent: "Bring volatile exposure back under the 25% policy limit.",
-    title: "Rebalance volatile exposure", summary: "Sell ETH, then supply part of the USDC to the approved lending pool.",
-    fromLabel: "From", fromValue: "14.20 ETH", toLabel: "Receive at least", toValue: "48,972 USDC",
-    policyLabel: "Volatile exposure", policyBefore: "29.4%", policyAfter: "17.6%", policyLimit: "Limit 25%",
-    steps: ["Allowance checked", "Swap submitted", "Supply submitted", "Position reconciled"],
-  },
-  scallop: {
-    menu: "Scallop · lend", intent: "Put 500 USDC to work without leaving the approved lending policy.",
-    title: "Lend USDC on Scallop", summary: "Supply 500 USDC to the Scallop lending pool and return the receipt to the vault.",
-    fromLabel: "Asset", fromValue: "500 USDC", toLabel: "Destination", toValue: "Scallop pool",
-    policyLabel: "Position state", policyBefore: "Idle", policyAfter: "Supplied", policyLimit: "Approved venue",
-    steps: ["Balance checked", "Supply submitted", "Receipt received", "Position reconciled"],
-  },
-  bluefinPerp: {
-    menu: "Bluefin · perp", intent: "Open a 5× SUI-PERP long with 250 USDC of isolated margin.",
-    title: "Open SUI-PERP long", summary: "Use isolated margin and cap the position at the requested 5× leverage.",
-    fromLabel: "Margin", fromValue: "250 USDC", toLabel: "Exposure", toValue: "1,250 USDC",
-    policyLabel: "Leverage", policyBefore: "1×", policyAfter: "5×", policyLimit: "Isolated",
-    steps: ["Margin checked", "Order submitted", "Fill confirmed", "Position reconciled"],
-  },
-};
-
-const PROVIDER_LABELS: Record<DemoProvider, string> = {
-  openai: "OpenAI",
-  anthropic: "Anthropic",
-  oneapi: "1API",
-};
-
-const MANUAL_STAGES: DemoStage[] = [
-  { id: "inspect", label: "Reading positions and policy", delayMs: 1200, skill: "portfolio-operations", tools: ["getPositions"], card: "stats", inputTokens: 860, outputTokens: 0 },
-  { id: "simulate", label: "Simulating rebalance", delayMs: 1050, skill: "portfolio-operations", tools: ["getPositions", "simulateSwap"], card: "comparison", inputTokens: 1380, outputTokens: 208 },
-  { id: "approve", label: "Checking execution authority", delayMs: 900, skill: "portfolio-operations", tools: ["simulateSwap", "executeSwap"], card: "confirm", inputTokens: 1720, outputTokens: 364 },
-];
+/** Saved per tab origin, so a reload reopens the conversation (and an unanswered proposal reads as expired). */
+const THREADS = createLocalThreadStore("superchat:experience:defi");
 
 function ResetIcon() {
   return (
@@ -78,6 +48,14 @@ function PlayIcon() {
   );
 }
 
+function StopIcon() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <rect x="6" y="6" width="8" height="8" rx="1" />
+    </svg>
+  );
+}
+
 function WalletMark() {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -88,170 +66,63 @@ function WalletMark() {
 }
 
 export default function DefiExperiencePage() {
-  const [phase, setPhase] = useState<RunPhase>("proposal");
-  const [cardKind, setCardKind] = useState<AgentCardKind>("compose");
-  const [executorEnabled, setExecutorEnabled] = useState(false);
-  const [executionStep, setExecutionStep] = useState(0);
-  const [provider, setProvider] = useState<DemoProvider>("openai");
-  const [model, setModel] = useState("gpt-5.2");
-  const [demoData, setDemoData] = useState<DemoResponse | null>(null);
-  const [autoStageIndex, setAutoStageIndex] = useState(-1);
-  const [autoRunning, setAutoRunning] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
-  const [demoError, setDemoError] = useState("");
-  const [draft, setDraft] = useState("");
-  const [sentPrompt, setSentPrompt] = useState("");
-  const requestController = useRef<AbortController | null>(null);
+  const agent = useExperienceAgent(() => createSupWalletAgent({ threadStore: THREADS }));
+  return (
+    <AgentProvider client={agent.client}>
+      <CardRendererProvider renderers={RENDERERS} registry={agent.cards}>
+        <SupWallet agent={agent} />
+      </CardRendererProvider>
+    </AgentProvider>
+  );
+}
+
+function SupWallet({ agent }: { agent: ExperienceAgent }) {
+  const client = useAgentClient();
+  const { turns, status, running, activity, error } = useConversation();
+  const inspection = useRunInspection(agent);
+  const composer = useComposer();
+  const [model, setModel] = useState(client.getConfig().model);
   const threadEnd = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => () => requestController.current?.abort(), []);
-
+  // Reopen the last conversation saved in this browser.
   useEffect(() => {
-    if (!autoRunning || !demoData || autoStageIndex < 0) return;
+    let cancelled = false;
+    void THREADS.list().then((threads) => {
+      const latest = [...threads].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+      if (!cancelled && latest && !client.isRunning && client.store.get().messages.length === 0) void client.openThread(latest.id);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
 
-    const stage = demoData.stages[autoStageIndex];
-    if (!stage) return;
-
-    if (stage.id === "inspect") {
-      setPhase("proposal");
-      setExecutorEnabled(false);
-      setExecutionStep(0);
-    } else if (stage.id === "simulate") {
-      setPhase("simulated");
-    } else if (stage.id === "approve") {
-      setExecutorEnabled(true);
-    }
-
-    const timer = window.setTimeout(() => {
-      if (autoStageIndex < demoData.stages.length - 1) {
-        setAutoStageIndex((index) => index + 1);
-        return;
-      }
-
-      setExecutionStep(1);
-      setPhase("executing");
-      setAutoRunning(false);
-    }, stage.delayMs);
-
-    return () => window.clearTimeout(timer);
-  }, [autoRunning, autoStageIndex, demoData]);
-
+  const lastReply = turns.at(-1)?.reply;
+  const blockCount = turns.reduce((n, t) => n + 1 + (t.reply?.blocks.length ?? 0), 0);
   useEffect(() => {
-    if (phase !== "executing") return;
-
-    const timers = [
-      window.setTimeout(() => setExecutionStep(2), 650),
-      window.setTimeout(() => setExecutionStep(3), 1400),
-      window.setTimeout(() => setExecutionStep(4), 2200),
-      window.setTimeout(() => setPhase("complete"), 2900),
-    ];
-
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [phase]);
-
-  useEffect(() => {
-    if (!sentPrompt) return;
+    if (!turns.length) return;
     threadEnd.current?.scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       block: "nearest",
     });
-  }, [autoStageIndex, phase, sentPrompt]);
+  }, [blockCount, status, turns.length]);
 
-  const completedSteps = phase === "complete" ? 4 : executionStep;
-  function resetDemo() {
-    requestController.current?.abort();
-    setPhase("proposal");
-    setExecutorEnabled(false);
-    setExecutionStep(0);
-    setAutoRunning(false);
-    setAutoStageIndex(-1);
-    setDemoLoading(false);
-    setDemoError("");
-    setSentPrompt("");
-  }
-
-  function selectProvider(nextProvider: DemoProvider) {
-    resetDemo();
-    setProvider(nextProvider);
-    setModel((demoData?.availableModels ?? FALLBACK_MODELS)[nextProvider][0]);
-    setDemoData(null);
-  }
-
-  function selectModel(nextModel: string) {
-    resetDemo();
-    setModel(nextModel);
-    setDemoData(null);
-  }
-
-  async function runAutoDemo() {
-    requestController.current?.abort();
-    const controller = new AbortController();
-    requestController.current = controller;
-    setPhase("proposal");
-    setExecutorEnabled(false);
-    setExecutionStep(0);
-    setAutoRunning(false);
-    setAutoStageIndex(-1);
-    setDemoError("");
-    setDemoLoading(true);
-
-    const data = createDemoExperience("defi", provider, model);
-    setDemoData(data);
-    setProvider(data.provider);
-    setModel(data.model);
-    setAutoStageIndex(0);
-    setAutoRunning(true);
-    setDemoLoading(false);
-  }
-
-  function startCard(kind: AgentCardKind) {
-    const next = CARD_SCENARIOS[kind];
-    setCardKind(kind);
-    setSentPrompt(next.intent);
-    void runAutoDemo();
-  }
-
-  function sendPrompt(event: FormEvent) {
-    event.preventDefault();
-    const message = draft.trim();
-    if (!message) return;
-    setSentPrompt(message);
-    setDraft("");
-    void runAutoDemo();
-  }
-
-  const controlsLocked = demoLoading || autoRunning || phase === "executing";
-  const hasRunActivity = (demoData !== null && autoStageIndex >= 0) || phase !== "proposal";
-  const proposalResolving = demoLoading || (autoRunning && autoStageIndex === 0);
-  const conversationStarted = demoLoading || autoRunning || hasRunActivity;
-  const models = (demoData?.availableModels ?? FALLBACK_MODELS)[provider];
-  const manualStageIndex = phase === "proposal" ? 0 : phase === "simulated" && !executorEnabled ? 1 : 2;
-  const activeStage = demoData && autoStageIndex >= 0 ? demoData.stages[autoStageIndex] : MANUAL_STAGES[manualStageIndex];
-  const card = CARD_SCENARIOS[cardKind];
-  const traceSteps = phase === "executing" || phase === "complete"
-    ? 3 + completedSteps
-    : demoData && autoStageIndex >= 0 ? autoStageIndex + 1 : manualStageIndex + 1;
-  const elapsedMs = demoData && autoStageIndex >= 0
-    ? demoData.stages.slice(0, autoStageIndex + 1).reduce((sum, stage) => sum + stage.delayMs, 0)
-    : MANUAL_STAGES.slice(0, manualStageIndex + 1).reduce((sum, stage) => sum + stage.delayMs, 0);
-  const reportedElapsedMs = hasRunActivity
-    ? elapsedMs + (phase === "executing" || phase === "complete" ? 2900 : 0)
-    : 0;
-  const trace: ExperienceTrace = {
-    skill: hasRunActivity ? activeStage.skill : "not started",
-    tools: hasRunActivity
-      ? phase === "executing" || phase === "complete" ? ["simulateSwap", "executeSwap"] : activeStage.tools
-      : [],
-    content: hasRunActivity ? ["text", "agent card"] : [],
-    card: hasRunActivity ? `AgentRun.${cardKind}` : "none",
-    provider: `${PROVIDER_LABELS[provider]} · simulated`,
-    model,
-    steps: hasRunActivity ? traceSteps : 0,
-    inputTokens: hasRunActivity ? activeStage.inputTokens : 0,
-    outputTokens: hasRunActivity ? phase === "complete" ? activeStage.outputTokens + 146 : activeStage.outputTokens : 0,
-    duration: `${(reportedElapsedMs / 1000).toFixed(1)}s`,
+  const start = (kind: AgentActionKind) => {
+    if (!client.isRunning) void client.send(AGENT_ACTIONS[kind].intent);
   };
-  const totalTokens = trace.inputTokens + trace.outputTokens;
+  const newConversation = () => {
+    client.newThread();
+  };
+  const pickModel = (next: string) => {
+    client.configure({ model: next });
+    setModel(next);
+  };
+
+  const hasProposal = Boolean(lastReply?.blocks.some((b) => b.type === "card"));
+  const headerStatus =
+    status === "awaiting-user" ? "Waiting for your approval"
+    : running ? activity.label ? `${activity.label}…` : "Responding…"
+    : status === "error" ? "Run failed"
+    : "Ready";
 
   return (
     <div className={styles.page}>
@@ -259,7 +130,7 @@ export default function DefiExperiencePage() {
       <section className={styles.app} aria-label="SupWallet agent chat">
         <aside className={styles.sidebar}>
           <div className={styles.sidebarBrand}><span className={styles.walletMark}><WalletMark /></span><div><strong>SupWallet</strong><span>Policy agent</span></div></div>
-          <button className={styles.newChat} type="button" onClick={resetDemo}>New conversation</button>
+          <button className={styles.newChat} type="button" onClick={newConversation} disabled={running}>New conversation</button>
           <nav aria-label="Recent SupWallet conversations">
             <strong>Recent</strong>
             <button className={styles.activeThread} type="button">Treasury rebalance</button>
@@ -271,8 +142,8 @@ export default function DefiExperiencePage() {
 
         <section className={styles.chatShell}>
           <header className={styles.chatHeader}>
-            <div><span className={styles.agentMark} aria-hidden="true"><i /><i /><i /></span><span><strong>SupWallet agent</strong><small>{phase === "complete" ? "Complete" : phase === "executing" ? `Executing ${completedSteps}/4` : autoRunning || demoLoading ? "Responding…" : "Ready"}</small></span></div>
-            {conversationStarted ? <button type="button" onClick={resetDemo}><ResetIcon /> New chat</button> : null}
+            <div><span className={styles.agentMark} aria-hidden="true"><i /><i /><i /></span><span><strong>SupWallet agent</strong><small>{headerStatus}</small></span></div>
+            {turns.length ? <button type="button" onClick={newConversation} disabled={running}><ResetIcon /> New chat</button> : null}
           </header>
 
           <div className={styles.thread}>
@@ -285,57 +156,66 @@ export default function DefiExperiencePage() {
                 </div>
               </article>
 
-              {!conversationStarted ? (
+              {!turns.length ? (
                 <div className={styles.prompts} aria-label="SupWallet card demos">
-                  {(Object.keys(CARD_SCENARIOS) as AgentCardKind[]).map((kind) => (
-                    <button key={kind} type="button" onClick={() => startCard(kind)}>
-                      {CARD_SCENARIOS[kind].menu}<span>{CARD_SCENARIOS[kind].intent}</span>
+                  {(Object.keys(AGENT_ACTIONS) as AgentActionKind[]).map((kind) => (
+                    <button key={kind} type="button" onClick={() => start(kind)}>
+                      {AGENT_ACTIONS[kind].menu}<span>{AGENT_ACTIONS[kind].intent}</span>
                     </button>
                   ))}
                 </div>
               ) : (
-                <>
-                  <article className={styles.userTurn}><p>{sentPrompt || card.intent}</p></article>
-                  <article className={styles.assistantTurn}>
-                    <span className={styles.agentMark} aria-hidden="true"><i /><i /><i /></span>
-                    <div className={styles.messageBody}>
-                      <strong>SupWallet agent</strong>
-                      {proposalResolving ? (
-                        <>
-                          <div className={styles.proposalThinking}><ThinkingState label={activeStage.label} /></div>
-                          <div className={styles.proposalSkeleton}><CardSkeleton lines={4} delayMs={120} /></div>
-                        </>
-                      ) : (
-                        <>
-                          <p><MockStreamText text={card.summary} active streamKey={`${demoData?.runId ?? phase}-${cardKind}`} speedMs={68} /></p>
-                          <SupWalletAgentCard
-                            kind={cardKind}
-                            card={card}
-                            phase={phase}
-                            completedSteps={completedSteps}
-                            executorEnabled={executorEnabled}
-                            autoRunning={autoRunning}
-                          />
-                        </>
-                      )}
+                turns.map((turn, index) => {
+                  const isLast = index === turns.length - 1;
+                  const reply = turn.reply;
+                  const thinking = isLast && status === "running" && !(reply?.blocks.some((b) => b.type === "card"));
+                  return (
+                    <div key={turn.id}>
+                      <article className={styles.userTurn}><p>{turn.text}</p></article>
+                      {reply || thinking ? (
+                        <article className={styles.assistantTurn}>
+                          <span className={styles.agentMark} aria-hidden="true"><i /><i /><i /></span>
+                          <div className={styles.messageBody}>
+                            <strong>SupWallet agent</strong>
+                            {reply?.blocks.map((block, i) =>
+                              block.type === "text" ? (
+                                <p key={block.key}>{block.text}{reply.live && i === reply.blocks.length - 1 ? <StreamCaret /> : null}</p>
+                              ) : (
+                                <ExperienceCard key={block.key} card={block.card} expired={(card) => <SupWalletExpiredCard title={(card.spec as { title?: string }).title} />} />
+                              ),
+                            )}
+                            {thinking ? (
+                              <>
+                                <div className={styles.proposalThinking}><ThinkingState label={activity.label ?? "Thinking"} /></div>
+                                {!hasProposal ? <div className={styles.proposalSkeleton}><CardSkeleton lines={4} delayMs={120} /></div> : null}
+                              </>
+                            ) : null}
+                          </div>
+                        </article>
+                      ) : null}
                     </div>
-                  </article>
-                </>
+                  );
+                })
               )}
-              {demoError ? <p className={styles.demoError} role="alert">{demoError} Change the provider or try again.</p> : null}
+              {error ? <p className={styles.demoError} role="alert">{errorText(error)} Start a new conversation and try again.</p> : null}
               <div ref={threadEnd} aria-hidden="true" />
             </div>
           </div>
 
           <footer className={styles.composerArea}>
             <div className={styles.runtimeBar}>
-              <label><span>Provider</span><select value={provider} disabled={controlsLocked} onChange={(event) => selectProvider(event.target.value as DemoProvider)}>{(Object.keys(PROVIDER_LABELS) as DemoProvider[]).map((option) => <option key={option} value={option}>{PROVIDER_LABELS[option]}</option>)}</select></label>
-              <label><span>Model</span><select value={model} disabled={controlsLocked} onChange={(event) => selectModel(event.target.value)}>{models.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
-              <div className={styles.runDock}><FrameworkXray trace={trace} /></div>
+              <label><span>Provider</span><select value="demo" disabled aria-describedby="supwallet-provider-note"><option value="demo">Scripted (no key)</option></select></label>
+              <label><span>Model</span><select value={model} disabled={running} onChange={(event) => pickModel(event.target.value)}>{EXPERIENCE_MODELS.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
+              <div className={styles.runDock}><FrameworkXray inspection={inspection} /></div>
             </div>
-            <form className={styles.composer} onSubmit={sendPrompt}>
-              <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ask SupWallet" aria-label="Ask SupWallet" />
-              <button type="submit" disabled={!draft.trim() || controlsLocked} aria-label="Send message"><PlayIcon /></button>
+            <span id="supwallet-provider-note" hidden>The scripted transport stands in for the network; the adapter, runtime, tools and cards are the real ones.</span>
+            <form className={styles.composer} {...composer.rootProps}>
+              <input {...composer.inputProps} placeholder="Ask SupWallet" aria-label="Ask SupWallet" />
+              {composer.running ? (
+                <button type="button" onClick={composer.stop} disabled={composer.stopping} aria-label="Stop"><StopIcon /></button>
+              ) : (
+                <button type="submit" disabled={!composer.canSend} aria-label="Send message"><PlayIcon /></button>
+              )}
             </form>
           </footer>
         </section>
