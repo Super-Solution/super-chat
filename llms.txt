@@ -1,0 +1,44 @@
+# superchat
+
+> A frontend framework for agent services, published as the @supersolutions/super-chat-* npm packages (Apache-2.0): it assembles contexts, skills and I/O into provider-correct requests for OpenAI and Anthropic without an LLM SDK, and gives the agent validated cards to answer with, from a headless core up to React and React Native bindings.
+
+The packages depend only downward: core <- client / server / ui-core <- react <- ui, with react-native on react, and the router and plugin integrations on core. The playground runs with no API key on a scripted transport.
+
+## Docs
+
+- [README](README.md): what the framework is, the five subsystems, transport, cards, playground and status
+- [Packages and layers](docs/PACKAGES.md): the nine packages, what each depends on, and where each folder lives
+- [Handoff](docs/HANDOFF.md): load-bearing decisions, bugs not to reintroduce, and open work, for changing superchat itself
+- [Changelog](CHANGELOG.md): what changed in each release, and what is unreleased
+- [Agent orientation](AGENTS.md): short rules and the verify gate for coding agents working in the repo
+
+## Guide
+
+- [Guide index](docs/guide/README.md): reading order for building with superchat
+- [Getting started](docs/guide/getting-started.md): proxy route, registries, custom card kinds and a first turn
+- [Context assembly](docs/guide/context.md): a budgeted context and the trace that explains it
+- [Connecting Router, Chart and Editor](docs/guide/integrations.md): Super Router, chat plugins and card references
+- [Surfaces](docs/guide/surfaces.md): interfaces the agent composes from cards
+- [Run the agent on your server](docs/guide/server-run.md): the same client and UI following a server-side turn
+- [Cards beside the chat](docs/guide/panel.md): opening a card in a side panel
+- [Selecting words](docs/guide/selection.md): Add to chat, Ask in side chat, and context clips
+- [Make the transcript yours](docs/guide/ui.md): language, Markdown slots, composer primitives and useComposer, ratings, citations
+
+## Packages
+
+- [@supersolutions/super-chat-core](packages/core/README.md): the provider-agnostic engine; isomorphic, no React
+- [@supersolutions/super-chat-client](packages/client/README.md): framework-agnostic AgentClient and store
+- [@supersolutions/super-chat-server](backends/typescript/server/README.md): createProxyHandler, the allowlisting proxy route, with upstreamTimeoutMs
+- [@supersolutions/super-chat-ui-core](packages/ui-core/README.md): headless UI logic: Markdown, formatting, export
+- [@supersolutions/super-chat-react](packages/bindings/react/README.md): React hooks over the client
+- [@supersolutions/super-chat-ui](packages/bindings/react-ui/README.md): card renderers, chat and composer primitives, context inspector
+- [@supersolutions/super-chat-react-native](packages/bindings/react-native/README.md): native thread, composer and card host for iOS and Android
+- [@supersolutions/super-chat-router](packages/integrations/router/README.md): Super Router and InferenceGateway provider
+- [@supersolutions/super-chat-plugin](packages/integrations/plugin/README.md): installs a ChatPlugin's tools and card kinds
+
+## Optional
+
+- [Releasing to npm](docs/NPM-PUBLISHING.md): the manual publish workflow and the super-protocol pin
+- [UI spec](docs/UI-SPEC.md): design tokens, breakpoints and theming the UI kit implements (in Chinese)
+- [Mobile Agent contract](packages/bindings/react-ui/MOBILE-AGENT.md): native port contract for layout, loading states and Orb assets
+- [Playground](apps/playground/README.md): the experiences and dev panels, and how they run without a key
