@@ -37,10 +37,12 @@ supply their own streaming fetch and safe-area layout.
 `renderToolOutput` to present additional tool result details. Loading
 placeholders appear after 200 ms and keep their tool call position until output
 arrives. The cursor and built-in media respect the system Reduce Motion setting.
-To recover a
-detached server run, supply `recovery.subscribe` to report foreground or
-network availability and `recovery.shouldResume` to check for a live turn.
-The runner owns reconnection and replay of an active stream.
+To recover a detached server run, provide `recovery.shouldResume` to check for
+a live turn. The native thread checks on return to the foreground and on Retry.
+Use `recovery.subscribe` for connectivity or other host availability signals.
+Return `false` once the server confirms the previous run can safely be rerun.
+Reject the probe when availability is unknown. The runner owns reconnection and
+replay of an active stream and provides a snapshot when following an existing run.
 
 ## Cards and text
 

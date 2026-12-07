@@ -37,6 +37,7 @@
     "@supersolutions/super-chat-ui": "workspace:*"
   },
   "devDependencies": {
+    "@supersolutions/super-chat-client": "workspace:*",
     "@types/react": "^19.0.2",
     "react": "19.3.0",
     "react-native": "0.88.1",

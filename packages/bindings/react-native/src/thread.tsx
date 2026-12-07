@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { FlatList, Pressable, Text, View, type ListRenderItem } from "react-native";
+import { AppState, FlatList, Pressable, Text, View, type ListRenderItem } from "react-native";
 import type { CardAction, ContentPart, Message, RunState } from "@supersolutions/super-chat-core";
 import { useAgentClient, useAgentState, useCardAction } from "@supersolutions/super-chat-react";
 import { CardHost } from "./card.js";
@@ -174,8 +174,11 @@ function LiveContent({ run, theme, locale, renderText, renderToolOutput, labels,
   </View>;
 }
 
-function Failure({ theme, labels }: ThreadProps & { theme: ChatTheme }) {
-  const client = useAgentClient();
+function Failure({ theme, labels, onRetry }: {
+  theme: ChatTheme;
+  labels?: ThreadProps["labels"];
+  onRetry: () => Promise<void>;
+}) {
   const status = useAgentState(state => state.status);
   const error = useAgentState(state => state.error);
   const [retrying, setRetrying] = useState(false);
@@ -187,7 +190,7 @@ function Failure({ theme, labels }: ThreadProps & { theme: ChatTheme }) {
     pending.current = true;
     setRetrying(true);
     try {
-      await client.regenerate();
+      await onRetry();
     } catch {
       // The existing failure stays actionable if retry fails before a new run starts.
     } finally {
@@ -215,7 +218,28 @@ export function Thread({ theme, locale, renderText, renderAttachment, renderMess
   const threadId = useAgentState(state => state.id);
   const messages = useAgentState(state => state.messages);
   const visible = useMemo(() => messages.filter(message => message.role === "user" || message.role === "assistant").reverse(), [messages]);
-  useEffect(() => recovery ? subscribeToRecovery(client, recovery) : undefined, [client, recovery]);
+  const recoveryRef = useRef<ReturnType<typeof subscribeToRecovery>>(null);
+  useEffect(() => {
+    if (!recovery) return;
+    const session = subscribeToRecovery(client, recovery);
+    recoveryRef.current = session;
+    let appState = AppState.currentState;
+    const foreground = AppState.addEventListener("change", state => {
+      const resumed = state === "active" && (appState === "background" || appState === "inactive");
+      appState = state;
+      if (resumed) session.available();
+    });
+    return () => {
+      recoveryRef.current = null;
+      foreground.remove();
+      session.dispose();
+    };
+  }, [client, recovery, threadId]);
+  const retry = async () => {
+    if (client.store.get().id !== threadId) return;
+    if (recovery) await recoveryRef.current?.retry();
+    else await client.regenerate();
+  };
   const renderItem = useCallback<ListRenderItem<Message>>(({ item }) => <Row message={item} theme={colors} locale={locale}
     renderText={renderText} renderAttachment={renderAttachment} renderMessageActions={renderMessageActions}
     renderToolOutput={renderToolOutput} labels={labels} />,
@@ -236,7 +260,7 @@ export function Thread({ theme, locale, renderText, renderAttachment, renderMess
     ListEmptyComponent={empty ? <View>{empty}</View> : undefined}
     ListHeaderComponent={<>
       <LiveTurn theme={colors} locale={locale} renderText={renderText} renderToolOutput={renderToolOutput} labels={labels} />
-      <Failure theme={colors} labels={labels} />
+      <Failure theme={colors} labels={labels} onRetry={retry} />
     </>}
   />;
 }

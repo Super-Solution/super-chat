@@ -143,6 +143,11 @@ far, and optionally the usage and step count. Tool calls it shows as `running` a
 argument previews are dropped. The same event recovers a stream that dropped mid-turn when your
 server cannot replay every event the client missed: reconnect, yield a snapshot, carry on.
 
+Keep the server's run ID stable across the original stream and replay. Include it in `run-start`
+before the snapshot when reconnecting. If the client already saved a partial reply for that run,
+the snapshot updates that reply in place. `run-finish` also identifies the replay if the runner
+starts directly with a snapshot and reaches the end.
+
 If a card was waiting when the snapshot was taken, yield `awaiting-user` for it again after the
 snapshot, and await `onUserDecision` again.
 

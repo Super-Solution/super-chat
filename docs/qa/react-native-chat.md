@@ -65,6 +65,33 @@ device frame timing are open.
    the stream. Read emulator frame timing with `adb shell dumpsys gfxinfo
    io.supersolution.chatnativeexample`.
 
+## Detached server recovery
+
+Date 2026-12-07 (UTC+8). The native example uses a scripted server runner and
+the actual AgentClient. It can reproduce a connection loss without a live server.
+
+| Check | Result |
+| --- | --- |
+| Native recovery and client tests | 32 passed across the recovery controller, runner, and interrupted-turn tests. They cover shared availability probes, thread switches, newer local turns, host history hydration, unreachable servers, same-run replay, empty replay, and different server run IDs. |
+| Workspace tests and typecheck | 1,288 passed and 12 skipped across 105 test files before the final stale-probe fix. The 32 targeted tests above include that fix. Workspace TypeScript passed. |
+| Same-run replay | The request sequence was `send`, `resume`. Replay kept the original assistant message ID and replaced the partial answer with the complete one. Both snapshot-first and run-start-first streams passed. |
+| Shared Protocol fixtures | The conformance suites were rerun against the local Super Protocol fixture checkout and passed 26 tests, including both byte-for-byte comparisons. Ten existing agent-loop cases remain gated. |
+| Native bundle | Thread and Composer measured 25.3 KiB gzip. The budget is 25.5 KiB to account for foreground signals and the shared Retry probe. |
+| Client and native packages | Build and declaration output passed. The packed native package lists exact internal runtime dependencies and keeps React and React Native as peers. |
+
+Install the two local packs to run the example. [Example readme](../../examples/react-native/README.md)
+
+Open **Server recovery**, send a message, and wait for **Retry**. Tap it and
+verify that the single user message remains and the single assistant reply
+reads `The existing reply was restored. The server sent one completed answer.`
+Repeat the send, then leave and reopen the app instead of tapping **Retry**.
+Wait for the partial reply to be replaced as the thread returns to the foreground.
+
+The Client tarball SHA-256 was
+`6a9e5f35fff66b35c1b9e30489ca0f8ae616f93d84ffabbc58bd08c6f25f01d7`.
+The React Native tarball SHA-256 was
+`05420f970da8604782e58231f66a3fd1a2e6afd6a1d8d56ae9711ac29449335d`.
+
 ## Remaining device checks
 
 - An iOS runtime with Xcode or an iOS device build, and a standalone bare React

@@ -172,6 +172,9 @@ importers:
         specifier: workspace:*
         version: link:../react-ui
     devDependencies:
+      '@supersolutions/super-chat-client':
+        specifier: workspace:*
+        version: link:../../client
       '@types/react':
         specifier: ^19.0.2
         version: 19.2.18

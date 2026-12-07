@@ -112,6 +112,8 @@ export type TurnMeta = {
   ms: number;
   usage?: RunState["usage"];
   steps?: number;
+  /** Server run that produced this saved partial reply before the stream was interrupted. */
+  interruptedRunId?: string;
   /** Set when a person's button press produced this turn rather than a model. */
   origin?: "surface-action";
 };
@@ -446,14 +448,15 @@ export class AgentClient {
   private async run(messages: Message[], opts: { forceSkillIds?: string[] }, kind: TurnKind): Promise<void> {
     const gen = this.generation;
     this.flushSurfaceWrites();
-    const surfaces = new SurfaceLedger(this.store.get().surfaces);
+    const before = this.store.get();
+    const surfaces = new SurfaceLedger(before.surfaces);
     this.surfaceLedger = surfaces;
     const controller = new AbortController();
     this.controller = controller;
     const stop = { requested: false };
     this.turnStop = stop;
     const turn: TurnContext = {
-      threadId: this.store.get().id,
+      threadId: before.id,
       kind,
       get stopRequested() {
         return stop.requested;
@@ -503,17 +506,31 @@ export class AgentClient {
       onUserDecision: this.awaitDecision,
     };
 
-    const runner: TurnRunner = this.config.runner ?? runAgent;
+    const serverRunner = this.config.runner;
+    const runner: TurnRunner = serverRunner ?? runAgent;
+    let receivedEvent = false;
+    let noReplay = false;
+    let serverRunId: string | undefined;
+    let receivedSnapshot = false;
     try {
       for await (const event of runner(messages, runConfig, turn)) {
         if (gen !== this.generation) return; // thread switched under us — drop the rest
         // A host's runner reads a server's frames; one that is not an event is not worth ending the turn for.
         if (event === null || typeof event !== "object") continue;
+        receivedEvent = true;
+        if (event.type === "run-start" || event.type === "run-finish") serverRunId = event.runId;
+        if (event.type === "run-snapshot") receivedSnapshot = true;
         this.apply(event);
+      }
+      if (gen !== this.generation) return;
+      if (kind === "resume" && !receivedEvent && !stop.requested) {
+        noReplay = true;
+        this.store.set((s) => ({ ...s, run: before.run, cards: before.cards, status: before.status, error: before.error }));
+        return;
       }
       // A runner that returns without ever saying how the turn ended (a server that closed the stream early) must not
       // leave the thread reading "running" for good: nothing is left to answer a card or to finish the run.
-      if (gen === this.generation) this.endUnfinished(stop.requested, undefined);
+      this.endUnfinished(stop.requested, undefined);
     } catch (e) {
       // A person's stop aborts the signal, and a fetch-backed runner reports that as a throw. That is the stop they asked for.
       if (gen === this.generation) this.endUnfinished(stop.requested, e);
@@ -523,7 +540,10 @@ export class AgentClient {
       if (this.controller === controller) this.controller = null;
       if (this.surfaceLedger === surfaces) this.surfaceLedger = null;
       if (gen === this.generation) {
-        this.commitRun();
+        if (!noReplay) {
+          const replayOf = kind === "resume" && receivedSnapshot ? messages.at(-1) : undefined;
+          this.commitRun(undefined, serverRunner ? serverRunId : undefined, replayOf);
+        }
         this.drainSurfaceQueue();
       }
     }
@@ -591,7 +611,7 @@ export class AgentClient {
    * them — the ContextBuilder strips artifacts before they reach a provider,
    * so this costs nothing at request time.
    */
-  private commitRun(origin?: TurnMeta["origin"]): void {
+  private commitRun(origin?: TurnMeta["origin"], serverRunId?: string, replayOf?: Message): void {
     // Edits still gathering belong to this turn's snapshot of the surface.
     this.flushSurfaceWrites(true);
     this.store.set((s) => {
@@ -630,14 +650,20 @@ export class AgentClient {
         ...(s.run.usage && Object.keys(s.run.usage).length ? { usage: s.run.usage } : {}),
         ...(s.run.steps ? { steps: s.run.steps } : {}),
         ...(origin ? { origin } : {}),
+        ...(serverRunId && status === "error" && !run.finishReason ? { interruptedRunId: serverRunId } : {}),
       };
 
-      const linked: Message = {
-        ...assistantMessage([...toolResultsInCallOrder(parts), ...cardParts]),
-        parentId: s.headId,
-        metadata: { turn: meta },
-      };
-      const tree = [...s.tree, linked];
+      const replyParts = [...toolResultsInCallOrder(parts), ...cardParts];
+      const previousTurn = replayOf?.metadata?.turn as TurnMeta | undefined;
+      const interrupted = serverRunId && replayOf?.role === "assistant" && s.headId === replayOf.id &&
+        previousTurn?.interruptedRunId === serverRunId && !s.tree.some((message) => message.parentId === replayOf.id)
+        ? replayOf : undefined;
+      const linked: Message = interrupted
+        ? { ...interrupted, parts: replyParts, metadata: { ...interrupted.metadata, turn: meta } }
+        : { ...assistantMessage(replyParts), parentId: s.headId, metadata: { turn: meta } };
+      const tree = interrupted
+        ? s.tree.map((message) => message.id === interrupted.id ? linked : message)
+        : [...s.tree, linked];
       return {
         ...s,
         run,

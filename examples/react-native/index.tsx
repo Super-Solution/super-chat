@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { registerRootComponent } from "expo";
-import { AgentClient } from "@supersolutions/super-chat-client";
+import { AgentClient, serverRunConfig, type TurnRunner } from "@supersolutions/super-chat-client";
 import { ContextBuilder, SkillRegistry, ToolRegistry, createMemoryThreadStore, type BuiltinCard, type Card, type CardAction, type Message } from "@supersolutions/super-chat-core";
 import { createOpenAIProvider } from "@supersolutions/super-chat-core/openai";
 import { AgentProvider, CardHost, Composer, Thread, useChatTheme } from "@supersolutions/super-chat-react-native";
@@ -89,12 +89,40 @@ function sampleProvider() {
   });
 }
 
-type Page = "Conversation" | "Cards" | "Long history";
+function sampleServerThread() {
+  let turnNumber = 0;
+  let liveRunId: string | undefined;
+  const runner: TurnRunner = async function* (_messages, config, turn) {
+    if (turn.kind === "resume") {
+      const runId = liveRunId;
+      if (!runId) return;
+      yield { type: "run-snapshot", parts: [{ type: "text", text: "The existing reply was restored." }], cards: [] };
+      yield { type: "text-delta", delta: " The server sent one completed answer." };
+      liveRunId = undefined;
+      yield { type: "run-finish", runId, finishReason: "stop", usage: {}, steps: 1 };
+      return;
+    }
 
-function ExampleThread({ long }: { long: boolean }) {
+    const runId = `sample-server-${++turnNumber}`;
+    liveRunId = runId;
+    yield { type: "run-start", runId, mode: "stream" };
+    yield { type: "text-delta", delta: "Partial reply before disconnect." };
+    await new Promise(resolve => setTimeout(resolve, 400));
+    if (turn.stopRequested) liveRunId = undefined;
+    if (config.signal?.aborted) return;
+    throw new Error("Scripted server disconnect");
+  };
+  return { client: new AgentClient(serverRunConfig({ runner })), recovery: { shouldResume: () => Boolean(liveRunId) } };
+}
+
+const pages = ["Conversation", "Cards", "Long history", "Server recovery"] as const;
+type Page = (typeof pages)[number];
+
+function ExampleThread({ long, recovering }: { long: boolean; recovering: boolean }) {
   const [draft, setDraft] = useState("");
   const theme = useChatTheme();
-  const [client] = useState(() => new AgentClient({
+  const [server] = useState(() => recovering ? sampleServerThread() : undefined);
+  const [client] = useState(() => server?.client ?? new AgentClient({
     provider: sampleProvider(), model: "sample", mode: "stream", threadStore: createMemoryThreadStore(),
     contextBuilder: new ContextBuilder({ identity: "Sample conversation", skills: new SkillRegistry(), contextWindow: 8192 }),
     tools: new ToolRegistry(), toolResolution: { presets: [] },
@@ -102,7 +130,9 @@ function ExampleThread({ long }: { long: boolean }) {
   }));
   return <AgentProvider client={client}>
     <View style={{ flex: 1 }}>
-      <Thread empty={<Text style={{ color: theme.muted }}>Send a message to try the local sample stream.</Text>} />
+      <Thread recovery={server?.recovery} empty={<Text style={{ color: theme.muted }}>
+        {recovering ? "Send a message to simulate a dropped stream, then tap Retry." : "Send a message to try the local sample stream."}
+      </Text>} />
       <Composer value={draft} onChangeText={setDraft} onAddAttachment={() => client.attach({
         type: "image", mediaType: "image/png", source: { kind: "base64", data: sampleImage },
       })} />
@@ -127,7 +157,7 @@ function Example() {
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.surface }}>
       <Text accessibilityRole="header" style={{ color: theme.text, padding: 16, fontSize: 20, fontWeight: "700" }}>Sample conversation</Text>
       <View accessibilityRole="tablist" style={{ flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 12, gap: 6 }}>
-        {(["Conversation", "Cards", "Long history"] as const).map(item => (
+        {pages.map(item => (
           <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: item === page }}
             onPress={() => setPage(item)} style={{ justifyContent: "center", minHeight: 48, paddingHorizontal: 10,
               borderRadius: 10, backgroundColor: item === page ? theme.userMessage : theme.surface }}>
@@ -135,7 +165,7 @@ function Example() {
           </Pressable>
         ))}
       </View>
-      {page === "Cards" ? <ExampleCards /> : <ExampleThread key={page} long={page === "Long history"} />}
+      {page === "Cards" ? <ExampleCards /> : <ExampleThread key={page} long={page === "Long history"} recovering={page === "Server recovery"} />}
     </SafeAreaView>
   </SafeAreaProvider>;
 }

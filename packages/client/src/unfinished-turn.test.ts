@@ -60,6 +60,34 @@ describe("a turn whose runner does not finish it", () => {
     expect(client.store.get().error).toBeUndefined();
   });
 
+  it("preserves an interrupted reply when a resume yields nothing or follows a different run", async () => {
+    let newRun = false;
+    const runner: TurnRunner = async function* (_messages, _config, turn) {
+      if (turn.kind === "send") {
+        yield start;
+        yield { type: "text-delta", delta: "Interrupted reply" };
+        throw new Error("network down");
+      }
+      if (!newRun) return;
+      yield { type: "run-snapshot", parts: [{ type: "text", text: "Different reply" }], cards: [] };
+      yield { ...finish, runId: "srv_2" };
+    };
+    const client = new AgentClient(serverRunConfig({ runner }));
+    await client.send("hi");
+    const interrupted = client.store.get();
+
+    await client.resume();
+    expect(client.store.get()).toMatchObject({ status: "error", error: interrupted.error, messages: interrupted.messages });
+
+    newRun = true;
+    await client.resume();
+    expect(client.store.get().messages.map(message => message.parts)).toEqual([
+      [{ type: "text", text: "hi" }],
+      [{ type: "text", text: "Interrupted reply" }],
+      [{ type: "text", text: "Different reply" }],
+    ]);
+  });
+
   it("the person's stop is a finished turn even when the runner reports the abort as a throw", async () => {
     const runner: TurnRunner = async function* (_m, config) {
       yield start;
