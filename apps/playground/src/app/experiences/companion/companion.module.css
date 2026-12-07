@@ -50,6 +50,7 @@
 .messageBody { min-width: 0; padding-top: 5px; }
 .messageBody > strong { display: block; margin-bottom: 8px; font-size: 14px; }
 .messageBody > p { max-width: 64ch; margin: 0; color: #3d3438; font-size: 16px; line-height: 1.65; }
+.messageBody > section + p { margin-top: 18px; }
 .userTurn { display: flex; justify-content: flex-end; margin: 36px 0 0; }
 .userTurn p { max-width: min(78%, 560px); margin: 0; padding: 13px 17px; color: #33282d; background: #efe5e0; border-radius: 16px 16px 4px 16px; font-size: 15px; line-height: 1.55; }
 .prompts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 32px 0 0 48px; }

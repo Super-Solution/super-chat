@@ -161,7 +161,7 @@ export function FrameworkXray({ inspection, children }: { inspection: RunInspect
   const live = i.status === "running" || i.status === "awaiting-user";
 
   return (
-    <details className={styles.xray}>
+    <details className={styles.xray} data-testid="inspect-run">
       <summary>
         <span className={styles.inspectTitle}>Inspect run</span>
         <span className={styles.inspectMeter}>

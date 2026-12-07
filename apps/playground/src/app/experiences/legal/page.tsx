@@ -419,7 +419,7 @@ function Counsel({ agent }: { agent: ExperienceAgent }) {
 
           <Composer.Root className={styles.counselComposer}>
             <Composer.Quotes />
-            <Composer.Input placeholder="Ask about the agreement or a quoted passage" />
+            <Composer.Input placeholder="Ask about a clause or a quote" />
             <Composer.Send><Icon name="send" /><span className={styles.srOnly}>Ask counsel</span></Composer.Send>
             <Composer.Stop>Stop</Composer.Stop>
           </Composer.Root>

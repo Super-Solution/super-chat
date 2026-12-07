@@ -192,6 +192,9 @@ function SupWallet({ agent }: { agent: ExperienceAgent }) {
                             ) : null}
                           </div>
                         </article>
+                      ) : isLast && !running && !error ? (
+                        // A turn saved without its reply: the page was left (or reloaded) while the run was going.
+                        <p className={styles.demoError} role="note">This request was interrupted before SupWallet answered. Nothing was submitted; ask again to get a fresh proposal.</p>
                       ) : null}
                     </div>
                   );
