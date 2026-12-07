@@ -171,6 +171,9 @@ importers:
       '@supersolutions/super-chat-ui':
         specifier: workspace:*
         version: link:../react-ui
+      '@supersolutions/super-protocol':
+        specifier: 0.6.0
+        version: 0.6.0
     devDependencies:
       '@supersolutions/super-chat-client':
         specifier: workspace:*
@@ -1104,6 +1107,10 @@ packages:
 
   '@supersolutions/super-protocol@0.4.2':
     resolution: {integrity: sha512-AfpbLjjfjCVPIFC0GWsXa44GpuuCgKtnPaIhl57QUf1hdCjJuwhCSVL0A68Dgkb91Q87Fx7u2sco6CB34rm9Sg==}
+    engines: {node: '>=20'}
+
+  '@supersolutions/super-protocol@0.6.0':
+    resolution: {integrity: sha512-P+DAOuaRgrEDFmjCCVrzBvu52oEwxVFXT/zRz4turTbzgrk1ljsUc84ZnEiKxiFM/zcTQf0NI80UIWhxxkUzdQ==}
     engines: {node: '>=20'}
 
   '@swc/helpers@0.5.15':
@@ -2786,6 +2793,8 @@ snapshots:
   '@sinclair/typebox@0.27.12': {}
 
   '@supersolutions/super-protocol@0.4.2': {}
+
+  '@supersolutions/super-protocol@0.6.0': {}
 
   '@swc/helpers@0.5.15':
     dependencies:

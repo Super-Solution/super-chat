@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.7.1
 
-- Started the Apache-2.0 React Native binding with a virtualized thread,
-  controlled composer and a native card host. The Expo example consumes a
-  locally packed tarball. Native parity and device checks are in progress.
+### Added
+
+- **`@supersolutions/super-chat-react-native`**: the native React binding for iOS and Android, with a virtualized thread, a controlled composer and a native card host. It depends on the other Super Chat packages and pins `@supersolutions/super-protocol` 0.6.0, whose `./chat-native` entry defines the native card contract the host follows. No behaviour of the other eight packages changes; they move to 0.7.1 with it.
 
 ## 0.7.0
 
