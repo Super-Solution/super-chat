@@ -38,6 +38,25 @@ describe("installChatPlugin", () => {
     const hijack: ChatPlugin = { manifest: { ...manifest, capabilities: [{ id: "x.table", surface: "card", cardKind: "table" }] }, cardKinds: [{ ...editorCardKind, kind: "table" }], mounts: { table: () => handle() } };
     expect(() => installChatPlugin(registry, hijack)).toThrow(/"table" is already registered/);
   });
+  it("enforces the types a plugin kind's schema declares, after the plugin's own validator", () => {
+    // A validator that only checks the spec is an object, as a lax plugin might write.
+    const rowsKind = {
+      kind: "x.rows",
+      summary: "Rows of labelled values.",
+      schema: { type: "object", properties: { title: { type: "string" }, rows: { type: "array", items: { type: "object", properties: { label: { type: "string" } } } } }, required: ["rows"] },
+      validate: (spec: unknown) => (typeof spec === "object" && spec !== null ? { ok: true as const } : { ok: false as const, error: "x.rows needs an object." }),
+    };
+    const rowsPlugin: ChatPlugin = { manifest: { ...manifest, capabilities: [{ id: "x.rows", surface: "card", cardKind: "x.rows" }] }, cardKinds: [rowsKind], mounts: { "x.rows": () => handle() } };
+    const registry = new CardRegistry(BUILTIN_CARDS);
+    installChatPlugin(registry, rowsPlugin);
+    expect(registry.validate({ kind: "x.rows", rows: [null] })).toEqual({ ok: false, error: "x.rows.rows[0] must be an object (got null).", expected: "the types in the card's schema" });
+    expect(registry.validate({ kind: "x.rows", rows: [{ label: 3 }] })).toMatchObject({ ok: false, error: "x.rows.rows[0].label must be a string (got number)." });
+    expect(registry.validate({ kind: "x.rows", title: 7, rows: [] })).toMatchObject({ ok: false, error: "x.rows.title must be a string (got number)." });
+    expect(registry.validate({ kind: "x.rows", title: "Ok", rows: [{ label: "a" }] })).toEqual({ ok: true });
+    expect(registry.validate({ kind: "x.rows", title: null, rows: [] })).toEqual({ ok: true }); // an optional field may be null
+    // The plugin's own validator still runs, and its error wins.
+    expect(registry.get("x.rows")!.validate(null)).toEqual({ ok: false, error: "x.rows needs an object." });
+  });
 });
 
 describe("MountController", () => {

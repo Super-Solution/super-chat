@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { Card, CardAction, CardKindDefinition, CardRefHost } from "@supersolutions/super-chat-core";
+import type { Card, CardAction, CardKindDefinition, CardRefHost, CardRegistry } from "@supersolutions/super-chat-core";
 import type { ChatTheme } from "./theme.js";
 
 type Mode = "light" | "dark";
@@ -35,6 +35,23 @@ export interface NativeCardProps<Spec = unknown> {
 export interface NativeCardRenderer<Renderer = ComponentType<NativeCardProps>>
   extends Pick<CardKindDefinition, "kind" | "validate" | "interactive"> {
   Component: Renderer;
+}
+
+type KindRules = Pick<CardKindDefinition, "validate" | "interactive">;
+
+/**
+ * Which registration decides whether a card is valid and interactive: a built-in kind's own, then the host's card
+ * registry (where plugin and custom kinds are registered, with their schema types enforced), then the native
+ * renderer's. A kind none of them knows is unsupported.
+ */
+export function resolveCardRules(
+  kind: string | undefined,
+  builtins: ReadonlyMap<string, KindRules>,
+  cards: Pick<CardRegistry, "get"> | null | undefined,
+  renderer: KindRules | undefined,
+): KindRules | undefined {
+  if (!kind) return undefined;
+  return builtins.get(kind) ?? cards?.get(kind) ?? renderer;
 }
 
 /** Called after the kind's validator has accepted the card spec. */

@@ -1,4 +1,4 @@
-import { approvalCard, type CardRegistry, type ToolDefinition, type ToolExecutionContext, type ToolRegistry, type ToolResult, type ToolSide } from "@supersolutions/super-chat-core";
+import { approvalCard, defineCardKind, type CardRegistry, type ToolDefinition, type ToolExecutionContext, type ToolRegistry, type ToolResult, type ToolSide } from "@supersolutions/super-chat-core";
 import { PLUGIN_TOOL_PRESETS, panelCardKinds, pluginToolAuthority as declaredAuthority, validateChatPlugin, type ChatPlugin, type Issue, type PluginTool, type PluginToolAuthority } from "@supersolutions/super-protocol";
 
 /**
@@ -157,7 +157,9 @@ export function installChatPlugin(registry: CardRegistry, plugin: ChatPlugin, op
   }
   if (issues.length) throw new PluginInstallError(pluginName, issues);
 
-  for (const def of plugin.cardKinds ?? []) registry.register(def);
+  // The schema's types are enforced as for a built-in kind: a plugin validator that reads only the fields it names
+  // would otherwise let `rows: [null]` through to the plugin's mount instead of back to the model.
+  for (const def of plugin.cardKinds ?? []) registry.register(defineCardKind(def));
   for (const { tool, authority } of accepted) options.tools!.register(toToolDefinition(tool, authority), PLUGIN_TOOL_PRESETS[authority]);
 
   return {
