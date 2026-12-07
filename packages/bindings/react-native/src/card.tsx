@@ -1,13 +1,14 @@
 import { Component, createContext, useContext, useMemo, type ReactNode } from "react";
 import { ScrollView, Text, View, useColorScheme } from "react-native";
-import { BUILTIN_CARDS, type BuiltinCard, type Card, type CardAction, type CardKindDefinition } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, type BuiltinCard, type Card, type CardAction, type CardKindDefinition, type CardRegistry } from "@supersolutions/super-chat-core";
+import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { DARK_THEME, LIGHT_THEME, useChatTheme, type ChatTheme } from "./theme.js";
 import { Interactive } from "./interactive.js";
 import { Chart } from "./chart.js";
 import { Media, type RenderCardMedia } from "./media.js";
 import { Funnel, Gauge } from "./metric.js";
 import { nativeCardLabels, type NativeCardLabels } from "./native-card-labels.js";
-import { createNativeCardProps, type NativeCardPresentation, type NativeCardProps, type NativeCardRenderer, type NativeCardResponse } from "./native-card-contract.js";
+import { createNativeCardProps, resolveCardRules, type NativeCardPresentation, type NativeCardProps, type NativeCardRenderer, type NativeCardResponse } from "./native-card-contract.js";
 
 type Respond = (action: Omit<CardAction, "at">) => void;
 export type CardViewProps = {
@@ -19,16 +20,22 @@ export type CardViewProps = {
 
 const Registry = createContext<ReadonlyMap<string, NativeCardRenderer>>(new Map());
 const MediaRenderer = createContext<RenderCardMedia | undefined>(undefined);
+const Cards = createContext<CardRegistry | null>(null);
 const validators = new Map(BUILTIN_CARDS.map(definition => [definition.kind, definition]));
 const supported = new Set([
   "markdown", "callout", "table", "code", "stats", "keyvalue", "timeline", "progress", "checklist", "citations",
   "document", "email", "comparison", "funnel", "gauge", "tree", "diff", "chart", "media",
 ]);
 
-export function CardRegistryProvider({ renderers, renderMedia, children }: {
+export function CardRegistryProvider({ renderers, renderMedia, cards, children }: {
   renderers: readonly NativeCardRenderer[];
   /** Draw media from a trusted app source. Return null to use the built-in preview. */
   renderMedia?: RenderCardMedia;
+  /**
+   * The card registry plugin and custom kinds were registered in, so their validator and `interactive` flag apply
+   * here as on the web. Defaults to the agent client's.
+   */
+  cards?: CardRegistry;
   children: ReactNode;
 }) {
   const registry = useMemo(() => {
@@ -39,9 +46,10 @@ export function CardRegistryProvider({ renderers, renderMedia, children }: {
     }
     return map;
   }, [renderers]);
-  return <Registry.Provider value={registry}><MediaRenderer.Provider value={renderMedia}>
+  const tree = <Registry.Provider value={registry}><MediaRenderer.Provider value={renderMedia}>
     {children}
   </MediaRenderer.Provider></Registry.Provider>;
+  return cards ? <Cards.Provider value={cards}>{tree}</Cards.Provider> : tree;
 }
 
 class CardBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -69,8 +77,10 @@ function CardNotice({ card, theme, code, label }: { card: Card; theme: ChatTheme
   </View>;
 }
 
-export function CardHost({ card, theme, mode, locale, placement, partial = false, onRespond, registerRef, notices }: {
+export function CardHost({ card, cards, theme, mode, locale, placement, partial = false, onRespond, registerRef, notices }: {
   card: Card;
+  /** The registry to take non-built-in kinds' validator and `interactive` flag from. Defaults to the provider's, then the client's. */
+  cards?: CardRegistry;
   theme?: ChatTheme;
   mode?: NativeCardPresentation["theme"];
   locale?: string;
@@ -85,8 +95,10 @@ export function CardHost({ card, theme, mode, locale, placement, partial = false
   const resolvedMode = mode ?? (theme === DARK_THEME ? "dark" : theme === LIGHT_THEME ? "light" : scheme === "dark" ? "dark" : "light");
   const registry = useContext(Registry);
   const kind = card.spec?.kind;
+  const provided = useContext(Cards);
+  const client = useOptionalAgentClient();
   const custom = registry.get(kind);
-  const definition = validators.get(kind) ?? custom;
+  const definition = resolveCardRules(kind, validators, cards ?? provided ?? client?.getConfig().cards, custom);
   const Renderer = custom?.Component;
   const labels = nativeCardLabels(locale);
   const notice = (code: DisplayCode) => <CardNotice card={card} theme={colors} code={code} label={notices?.[code] ?? labels[noticeKeys[code]]} />;

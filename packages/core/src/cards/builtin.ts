@@ -11,7 +11,7 @@
 // whose `rows` is a string is a crash, so that is what we reject.
 
 import { estimateJsonTokens } from "../tokens/estimate.js";
-import { check, failed, isObj, shapeError, type CardKindDefinition, type CardValidation } from "./registry.js";
+import { check, defineCardKind, failed, isObj, type CardKindDefinition, type CardValidation } from "./registry.js";
 import type { CardSpec } from "./types.js";
 
 const ok: CardValidation = { ok: true };
@@ -1059,49 +1059,38 @@ export const confirmCard: CardKindDefinition = {
   },
 };
 
-/**
- * The card's own checks, then its declared types: a validator that reads only the fields it names let `rows: [null]`
- * or `detail: {}` through to a renderer that threw, so the model never heard about it.
- */
-// Called as `/* @__PURE__ */ typed(x)` below: a bare call at load time would keep every card definition in a bundle that only
-// wanted a Markdown renderer or `runAgent` (the size gate catches it).
-const typed = (def: CardKindDefinition): CardKindDefinition => ({
-  ...def,
-  validate(spec) {
-    const own = def.validate(spec);
-    if (!own.ok) return own;
-    const wrong = shapeError(spec, def.schema, def.kind);
-    return wrong ? { ok: false, error: wrong, expected: "the types in the card's schema" } : own;
-  },
-});
+// Each built-in goes through `defineCardKind` (its own checks, then its declared types): a validator that reads only the
+// fields it names let `rows: [null]` or `detail: {}` through to a renderer that threw, so the model never heard about it.
+// Called as `/* @__PURE__ */ defineCardKind(x)` below: a bare call at load time would keep every card definition in a
+// bundle that only wanted a Markdown renderer or `runAgent` (the size gate catches it).
 
 export const BUILTIN_CARDS: CardKindDefinition[] = [
   // structured data
-  /* @__PURE__ */ typed(tableCard),
-  /* @__PURE__ */ typed(statsCard),
-  /* @__PURE__ */ typed(comparisonCard),
-  /* @__PURE__ */ typed(keyValueCard),
-  /* @__PURE__ */ typed(treeCard),
+  /* @__PURE__ */ defineCardKind(tableCard),
+  /* @__PURE__ */ defineCardKind(statsCard),
+  /* @__PURE__ */ defineCardKind(comparisonCard),
+  /* @__PURE__ */ defineCardKind(keyValueCard),
+  /* @__PURE__ */ defineCardKind(treeCard),
   // quantitative shape
-  /* @__PURE__ */ typed(chartCard),
-  /* @__PURE__ */ typed(funnelCard),
-  /* @__PURE__ */ typed(gaugeCard),
+  /* @__PURE__ */ defineCardKind(chartCard),
+  /* @__PURE__ */ defineCardKind(funnelCard),
+  /* @__PURE__ */ defineCardKind(gaugeCard),
   // sequence and state
-  /* @__PURE__ */ typed(timelineCard),
-  /* @__PURE__ */ typed(progressCard),
-  /* @__PURE__ */ typed(checklistCard),
+  /* @__PURE__ */ defineCardKind(timelineCard),
+  /* @__PURE__ */ defineCardKind(progressCard),
+  /* @__PURE__ */ defineCardKind(checklistCard),
   // prose and evidence
-  /* @__PURE__ */ typed(markdownCard),
-  /* @__PURE__ */ typed(documentCard),
-  /* @__PURE__ */ typed(calloutCard),
-  /* @__PURE__ */ typed(citationsCard),
-  /* @__PURE__ */ typed(codeCard),
-  /* @__PURE__ */ typed(diffCard),
-  /* @__PURE__ */ typed(mediaCard),
+  /* @__PURE__ */ defineCardKind(markdownCard),
+  /* @__PURE__ */ defineCardKind(documentCard),
+  /* @__PURE__ */ defineCardKind(calloutCard),
+  /* @__PURE__ */ defineCardKind(citationsCard),
+  /* @__PURE__ */ defineCardKind(codeCard),
+  /* @__PURE__ */ defineCardKind(diffCard),
+  /* @__PURE__ */ defineCardKind(mediaCard),
   // interactive — these ask the user and pause the run
-  /* @__PURE__ */ typed(choiceCard),
-  /* @__PURE__ */ typed(formCard),
-  /* @__PURE__ */ typed(confirmCard),
-  /* @__PURE__ */ typed(editReviewCard),
-  /* @__PURE__ */ typed(emailCard),
+  /* @__PURE__ */ defineCardKind(choiceCard),
+  /* @__PURE__ */ defineCardKind(formCard),
+  /* @__PURE__ */ defineCardKind(confirmCard),
+  /* @__PURE__ */ defineCardKind(editReviewCard),
+  /* @__PURE__ */ defineCardKind(emailCard),
 ];

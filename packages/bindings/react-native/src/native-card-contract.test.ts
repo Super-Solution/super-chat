@@ -1,6 +1,6 @@
-import type { Card } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, defineCardKind, type Card } from "@supersolutions/super-chat-core";
 import { describe, expect, it, vi } from "vitest";
-import { createNativeCardProps, type NativeCardResponse } from "./native-card-contract.js";
+import { createNativeCardProps, resolveCardRules, type NativeCardResponse } from "./native-card-contract.js";
 import type { ChatTheme } from "./theme.js";
 
 const theme: ChatTheme = {
@@ -39,5 +39,26 @@ describe("native card renderer props", () => {
   ])("does not expose a live response for %j", overrides => {
     const props = createNativeCardProps({ card, theme, mode: "light", interactive: true, onRespond: vi.fn(), ...overrides });
     expect(props.context.respond).toBeUndefined();
+  });
+});
+
+describe("which registration rules a native card", () => {
+  const builtins = new Map(BUILTIN_CARDS.map(definition => [definition.kind, definition]));
+  const asked = defineCardKind({ kind: "host.ask", summary: "Asks.", schema: { type: "object", properties: { question: { type: "string" } } }, interactive: true });
+  const cards = new CardRegistry([...BUILTIN_CARDS, asked]);
+  const renderer = { validate: () => ({ ok: true as const }), interactive: false };
+
+  it("takes a non-built-in kind's validator and interactive flag from the host's registry", () => {
+    const rules = resolveCardRules("host.ask", builtins, cards, renderer);
+    expect(rules?.interactive).toBe(true);
+    expect(rules?.validate({ kind: "host.ask", question: 3 }).ok).toBe(false);
+    expect(rules?.validate({ kind: "host.ask", question: "Go?" }).ok).toBe(true);
+  });
+
+  it("keeps a built-in kind's own rules and falls back to the renderer's", () => {
+    expect(resolveCardRules("table", builtins, new CardRegistry([asked]), renderer)).toBe(builtins.get("table"));
+    expect(resolveCardRules("host.other", builtins, cards, renderer)).toBe(renderer);
+    expect(resolveCardRules("host.other", builtins, undefined, undefined)).toBeUndefined();
+    expect(resolveCardRules(undefined, builtins, cards, renderer)).toBeUndefined();
   });
 });

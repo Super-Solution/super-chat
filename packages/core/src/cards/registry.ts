@@ -113,6 +113,38 @@ export function shapeError(value: unknown, schema: unknown, path: string, option
 
 export const failed = (v: unknown): v is CardValidation => isObj(v) && "ok" in v && (v as { ok: unknown }).ok === false;
 
+/** A card kind as its author writes it for `defineCardKind`: `validate` may be left out when the schema's types are the whole check. */
+export type CardKindInput = Omit<CardKindDefinition, "validate"> & { validate?: CardKindDefinition["validate"] };
+
+// Definitions `defineCardKind` returned, so wrapping one again (a plugin kind its author already
+// defined, then installed) does not check the same spec twice.
+const typedKinds = /* @__PURE__ */ new WeakSet<CardKindDefinition>();
+
+/**
+ * A card kind whose `validate` also enforces the types its `schema` declares. Its own `validate` runs first and its
+ * error wins; a spec it accepts is then checked against the schema, so `rows: [null]` or `detail: {}` comes back to the
+ * model as `kind.rows[0] must be an object (got null).` instead of reaching a renderer that cannot draw it. Types only:
+ * enums, lengths, formats and required fields stay the kind's own `validate`'s business.
+ *
+ * Every built-in kind is defined with it. Use it for kinds registered with `CardRegistry.register`; plugin kinds get it
+ * from `installChatPlugin`.
+ */
+export function defineCardKind(def: CardKindInput): CardKindDefinition {
+  if (typedKinds.has(def as CardKindDefinition)) return def as CardKindDefinition;
+  const own = def.validate;
+  const typed: CardKindDefinition = {
+    ...def,
+    validate(spec) {
+      const result: CardValidation = own ? own(spec) : { ok: true };
+      if (!result.ok) return result;
+      const wrong = shapeError(spec, def.schema, def.kind);
+      return wrong ? { ok: false, error: wrong, expected: "the types in the card's schema" } : result;
+    },
+  };
+  typedKinds.add(typed);
+  return typed;
+}
+
 export class CardRegistry {
   private kinds = new Map<string, CardKindDefinition>();
 
