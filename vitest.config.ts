@@ -20,7 +20,8 @@ export default defineConfig({
   },
   esbuild: { jsx: "automatic" },
   test: {
-    include: ["{packages,backends}/**/src/**/*.test.{ts,tsx}"],
+    // The playground's experience agents are tested here too: they are the demos the README describes.
+    include: ["{packages,backends}/**/src/**/*.test.{ts,tsx}", "apps/playground/src/**/*.test.{ts,tsx}"],
     environment: "node",
   },
 });
