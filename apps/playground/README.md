@@ -11,7 +11,7 @@ runtime, tools and context builder do the actual work.
 | `/` | Product gallery — three domain agents on one runtime |
 | `/experiences/legal` | Counsel Workspace — document review with clause highlights and a legal brief |
 | `/experiences/companion` | Milo — memory-aware companion with generated keepsakes and effects |
-| `/experiences/defi` | SupWallet — simulated portfolio execution through an agent card |
+| `/experiences/defi` | SupWallet — simulated portfolio execution through an interactive agent card |
 | `/cards` | All 23 card kinds, each beside the spec that produced it |
 | `/agent-ui` | Agent surfaces — thinking, orbs, composer |
 | `/skills` | Live match scoring, and the context a query assembles |
@@ -20,11 +20,22 @@ runtime, tools and context builder do the actual work.
 | `/app-state` | The agent reading and driving host application state |
 | `/run` | A live turn with the raw event stream and context trace beside it |
 
-Each experience has a presenter-controlled mock flow. Press its primary run
-button to play the complete sequence, switch providers or models without a key,
-and open **Inspect run** to see the shared skill, tool, card, metering, and x402
-preview data. x402 is illustrative only: the playground never opens a wallet or
-settles a payment.
+Each experience is its own agent (`src/agent/experiences/`): a real
+`AgentClient` with a skill, tools, a card registry and a context builder, on
+the scripted transport. Its starters and its input (built with the kit's
+`useComposer` or composer primitives) send real turns; what the page shows is
+what the run produced. Counsel's findings come from its `flagClauses` tool and
+a quoted passage is answered through `explainClause`; Milo's moments are a
+registered `milo-moment` card kind and its memory is a `MemoryStore` in
+context; SupWallet's proposal is a registered interactive `supwallet-action`
+card that suspends the run until you confirm or decline, after which the
+execution tool replaces it with its receipt. **Inspect run** reads the skill,
+tools, cards, provider, model, token use and timing back from the run's events
+and metering records. The token figures are what the scripted transport
+reports, estimated from the request it was sent. The provider is always the
+scripted one here (the model picker changes the model name the adapter sends).
+x402 is illustrative only: the playground never opens a wallet or settles a
+payment.
 
 `src/agent/` holds the demo agent's setup, tools, and skills — one registry
 covering contract review, marketing analytics and market data, so `/run`
