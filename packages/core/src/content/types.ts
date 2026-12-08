@@ -47,6 +47,12 @@ export type ContentPart =
       status: ToolCallStatus;
       /** Set when the raw arguments were malformed and `repair` fixed them. */
       repaired?: boolean;
+      /**
+       * Opaque provider replay token stamped on the call itself (Gemini's
+       * `thoughtSignature` on a `functionCall` part). Must be echoed back with
+       * the call on the next turn; adapters that have no such token ignore it.
+       */
+      signature?: string;
     }
   /** The outcome of a tool call, fed back to the model on the next step. */
   | {

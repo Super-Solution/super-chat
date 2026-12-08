@@ -139,7 +139,7 @@ export type StreamEvent =
   | { type: "tool-call-start"; callId: string; name: string }
   | { type: "tool-call-delta"; callId: string; argsDelta: string }
   /** Arguments complete and parsed (or repaired). */
-  | { type: "tool-call-end"; callId: string; name: string; input: unknown; repaired?: boolean }
+  | { type: "tool-call-end"; callId: string; name: string; input: unknown; repaired?: boolean; signature?: string }
   | { type: "usage"; usage: Usage }
   | { type: "finish"; finishReason: FinishReason; responseId?: string; usage?: Usage }
   | { type: "error"; error: unknown };

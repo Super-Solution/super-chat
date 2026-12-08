@@ -6,8 +6,8 @@ changing core behaviour; it records the load-bearing decisions and the bugs not 
 ## What this is
 
 superchat: a frontend framework for agent services, published as the `@supersolutions/super-chat-*` packages
-(Apache-2.0). It assembles contexts, skills and I/O into provider-correct requests (hand-rolled OpenAI and
-Anthropic adapters, no LLM SDK) and gives the agent cards to answer with. A pnpm monorepo; see
+(Apache-2.0). It assembles contexts, skills and I/O into provider-correct requests (hand-rolled OpenAI,
+Anthropic and Gemini adapters, no LLM SDK) and gives the agent cards to answer with. A pnpm monorepo; see
 [README.md](README.md) for what it does and [docs/PACKAGES.md](docs/PACKAGES.md) for the packages.
 
 ## Layering

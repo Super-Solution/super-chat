@@ -1,0 +1,360 @@
+import { describe, expect, it } from "vitest";
+import type { Message } from "../../content/types.js";
+import { userMessage } from "../../content/parts.js";
+import { ContextBuilder } from "../../context/builder.js";
+import { ToolRegistry } from "../../tools/registry.js";
+import { runAgent } from "../../runtime/run.js";
+import type { RunEvent } from "../../runtime/events.js";
+import type { Transport, TransportRequest } from "../../transport/types.js";
+import { createProviderFromProfile, GEMINI_OFFICIAL_PROFILE } from "../profile.js";
+import type { NormalizedRequest, StreamEvent } from "../types.js";
+import { createGeminiProvider } from "./adapter.js";
+import { buildGeminiRequest, LOCAL_ID_PREFIX, toGeminiContents } from "./map-in.js";
+import { finishFromGemini, partsFromGemini, usageFromGemini } from "./map-out.js";
+import { streamGemini } from "./stream.js";
+import type { GeminiResponse } from "./wire.js";
+
+const msg = (role: Message["role"], parts: Message["parts"], id = `${role}-1`): Message => ({ id, role, parts });
+
+const baseReq = (over: Partial<NormalizedRequest> = {}): NormalizedRequest => ({
+  model: "gemini-3-pro-preview",
+  messages: [msg("user", [{ type: "text", text: "hi" }])],
+  ...over,
+});
+
+const sse = (...chunks: unknown[]): ReadableStream<Uint8Array> =>
+  new ReadableStream({
+    start(controller) {
+      const encoder = new TextEncoder();
+      for (const c of chunks) controller.enqueue(encoder.encode(`data: ${JSON.stringify(c)}\r\n\r\n`));
+      controller.close();
+    },
+  });
+
+const collect = async (it: AsyncIterable<StreamEvent>): Promise<StreamEvent[]> => {
+  const out: StreamEvent[] = [];
+  for await (const e of it) out.push(e);
+  return out;
+};
+
+/** Replies in order; a reply that is a ReadableStream is sent as SSE. */
+function mockTransport(replies: unknown[]): Transport & { sent: TransportRequest[] } {
+  const sent: TransportRequest[] = [];
+  let i = 0;
+  return {
+    kind: "custom",
+    credentialSafe: true,
+    sent,
+    async fetch(req: TransportRequest): Promise<Response> {
+      sent.push(req);
+      const reply = replies[Math.min(i, replies.length - 1)];
+      i += 1;
+      if (reply instanceof ReadableStream) return new Response(reply, { status: 200, headers: { "content-type": "text/event-stream" } });
+      return new Response(JSON.stringify(reply), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  };
+}
+
+const textReply = (text: string): GeminiResponse => ({
+  candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason: "STOP" }],
+  usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 4, totalTokenCount: 14 },
+  modelVersion: "gemini-3-pro-preview",
+  responseId: "resp_1",
+});
+
+describe("toGeminiContents", () => {
+  it("maps roles to user/model and puts tool results in a user turn as functionResponse", () => {
+    const out = toGeminiContents([
+      msg("user", [{ type: "text", text: "price?" }]),
+      msg("assistant", [{ type: "tool-call", callId: "c1", name: "getPrice", input: { s: "SUI" }, status: "done", signature: "sig-1" }]),
+      msg("tool", [{ type: "tool-result", callId: "c1", name: "getPrice", output: { price: 3 } }], "tool-1"),
+    ]);
+    expect(out).toEqual([
+      { role: "user", parts: [{ text: "price?" }] },
+      { role: "model", parts: [{ functionCall: { name: "getPrice", args: { s: "SUI" }, id: "c1" }, thoughtSignature: "sig-1" }] },
+      { role: "user", parts: [{ functionResponse: { name: "getPrice", response: { price: 3 }, id: "c1" } }] },
+    ]);
+  });
+
+  it("never sends a locally minted call id back", () => {
+    const callId = `${LOCAL_ID_PREFIX}abc`;
+    const out = toGeminiContents([
+      msg("assistant", [{ type: "tool-call", callId, name: "x", input: {}, status: "done" }]),
+      msg("tool", [{ type: "tool-result", callId, name: "x", output: "ok" }], "tool-1"),
+    ]);
+    expect(out[0]!.parts[0]!.functionCall).toEqual({ name: "x", args: {} });
+    expect(out[1]!.parts[0]!.functionResponse).toEqual({ name: "x", response: { output: "ok" } });
+  });
+
+  it("wraps a failed result as { error }", () => {
+    const out = toGeminiContents([
+      msg("assistant", [{ type: "tool-call", callId: "c1", name: "x", input: {}, status: "error" }]),
+      msg("tool", [{ type: "tool-result", callId: "c1", name: "x", output: { message: "boom" }, failure: "execution-error" }], "t"),
+    ]);
+    expect(out[1]!.parts[0]!.functionResponse!.response).toEqual({ error: { message: "boom" } });
+  });
+
+  it("drops a call without a result and a result without a call (thread-poison guard)", () => {
+    const out = toGeminiContents([
+      msg("assistant", [
+        { type: "text", text: "checking" },
+        { type: "tool-call", callId: "orphan", name: "x", input: {}, status: "pending" },
+      ]),
+      msg("tool", [{ type: "tool-result", callId: "ghost", name: "y", output: 1 }], "t"),
+    ]);
+    expect(out).toEqual([{ role: "model", parts: [{ text: "checking" }] }]);
+  });
+
+  it("replays a thought only with its signature, and maps media", () => {
+    const out = toGeminiContents(
+      [
+        msg("assistant", [
+          { type: "reasoning", text: "display only" },
+          { type: "reasoning", text: "kept", signature: "s" },
+          { type: "text", text: "answer" },
+        ]),
+        msg("user", [
+          { type: "image", source: { kind: "base64", data: "AAA" }, mediaType: "image/jpeg" },
+          { type: "file", source: { kind: "url", url: "https://x/doc.pdf" }, mediaType: "application/pdf" },
+          { type: "file", source: { kind: "providerFile", id: "file-1", provider: "openai" }, mediaType: "application/pdf", filename: "a.pdf" },
+        ]),
+      ],
+      "gemini",
+    );
+    expect(out[0]!.parts).toEqual([{ text: "kept", thought: true, thoughtSignature: "s" }, { text: "answer" }]);
+    expect(out[1]!.parts[0]).toEqual({ inlineData: { mimeType: "image/jpeg", data: "AAA" } });
+    expect(out[1]!.parts[1]).toEqual({ fileData: { fileUri: "https://x/doc.pdf", mimeType: "application/pdf" } });
+    expect(out[1]!.parts[2]!.text).toContain("unavailable");
+  });
+});
+
+describe("buildGeminiRequest", () => {
+  const tools = [
+    { name: "a", description: "A", parameters: { type: "object", properties: { q: { type: ["string", "number"] } } } },
+    { name: "b", description: "B", parameters: { type: "object" } },
+  ];
+
+  it("hoists system text into systemInstruction and declares tools with full JSON Schema", () => {
+    const out = buildGeminiRequest(
+      baseReq({ system: "Be brief.", messages: [msg("system", [{ type: "text", text: "Extra." }]), msg("user", [{ type: "text", text: "hi" }])], tools }),
+    );
+    expect(out.systemInstruction).toEqual({ parts: [{ text: "Be brief.\n\nExtra." }] });
+    expect(out.contents).toEqual([{ role: "user", parts: [{ text: "hi" }] }]);
+    expect(out.tools).toEqual([
+      {
+        functionDeclarations: [
+          { name: "a", description: "A", parametersJsonSchema: tools[0]!.parameters },
+          { name: "b", description: "B", parametersJsonSchema: tools[1]!.parameters },
+        ],
+      },
+    ]);
+    expect(out.toolConfig).toBeUndefined();
+  });
+
+  it("maps tool choice and narrows by activeTools", () => {
+    expect(buildGeminiRequest(baseReq({ tools, toolChoice: { type: "required" } })).toolConfig).toEqual({ functionCallingConfig: { mode: "ANY" } });
+    expect(buildGeminiRequest(baseReq({ tools, toolChoice: { type: "tool", name: "b" } })).toolConfig).toEqual({
+      functionCallingConfig: { mode: "ANY", allowedFunctionNames: ["b"] },
+    });
+    expect(buildGeminiRequest(baseReq({ tools, activeTools: [] })).toolConfig).toEqual({ functionCallingConfig: { mode: "NONE" } });
+    expect(buildGeminiRequest(baseReq({ tools, activeTools: ["a"] })).toolConfig).toEqual({
+      functionCallingConfig: { mode: "ANY", allowedFunctionNames: ["a"] },
+    });
+    const three = [...tools, { name: "c", description: "C", parameters: { type: "object" } }];
+    const narrowed = buildGeminiRequest(baseReq({ tools: three, activeTools: ["a", "c"] }));
+    expect((narrowed.tools![0] as { functionDeclarations: { name: string }[] }).functionDeclarations.map((d) => d.name)).toEqual(["a", "c"]);
+  });
+
+  it("appends provider-hosted tools in Gemini's { name: config } shape", () => {
+    const out = buildGeminiRequest(baseReq({ providerTools: { gemini: [{ type: "google_search" }], openai: [{ type: "web_search" }] } }));
+    expect(out.tools).toEqual([{ google_search: {} }]);
+  });
+
+  it("maps generation settings, JSON output and thinking per model generation", () => {
+    const out = buildGeminiRequest(
+      baseReq({
+        maxOutputTokens: 500,
+        temperature: 0.2,
+        topP: 0.9,
+        stopSequences: ["END"],
+        responseFormat: { type: "json_schema", name: "r", schema: { type: "object" } },
+        reasoning: { effort: "low", summary: "auto" },
+      }),
+    );
+    expect(out.generationConfig).toEqual({
+      maxOutputTokens: 500,
+      temperature: 0.2,
+      topP: 0.9,
+      stopSequences: ["END"],
+      responseMimeType: "application/json",
+      responseJsonSchema: { type: "object" },
+      thinkingConfig: { includeThoughts: true, thinkingLevel: "low" },
+    });
+    const old = buildGeminiRequest(baseReq({ model: "gemini-2.5-flash", reasoning: { effort: "high" } }));
+    expect(old.generationConfig).toEqual({ thinkingConfig: { thinkingBudget: 24576 } });
+  });
+
+  it("merges providerOptions, generationConfig one level deep", () => {
+    const out = buildGeminiRequest(
+      baseReq({ temperature: 1, providerOptions: { gemini: { generationConfig: { seed: 7 }, safetySettings: [] } } }),
+    );
+    expect(out.generationConfig).toEqual({ temperature: 1, seed: 7 });
+    expect(out.safetySettings).toEqual([]);
+  });
+});
+
+describe("partsFromGemini / finish / usage", () => {
+  it("keeps thoughts, text, the call's signature, and mints an id when Gemini sent none", () => {
+    const parts = partsFromGemini({
+      candidates: [
+        {
+          content: {
+            parts: [
+              { text: "thinking…", thought: true },
+              { text: "Let me check." },
+              { functionCall: { name: "getPrice", args: { s: "SUI" } }, thoughtSignature: "sig-9" },
+            ],
+          },
+          finishReason: "STOP",
+          groundingMetadata: { webSearchQueries: ["sui price"] },
+        },
+      ],
+    });
+    expect(parts[0]).toEqual({ type: "reasoning", text: "thinking…" });
+    expect(parts[1]).toEqual({ type: "text", text: "Let me check." });
+    expect(parts[2]).toMatchObject({ type: "tool-call", name: "getPrice", input: { s: "SUI" }, signature: "sig-9", status: "pending" });
+    expect((parts[2] as { callId: string }).callId.startsWith(LOCAL_ID_PREFIX)).toBe(true);
+    expect(parts[3]).toMatchObject({ type: "artifact", kind: "provider-tool:grounding" });
+  });
+
+  it("refuses a call without a name", () => {
+    expect(() => partsFromGemini({ candidates: [{ content: { parts: [{ functionCall: { name: "" } }] } }] })).toThrow(/without a name/);
+  });
+
+  it("maps finish reasons", () => {
+    expect(finishFromGemini("STOP", false)).toBe("stop");
+    expect(finishFromGemini("STOP", true)).toBe("tool-calls");
+    expect(finishFromGemini("MAX_TOKENS", false)).toBe("length");
+    expect(finishFromGemini("SAFETY", false)).toBe("content-filter");
+    expect(finishFromGemini("MALFORMED_FUNCTION_CALL", false)).toBe("error");
+    expect(finishFromGemini(undefined, false, true)).toBe("content-filter");
+  });
+
+  it("counts thought tokens as output and as reasoning", () => {
+    expect(
+      usageFromGemini({ promptTokenCount: 10, candidatesTokenCount: 5, thoughtsTokenCount: 20, cachedContentTokenCount: 4, totalTokenCount: 35 }),
+    ).toEqual({ inputTokens: 10, outputTokens: 25, totalTokens: 35, cachedInputTokens: 4, reasoningTokens: 20 });
+    expect(usageFromGemini(undefined)).toEqual({});
+  });
+});
+
+describe("streamGemini", () => {
+  it("turns whole-response frames into deltas and a finish", async () => {
+    const events = await collect(
+      streamGemini(
+        sse(
+          { candidates: [{ content: { parts: [{ text: "plan", thought: true }] } }], responseId: "r1", modelVersion: "gemini-3-pro-preview" },
+          { candidates: [{ content: { parts: [{ text: "Hel" }] } }] },
+          { candidates: [{ content: { parts: [{ text: "lo" }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 2 } },
+        ),
+      ),
+    );
+    expect(events).toEqual([
+      { type: "start", responseId: "r1", modelId: "gemini-3-pro-preview" },
+      { type: "reasoning-delta", delta: "plan" },
+      { type: "text-delta", delta: "Hel" },
+      { type: "text-delta", delta: "lo" },
+      { type: "usage", usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 } },
+      { type: "finish", finishReason: "stop", responseId: "r1", usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 } },
+    ]);
+  });
+
+  it("emits a whole function call with its signature and finishes as tool-calls", async () => {
+    const events = await collect(
+      streamGemini(sse({ candidates: [{ content: { parts: [{ functionCall: { name: "f", args: { a: 1 }, id: "call-1" }, thoughtSignature: "s1" }] }, finishReason: "STOP" }] })),
+    );
+    expect(events.map((e) => e.type)).toEqual(["start", "tool-call-start", "tool-call-delta", "tool-call-end", "usage", "finish"]);
+    expect(events[3]).toEqual({ type: "tool-call-end", callId: "call-1", name: "f", input: { a: 1 }, signature: "s1" });
+    expect(events.at(-1)).toMatchObject({ finishReason: "tool-calls" });
+  });
+
+  it("finishes as content-filter when the prompt is blocked", async () => {
+    const events = await collect(streamGemini(sse({ promptFeedback: { blockReason: "SAFETY" } })));
+    expect(events.at(-1)).toMatchObject({ type: "finish", finishReason: "content-filter" });
+  });
+
+  it("reports an error frame, skips frames that are not objects, and fails a stream with no finish", async () => {
+    const err = await collect(streamGemini(sse(null, 5, { error: { message: "quota", status: "RESOURCE_EXHAUSTED" } })));
+    expect(err).toEqual([{ type: "error", error: { message: "quota", code: "RESOURCE_EXHAUSTED" } }]);
+    await expect(collect(streamGemini(sse({ candidates: [{ content: { parts: [{ text: "cut" }] } }] })))).rejects.toThrow(/before it finished/);
+  });
+});
+
+describe("createGeminiProvider", () => {
+  it("posts to :generateContent and :streamGenerateContent?alt=sse", async () => {
+    const transport = mockTransport([textReply("hi"), sse({ candidates: [{ content: { parts: [{ text: "yo" }] }, finishReason: "STOP" }] })]);
+    const provider = createGeminiProvider({ transport });
+    const result = await provider.generate(baseReq());
+    expect(result).toMatchObject({ parts: [{ type: "text", text: "hi" }], finishReason: "stop", responseId: "resp_1", modelId: "gemini-3-pro-preview" });
+    expect(transport.sent[0]).toMatchObject({ provider: "gemini", path: "/models/gemini-3-pro-preview:generateContent", method: "POST" });
+
+    const events = await collect(provider.stream(baseReq({ model: "models/gemini-2.5-flash" })));
+    expect(events.at(-1)).toMatchObject({ type: "finish", finishReason: "stop" });
+    expect(transport.sent[1]).toMatchObject({ path: "/models/gemini-2.5-flash:streamGenerateContent", stream: true, query: { alt: "sse" } });
+  });
+
+  it("refuses a model id that would change the path, and background mode", async () => {
+    const provider = createGeminiProvider({ transport: mockTransport([textReply("x")]) });
+    await expect(provider.generate(baseReq({ model: "../files" }))).rejects.toThrow(/not a valid Gemini model id/);
+    await expect(provider.generate(baseReq({ background: true }))).rejects.toThrow(/no background mode/);
+  });
+
+  it("is reachable from the official profile", () => {
+    const provider = createProviderFromProfile(GEMINI_OFFICIAL_PROFILE, mockTransport([]));
+    expect(provider.id).toBe("gemini");
+    expect(provider.capabilities.strictJsonSchema).toBe(false);
+  });
+
+  it("runs a streamed tool loop and replays the call's thought signature on the next request", async () => {
+    const transport = mockTransport([
+      sse({
+        candidates: [{ content: { parts: [{ functionCall: { name: "echo", args: { value: "ping" } }, thoughtSignature: "sig-loop" }] }, finishReason: "STOP" }],
+      }),
+      sse({ candidates: [{ content: { parts: [{ text: "done" }] }, finishReason: "STOP" }] }),
+    ]);
+    const provider = createGeminiProvider({ transport });
+    const registry = new ToolRegistry().register(
+      {
+        name: "echo",
+        description: "Echo.",
+        inputSchema: { type: "object" },
+        execute: (input) => ({ output: { echoed: (input as { value?: string })?.value ?? null } }),
+      },
+      ["observer"],
+    );
+
+    const events: RunEvent[] = [];
+    for await (const e of runAgent([userMessage("echo ping")], {
+      provider,
+      model: "gemini-3-pro-preview",
+      contextBuilder: new ContextBuilder({ identity: "Test.", contextWindow: 32_000 }),
+      tools: registry,
+      toolResolution: { presets: ["observer"] },
+      mode: "stream",
+    })) {
+      events.push(e);
+    }
+
+    const result = events.find((e) => e.type === "tool-result") as Extract<RunEvent, { type: "tool-result" }>;
+    expect(result.output).toEqual({ echoed: "ping" });
+
+    const second = transport.sent[1]!.body as { contents: { role: string; parts: Record<string, unknown>[] }[] };
+    const call = second.contents.flatMap((c) => c.parts).find((p) => p.functionCall);
+    const answer = second.contents.find((c) => c.parts.some((p) => p.functionResponse));
+    expect(call).toMatchObject({ functionCall: { name: "echo", args: { value: "ping" } }, thoughtSignature: "sig-loop" });
+    // A minted id stays local: neither the call nor its answer carries one.
+    expect((call!.functionCall as { id?: string }).id).toBeUndefined();
+    expect(answer).toMatchObject({ role: "user", parts: [{ functionResponse: { name: "echo", response: { echoed: "ping" } } }] });
+    expect(events.at(-1)).toMatchObject({ type: "run-finish", finishReason: "stop" });
+  });
+});

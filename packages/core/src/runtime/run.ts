@@ -574,6 +574,7 @@ function collectStream(stream: AsyncIterable<StreamEvent>) {
             input: event.input,
             status: "pending",
             ...(event.repaired ? { repaired: true } : {}),
+            ...(event.signature ? { signature: event.signature } : {}),
           });
           break;
         case "usage":
