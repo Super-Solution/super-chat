@@ -1,8 +1,9 @@
 // The Gemini provider — the third adapter, on the Gemini API
 // (generativelanguage.googleapis.com/v1beta), not Vertex AI.
 //
-// Two endpoints: POST /models/{model}:generateContent and
-// POST /models/{model}:streamGenerateContent?alt=sse. No background mode, no
+// Endpoints: POST /models/{model}:generateContent,
+// POST /models/{model}:streamGenerateContent?alt=sse, and GET /models for
+// listModels (a proxy must allow it). No background mode, no
 // server-side history; the Files API upload is not implemented, but a file
 // already uploaded can be referenced as a providerFile whose id is its URI.
 //
@@ -13,7 +14,7 @@
 import { AgentError, toAgentError } from "../../errors.js";
 import { errorFromResponse, withRetry } from "../../transport/retry.js";
 import type { RetryPolicy, Transport } from "../../transport/types.js";
-import { readObject, text, withDefaultTimeout } from "../shared.js";
+import { count, readObject, text, withDefaultTimeout } from "../shared.js";
 import type {
   CallOptions,
   GenerateResult,
@@ -53,14 +54,33 @@ const GEMINI_CAPS: ProviderCapabilities = {
   fileUpload: false,
 };
 
-// As listed on the Gemini API models page, December 2026. A static list goes
-// stale with every release: pass `models` to override it.
-const GEMINI_MODELS: ModelInfo[] = [
-  { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", contextWindow: 1_048_576, maxOutputTokens: 65_536 },
-  { id: "gemini-4-neon", label: "Gemini 4 Neon", contextWindow: 1_048_576, maxOutputTokens: 65_536 },
-  { id: "gemini-4-carbon", label: "Gemini 4 Carbon", contextWindow: 1_048_576, maxOutputTokens: 65_536 },
-  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
-];
+/** Most pages `listModels` follows; the API caps a page at 1000 models, so this is a loop guard, not a limit. */
+const MAX_MODEL_PAGES = 20;
+
+/**
+ * One `Model` resource from `GET /models` as a ModelInfo, or undefined when it
+ * has no usable name. Everything comes from the API's own fields: no model
+ * knowledge lives here.
+ */
+function modelInfoFrom(raw: unknown): ModelInfo | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const m = raw as Record<string, unknown>;
+  const name = text(m.name);
+  if (!name) return undefined;
+  const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : undefined;
+  // A model that cannot generateContent (an embedding model) cannot be a chat model.
+  if (methods && !methods.includes("generateContent")) return undefined;
+  const label = text(m.displayName);
+  const contextWindow = count(m.inputTokenLimit);
+  const maxOutputTokens = count(m.outputTokenLimit);
+  return {
+    id: name.replace(/^models\//, ""),
+    ...(label ? { label } : {}),
+    ...(contextWindow !== undefined ? { contextWindow } : {}),
+    ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+    ...(typeof m.thinking === "boolean" ? { supports: { reasoning: m.thinking } } : {}),
+  };
+}
 
 /** A model id is a path segment here: refuse anything that could change the path. */
 function modelPath(model: string, provider: string): string {
@@ -168,8 +188,43 @@ export function createGeminiProvider(config: GeminiProviderConfig): Provider {
       }
     },
 
-    async listModels(): Promise<ModelInfo[]> {
-      return config.models ?? GEMINI_MODELS;
+    /**
+     * The live list from `GET /models`, every page. No built-in fallback: a
+     * failed call (an allowlist without `GET /models`, a bad key) is thrown, so
+     * a picker never shows a list that was true on some past date.
+     * `config.models` is the host's own override, used as given.
+     */
+    async listModels(opts): Promise<ModelInfo[]> {
+      if (config.models) return config.models;
+      const signal = withDefaultTimeout(opts?.signal);
+      const out: ModelInfo[] = [];
+      let pageToken: string | undefined;
+      for (let page = 0; page < MAX_MODEL_PAGES; page++) {
+        const res = await withRetry(
+          async () => {
+            const r = await config.transport.fetch({
+              provider: id,
+              path: "/models",
+              method: "GET",
+              query: { pageSize: 1000, ...(pageToken ? { pageToken } : {}) },
+              ...(opts?.headers ? { headers: opts.headers } : {}),
+              signal,
+            });
+            if (!r.ok) throw await errorFromResponse(r, id);
+            return r;
+          },
+          { policy: config.retry, signal, provider: id },
+        );
+        const json = await readObject(res, id);
+        for (const raw of Array.isArray(json.models) ? json.models : []) {
+          const info = modelInfoFrom(raw);
+          if (info) out.push(info);
+        }
+        const next = text(json.nextPageToken);
+        if (!next || next === pageToken) break;
+        pageToken = next;
+      }
+      return out;
     },
   };
 }

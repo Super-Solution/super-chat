@@ -246,14 +246,14 @@ describe("createProxyHandler", () => {
     })(
       envelope({
         provider: "gemini",
-        path: "/models/gemini-2.5-flash:streamGenerateContent",
+        path: "/models/gemini-4-hydrogen:streamGenerateContent",
         query: { alt: "sse" },
         headers: { "x-goog-api-key": "client-key" },
       }),
     );
 
     const [url, init] = upstream.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse");
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse");
     expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe("server-key");
     expect((init.headers as Record<string, string>).authorization).toBeUndefined();
   });

@@ -39,10 +39,8 @@ export type GeminiToolConfig = {
 
 export type GeminiThinkingConfig = {
   includeThoughts?: boolean;
-  /** Gemini 3 and later; required on Gemini 4. Not every model takes every level. */
+  /** Not every model takes every level; the adapter sends the caller's value as is. */
   thinkingLevel?: "minimal" | "low" | "medium" | "high" | "xhigh";
-  /** Gemini 2.x only. Deprecated on 3 and 4; sent with thinkingLevel it is a 400. */
-  thinkingBudget?: number;
 };
 
 export type GeminiGenerationConfig = {

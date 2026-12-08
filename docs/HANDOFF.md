@@ -388,10 +388,37 @@ What is genuinely open:
    the run events and `reduceRunEvent` carry it into the committed message. A
    committed turn holds calls, results and the answer in one assistant message;
    the Gemini mapper assigns roles per part so results land in a user turn.
-   The default model list is a static snapshot (December 2026); it goes stale
-   with every Gemini release, so hosts should pass `models`. Not covered: the Files
-   API upload, Vertex AI, and grounding or code-execution records in stream
-   mode (`generate` keeps them as artifacts; a stream has no event for them).
+   `signature-persistence.test.ts` (client) proves the whole path: stream →
+   collector → run events → reducer → commit → JSON store → reload → resend.
+   Not covered: the Files API upload, Vertex AI, and grounding or
+   code-execution records in stream mode (`generate` keeps them as artifacts;
+   a stream has no event for them).
+
+   **Boundary:** the adapter translates the wire and holds no model knowledge.
+   `reasoning.effort` goes out as `thinkingLevel` unchanged; a model that
+   refuses a level answers with its own 400. Mapping an effort to what a given
+   model accepts (Gemini 4 refuses `minimal`; Neon and Hydrogen add `xhigh`) is
+   the Super Router's job — the router package does none of it today (see
+   below). `listModels()` reads `GET /models` and has no built-in fallback.
+
+   **Structured output field, unconfirmed:** the adapter sends
+   `generationConfig.responseMimeType` + `responseJsonSchema`. In December 2026
+   the official structured-output guide's REST example uses
+   `generationConfig.responseFormat.text` (`{ mimeType: "APPLICATION_JSON",
+   schema }`), and `responseJsonSchema` appears only in the SDK samples; the API
+   reference's GenerationConfig entry could not be read in full. The SDKs
+   serialize `responseJsonSchema` onto the same REST wire, so it is very likely
+   still accepted, but that is not confirmed. If a live call rejects it, switch
+   `buildGeminiRequest` to `responseFormat.text`.
+
+   **For the Super Router** (not done in the chat kit, on purpose):
+   `packages/integrations/router` sends only `service`, messages, tools and
+   `max_output_tokens`; it forwards no reasoning settings and declares
+   `reasoning: false`, so there is no capability normalization there yet. What
+   belongs on the router side: per-model accepted thinking levels and defaults
+   (and mapping a normalized effort onto them), per-model sampling parameters
+   a model rejects (OpenAI reasoning models and Anthropic Opus 4.7+ reject
+   `temperature`/`top_p`), and the model catalogue itself.
 2. **Nobody has driven the app-state or documents panels against a live model.**
    The demo transport is scripted, so the board actions and the document tools
    are exercised by tests and by hand — not by an actual model deciding to call

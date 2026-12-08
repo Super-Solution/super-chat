@@ -36,6 +36,11 @@ export const ANTHROPIC_OFFICIAL_PROFILE: ProviderProfile = {
   baseUrl: "https://api.anthropic.com/v1",
 };
 
+/**
+ * The Gemini API. Behind createProxyHandler the provider entry needs
+ * `authStyle: "x-goog-api-key"` and `allowPaths: ["POST /models/*", "GET /models"]`
+ * (generation, and the live list `listModels()` reads).
+ */
 export const GEMINI_OFFICIAL_PROFILE: ProviderProfile = {
   id: "gemini",
   label: "Gemini",

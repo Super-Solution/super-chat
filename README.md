@@ -505,8 +505,9 @@ v0.7.1. Working and tested; API not frozen.
 
 **Built:** OpenAI adapter (Responses + Chat Completions + background jobs) and
 Anthropic adapter (`/v1/messages`, thinking-signature replay), Gemini adapter
-(`generateContent` and SSE streaming, thought-signature replay on function
-calls; tested against recorded wire shapes, not yet against the live API),
+(`generateContent` and SSE streaming, thought-signature replay on every part,
+the live model list from `GET /models`; tested against recorded wire shapes,
+not yet against the live API),
 transport layer (multipart upload through the proxy, bearer, x-api-key or
 x-goog-api-key auth), file upload to
 `/v1/files` with a cross-thread `FileStore`, thread persistence with message

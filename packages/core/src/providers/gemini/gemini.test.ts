@@ -190,18 +190,17 @@ describe("buildGeminiRequest", () => {
       responseJsonSchema: { type: "object" },
       thinkingConfig: { includeThoughts: true, thinkingLevel: "low" },
     });
-    const old = buildGeminiRequest(baseReq({ model: "gemini-2.5-flash-lite", reasoning: { effort: "high" } }));
-    expect(old.generationConfig).toEqual({ thinkingConfig: { thinkingBudget: 24576 } });
   });
 
-  it("sends minimal as low to models that refuse it, and keeps it where it is accepted", () => {
-    const level = (model: string) =>
-      buildGeminiRequest(baseReq({ model, reasoning: { effort: "minimal" } })).generationConfig?.thinkingConfig?.thinkingLevel;
-    expect(level("gemini-4-hydrogen")).toBe("low");
-    expect(level("gemini-4-carbon")).toBe("low");
-    expect(level("gemini-3.8-flash")).toBe("low");
-    expect(level("gemini-3.1-pro-preview")).toBe("low");
-    expect(level("gemini-3.6-flash")).toBe("minimal");
+  it("sends effort as thinkingLevel unchanged, whatever the model, and never thinkingBudget", () => {
+    // Which model takes which level is the router's knowledge, not the adapter's.
+    for (const model of ["gemini-4-hydrogen", "gemini-4-carbon", "gemini-3.6-flash", "some-future-model"]) {
+      for (const effort of ["minimal", "low", "medium", "high"] as const) {
+        const out = buildGeminiRequest(baseReq({ model, reasoning: { effort } }));
+        expect(out.generationConfig).toEqual({ thinkingConfig: { thinkingLevel: effort } });
+      }
+    }
+    expect(JSON.stringify(buildGeminiRequest(baseReq({ reasoning: { effort: "high" } })))).not.toContain("thinkingBudget");
   });
 
   it("sends a signed text part back exactly as received, empty text included", () => {
@@ -346,6 +345,47 @@ describe("createGeminiProvider", () => {
     const events = await collect(provider.stream(baseReq({ model: "models/gemini-4-neon" })));
     expect(events.at(-1)).toMatchObject({ type: "finish", finishReason: "stop" });
     expect(transport.sent[1]).toMatchObject({ path: "/models/gemini-4-neon:streamGenerateContent", stream: true, query: { alt: "sse" } });
+  });
+
+  it("lists models from GET /models, every page, keeping only generateContent models", async () => {
+    const transport = mockTransport([
+      {
+        models: [
+          {
+            name: "models/gemini-4-hydrogen",
+            displayName: "Gemini 4 Hydrogen",
+            inputTokenLimit: 1048576,
+            outputTokenLimit: 65536,
+            supportedGenerationMethods: ["generateContent", "countTokens"],
+            thinking: true,
+          },
+          { name: "models/text-embedding", supportedGenerationMethods: ["embedContent"] },
+        ],
+        nextPageToken: "p2",
+      },
+      { models: [{ name: "models/gemini-3.8-flash", supportedGenerationMethods: ["generateContent"] }, { displayName: "no name" }] },
+    ]);
+    const models = await createGeminiProvider({ transport }).listModels!();
+    expect(models).toEqual([
+      { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", contextWindow: 1048576, maxOutputTokens: 65536, supports: { reasoning: true } },
+      { id: "gemini-3.8-flash" },
+    ]);
+    expect(transport.sent.map((r) => [r.method, r.path, r.query])).toEqual([
+      ["GET", "/models", { pageSize: 1000 }],
+      ["GET", "/models", { pageSize: 1000, pageToken: "p2" }],
+    ]);
+  });
+
+  it("throws when the model list cannot be read, with no built-in list to fall back to", async () => {
+    const refused: Transport = {
+      kind: "custom",
+      credentialSafe: true,
+      fetch: async () => new Response(JSON.stringify({ error: { message: 'Path "/models" is not allowed for gemini.' } }), { status: 403 }),
+    };
+    await expect(createGeminiProvider({ transport: refused, retry: { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0 } }).listModels!()).rejects.toThrow(/not allowed/);
+    // A host's own list is used as given, without a call.
+    const own = [{ id: "my-model" }];
+    expect(await createGeminiProvider({ transport: refused, models: own }).listModels!()).toBe(own);
   });
 
   it("refuses a model id that would change the path, and background mode", async () => {

@@ -66,8 +66,9 @@ const handler = createProxyHandler({
       },
       // An API key rides in x-goog-api-key; Bearer is for OAuth tokens.
       authStyle: "x-goog-api-key",
-      // One segment is "{model}:generateContent" or "{model}:streamGenerateContent".
-      allowPaths: ["POST /models/*"],
+      // One segment is "{model}:generateContent" or "{model}:streamGenerateContent";
+      // GET /models is the live model list behind listModels().
+      allowPaths: ["POST /models/*", "GET /models"],
     },
   },
   // A real deployment authenticates the session and meters here. The playground

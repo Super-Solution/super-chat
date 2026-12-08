@@ -170,26 +170,17 @@ function toToolConfig(req: NormalizedRequest): GeminiToolConfig | undefined {
   }
 }
 
-/** Gemini 2.x takes a token budget (512 is flash-lite's floor); 3 and later take a level. */
-const BUDGET: Record<string, number> = { minimal: 512, low: 1024, medium: 8192, high: 24576 };
-
 /**
- * Models that refuse `thinkingLevel: "minimal"` (the Gemini 4 family,
- * 3.8 Flash and the Pro models); minimal becomes low there. `xhigh` (Gemini 4
- * Neon/Hydrogen) has no normalized effort; set it through providerOptions.
+ * `effort` goes out as `thinkingLevel`, value unchanged. Which model accepts
+ * which level is model knowledge, not wire translation: it belongs upstream
+ * (Super Router). A level the model refuses comes back as the API's error.
+ * The deprecated `thinkingBudget` is never sent.
  */
-const NO_MINIMAL = /^gemini-4-|^gemini-3\.8-flash|-pro\b/;
-
 function thinkingConfig(req: NormalizedRequest): GeminiThinkingConfig | undefined {
   if (!req.reasoning) return undefined;
-  const model = req.model.replace(/^models\//, "");
   const out: GeminiThinkingConfig = {};
   if (req.reasoning.summary && req.reasoning.summary !== "none") out.includeThoughts = true;
-  const effort = req.reasoning.effort;
-  if (effort) {
-    if (/^gemini-(1|2)\./.test(model)) out.thinkingBudget = BUDGET[effort];
-    else out.thinkingLevel = effort === "minimal" && NO_MINIMAL.test(model) ? "low" : effort;
-  }
+  if (req.reasoning.effort) out.thinkingLevel = req.reasoning.effort;
   return Object.keys(out).length ? out : undefined;
 }
 
