@@ -381,11 +381,15 @@ What is genuinely open:
 
 1. **The Gemini adapter has never met the live API.** It is built from the
    published wire format and tested against recorded shapes. Before relying on
-   it, run one real turn with a tool call on a thinking model (Gemini 3): the
-   point to confirm is that the `thoughtSignature` on a function call comes
-   back on the next request. That needed one additive field, `signature` on the
-   `tool-call` part and the `tool-call-end` event, because Gemini puts the
-   token on the call rather than on a thinking block. Not covered: the Files
+   it, run one real turn with parallel tool calls on Gemini 4 (Hydrogen): the
+   point to confirm is that the `thoughtSignature` on the first function call
+   comes back on the next request and is accepted. Gemini may put the token on
+   any part, so `text` and `tool-call` parts carry an optional `signature`, and
+   the run events and `reduceRunEvent` carry it into the committed message. A
+   committed turn holds calls, results and the answer in one assistant message;
+   the Gemini mapper assigns roles per part so results land in a user turn.
+   The default model list is a static snapshot (December 2026); it goes stale
+   with every Gemini release, so hosts should pass `models`. Not covered: the Files
    API upload, Vertex AI, and grounding or code-execution records in stream
    mode (`generate` keeps them as artifacts; a stream has no event for them).
 2. **Nobody has driven the app-state or documents panels against a live model.**

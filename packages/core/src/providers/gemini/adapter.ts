@@ -53,9 +53,13 @@ const GEMINI_CAPS: ProviderCapabilities = {
   fileUpload: false,
 };
 
+// As listed on the Gemini API models page, December 2026. A static list goes
+// stale with every release: pass `models` to override it.
 const GEMINI_MODELS: ModelInfo[] = [
-  { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro", contextWindow: 1_048_576, maxOutputTokens: 65_536 },
-  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", contextWindow: 1_048_576, maxOutputTokens: 65_536 },
+  { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", contextWindow: 1_048_576, maxOutputTokens: 65_536 },
+  { id: "gemini-4-neon", label: "Gemini 4 Neon", contextWindow: 1_048_576, maxOutputTokens: 65_536 },
+  { id: "gemini-4-carbon", label: "Gemini 4 Carbon", contextWindow: 1_048_576, maxOutputTokens: 65_536 },
+  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
 ];
 
 /** A model id is a path segment here: refuse anything that could change the path. */

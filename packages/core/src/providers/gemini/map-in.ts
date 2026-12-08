@@ -62,6 +62,8 @@ function mediaPart(
 function toPart(part: ContentPart, providerId: string): GeminiPart | null {
   switch (part.type) {
     case "text":
+      // A signed part goes back exactly as received, even with empty text.
+      if (part.signature) return { text: part.text, thoughtSignature: part.signature };
       return part.text ? { text: part.text } : null;
     case "reasoning":
       // A thought summary is display-only unless it carries its signature.
@@ -111,17 +113,26 @@ function pruneUnpaired(messages: readonly Message[]): Message[] {
   }));
 }
 
-/** Fold normalized messages into Gemini's user/model contents, merging adjacent same-role turns. */
+/**
+ * Fold normalized messages into Gemini's user/model contents, merging adjacent
+ * same-role turns. Role is decided per PART, not per message: a committed
+ * assistant turn holds its calls, their results and the final answer in one
+ * message, and the results must ride in a user turn between the calls and the
+ * answer (calls first, then all results: "FC1, FC2, FR1, FR2").
+ */
 export function toGeminiContents(messages: readonly Message[], providerId = "gemini"): GeminiContent[] {
   const out: GeminiContent[] = [];
   for (const m of pruneUnpaired(messages)) {
     if (m.role === "system") continue;
-    const role: GeminiContent["role"] = m.role === "assistant" ? "model" : "user";
-    const parts = m.parts.map((p) => toPart(p, providerId)).filter((p): p is GeminiPart => p !== null);
-    if (!parts.length) continue;
-    const last = out[out.length - 1];
-    if (last && last.role === role) last.parts.push(...parts);
-    else out.push({ role, parts });
+    const messageRole: GeminiContent["role"] = m.role === "assistant" ? "model" : "user";
+    for (const p of m.parts) {
+      const part = toPart(p, providerId);
+      if (!part) continue;
+      const role = p.type === "tool-result" ? "user" : messageRole;
+      const last = out[out.length - 1];
+      if (last && last.role === role) last.parts.push(part);
+      else out.push({ role, parts: [part] });
+    }
   }
   return out;
 }
@@ -159,17 +170,25 @@ function toToolConfig(req: NormalizedRequest): GeminiToolConfig | undefined {
   }
 }
 
-/** Gemini 2.x takes a token budget; later models take a level. */
-const BUDGET: Record<string, number> = { minimal: 128, low: 1024, medium: 8192, high: 24576 };
+/** Gemini 2.x takes a token budget (512 is flash-lite's floor); 3 and later take a level. */
+const BUDGET: Record<string, number> = { minimal: 512, low: 1024, medium: 8192, high: 24576 };
+
+/**
+ * Models that refuse `thinkingLevel: "minimal"` (the Gemini 4 family,
+ * 3.8 Flash and the Pro models); minimal becomes low there. `xhigh` (Gemini 4
+ * Neon/Hydrogen) has no normalized effort; set it through providerOptions.
+ */
+const NO_MINIMAL = /^gemini-4-|^gemini-3\.8-flash|-pro\b/;
 
 function thinkingConfig(req: NormalizedRequest): GeminiThinkingConfig | undefined {
   if (!req.reasoning) return undefined;
+  const model = req.model.replace(/^models\//, "");
   const out: GeminiThinkingConfig = {};
   if (req.reasoning.summary && req.reasoning.summary !== "none") out.includeThoughts = true;
   const effort = req.reasoning.effort;
   if (effort) {
-    if (/^(models\/)?gemini-(1|2)\./.test(req.model)) out.thinkingBudget = BUDGET[effort];
-    else out.thinkingLevel = effort;
+    if (/^gemini-(1|2)\./.test(model)) out.thinkingBudget = BUDGET[effort];
+    else out.thinkingLevel = effort === "minimal" && NO_MINIMAL.test(model) ? "low" : effort;
   }
   return Object.keys(out).length ? out : undefined;
 }

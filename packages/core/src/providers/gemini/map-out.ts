@@ -45,7 +45,9 @@ export function partsFromGemini(response: GeminiResponse, provider = "gemini"): 
       const signature = text(part.thoughtSignature);
       parts.push({ type: "reasoning", text: text(part.text) ?? "", ...(signature ? { signature } : {}) });
     } else if (typeof part.text === "string") {
-      if (part.text) parts.push({ type: "text", text: part.text });
+      const signature = text(part.thoughtSignature);
+      if (signature) parts.push({ type: "text", text: part.text, signature });
+      else if (part.text) parts.push({ type: "text", text: part.text });
     } else if (part.executableCode || part.codeExecutionResult || part.inlineData) {
       // Provider-side work (code execution) or generated media: UI-only record,
       // stripped before the next request like the other adapters' hosted tools.

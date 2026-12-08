@@ -133,7 +133,8 @@ export type GenerateResult = {
 /** Normalized streaming events. Adapters translate their own SSE dialect into these. */
 export type StreamEvent =
   | { type: "start"; responseId?: string; modelId: string }
-  | { type: "text-delta"; delta: string }
+  /** `signature`: a replay token for this piece of text, kept as its own part (never merged into earlier text). */
+  | { type: "text-delta"; delta: string; signature?: string }
   | { type: "reasoning-delta"; delta: string; signature?: string }
   /** A tool call has begun; arguments are still streaming in. */
   | { type: "tool-call-start"; callId: string; name: string }

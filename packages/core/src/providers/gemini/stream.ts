@@ -67,8 +67,11 @@ export async function* streamGemini(body: ReadableStream<Uint8Array>, provider =
         const signature = text(part.thoughtSignature);
         if (delta || signature) yield { type: "reasoning-delta", delta, ...(signature ? { signature } : {}) };
       } else {
-        const delta = text(part.text);
-        if (delta) yield { type: "text-delta", delta };
+        const delta = text(part.text) ?? "";
+        const signature = text(part.thoughtSignature);
+        // A signature may arrive on an empty-text part at the end of a stream.
+        if (signature) yield { type: "text-delta", delta, signature };
+        else if (delta) yield { type: "text-delta", delta };
       }
     }
     if (candidate?.finishReason) finishReason = candidate.finishReason;

@@ -4,7 +4,7 @@ import { userMessage } from "../../content/parts.js";
 import { ContextBuilder } from "../../context/builder.js";
 import { ToolRegistry } from "../../tools/registry.js";
 import { runAgent } from "../../runtime/run.js";
-import type { RunEvent } from "../../runtime/events.js";
+import { initialRunState, reduceRunEvent, type RunEvent } from "../../runtime/events.js";
 import type { Transport, TransportRequest } from "../../transport/types.js";
 import { createProviderFromProfile, GEMINI_OFFICIAL_PROFILE } from "../profile.js";
 import type { NormalizedRequest, StreamEvent } from "../types.js";
@@ -17,7 +17,7 @@ import type { GeminiResponse } from "./wire.js";
 const msg = (role: Message["role"], parts: Message["parts"], id = `${role}-1`): Message => ({ id, role, parts });
 
 const baseReq = (over: Partial<NormalizedRequest> = {}): NormalizedRequest => ({
-  model: "gemini-3-pro-preview",
+  model: "gemini-4-hydrogen",
   messages: [msg("user", [{ type: "text", text: "hi" }])],
   ...over,
 });
@@ -58,7 +58,7 @@ function mockTransport(replies: unknown[]): Transport & { sent: TransportRequest
 const textReply = (text: string): GeminiResponse => ({
   candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason: "STOP" }],
   usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 4, totalTokenCount: 14 },
-  modelVersion: "gemini-3-pro-preview",
+  modelVersion: "gemini-4-hydrogen",
   responseId: "resp_1",
 });
 
@@ -190,8 +190,28 @@ describe("buildGeminiRequest", () => {
       responseJsonSchema: { type: "object" },
       thinkingConfig: { includeThoughts: true, thinkingLevel: "low" },
     });
-    const old = buildGeminiRequest(baseReq({ model: "gemini-2.5-flash", reasoning: { effort: "high" } }));
+    const old = buildGeminiRequest(baseReq({ model: "gemini-2.5-flash-lite", reasoning: { effort: "high" } }));
     expect(old.generationConfig).toEqual({ thinkingConfig: { thinkingBudget: 24576 } });
+  });
+
+  it("sends minimal as low to models that refuse it, and keeps it where it is accepted", () => {
+    const level = (model: string) =>
+      buildGeminiRequest(baseReq({ model, reasoning: { effort: "minimal" } })).generationConfig?.thinkingConfig?.thinkingLevel;
+    expect(level("gemini-4-hydrogen")).toBe("low");
+    expect(level("gemini-4-carbon")).toBe("low");
+    expect(level("gemini-3.8-flash")).toBe("low");
+    expect(level("gemini-3.1-pro-preview")).toBe("low");
+    expect(level("gemini-3.6-flash")).toBe("minimal");
+  });
+
+  it("sends a signed text part back exactly as received, empty text included", () => {
+    const out = toGeminiContents([
+      msg("assistant", [
+        { type: "text", text: "Answer." },
+        { type: "text", text: "", signature: "tail-sig" },
+      ]),
+    ]);
+    expect(out[0]!.parts).toEqual([{ text: "Answer." }, { text: "", thoughtSignature: "tail-sig" }]);
   });
 
   it("merges providerOptions, generationConfig one level deep", () => {
@@ -227,6 +247,16 @@ describe("partsFromGemini / finish / usage", () => {
     expect(parts[3]).toMatchObject({ type: "artifact", kind: "provider-tool:grounding" });
   });
 
+  it("keeps a signature on a text part, even an empty one", () => {
+    const parts = partsFromGemini({
+      candidates: [{ content: { parts: [{ text: "Hi.", thoughtSignature: "s1" }, { text: "", thoughtSignature: "s2" }] }, finishReason: "STOP" }],
+    });
+    expect(parts).toEqual([
+      { type: "text", text: "Hi.", signature: "s1" },
+      { type: "text", text: "", signature: "s2" },
+    ]);
+  });
+
   it("refuses a call without a name", () => {
     expect(() => partsFromGemini({ candidates: [{ content: { parts: [{ functionCall: { name: "" } }] } }] })).toThrow(/without a name/);
   });
@@ -253,14 +283,14 @@ describe("streamGemini", () => {
     const events = await collect(
       streamGemini(
         sse(
-          { candidates: [{ content: { parts: [{ text: "plan", thought: true }] } }], responseId: "r1", modelVersion: "gemini-3-pro-preview" },
+          { candidates: [{ content: { parts: [{ text: "plan", thought: true }] } }], responseId: "r1", modelVersion: "gemini-4-hydrogen" },
           { candidates: [{ content: { parts: [{ text: "Hel" }] } }] },
           { candidates: [{ content: { parts: [{ text: "lo" }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 2 } },
         ),
       ),
     );
     expect(events).toEqual([
-      { type: "start", responseId: "r1", modelId: "gemini-3-pro-preview" },
+      { type: "start", responseId: "r1", modelId: "gemini-4-hydrogen" },
       { type: "reasoning-delta", delta: "plan" },
       { type: "text-delta", delta: "Hel" },
       { type: "text-delta", delta: "lo" },
@@ -276,6 +306,21 @@ describe("streamGemini", () => {
     expect(events.map((e) => e.type)).toEqual(["start", "tool-call-start", "tool-call-delta", "tool-call-end", "usage", "finish"]);
     expect(events[3]).toEqual({ type: "tool-call-end", callId: "call-1", name: "f", input: { a: 1 }, signature: "s1" });
     expect(events.at(-1)).toMatchObject({ finishReason: "tool-calls" });
+  });
+
+  it("emits a signature that arrives on an empty-text part at the end", async () => {
+    const events = await collect(
+      streamGemini(
+        sse(
+          { candidates: [{ content: { parts: [{ text: "Done." }] } }] },
+          { candidates: [{ content: { parts: [{ text: "", thoughtSignature: "end-sig" }] }, finishReason: "STOP" }] },
+        ),
+      ),
+    );
+    expect(events.filter((e) => e.type === "text-delta")).toEqual([
+      { type: "text-delta", delta: "Done." },
+      { type: "text-delta", delta: "", signature: "end-sig" },
+    ]);
   });
 
   it("finishes as content-filter when the prompt is blocked", async () => {
@@ -295,12 +340,12 @@ describe("createGeminiProvider", () => {
     const transport = mockTransport([textReply("hi"), sse({ candidates: [{ content: { parts: [{ text: "yo" }] }, finishReason: "STOP" }] })]);
     const provider = createGeminiProvider({ transport });
     const result = await provider.generate(baseReq());
-    expect(result).toMatchObject({ parts: [{ type: "text", text: "hi" }], finishReason: "stop", responseId: "resp_1", modelId: "gemini-3-pro-preview" });
-    expect(transport.sent[0]).toMatchObject({ provider: "gemini", path: "/models/gemini-3-pro-preview:generateContent", method: "POST" });
+    expect(result).toMatchObject({ parts: [{ type: "text", text: "hi" }], finishReason: "stop", responseId: "resp_1", modelId: "gemini-4-hydrogen" });
+    expect(transport.sent[0]).toMatchObject({ provider: "gemini", path: "/models/gemini-4-hydrogen:generateContent", method: "POST" });
 
-    const events = await collect(provider.stream(baseReq({ model: "models/gemini-2.5-flash" })));
+    const events = await collect(provider.stream(baseReq({ model: "models/gemini-4-neon" })));
     expect(events.at(-1)).toMatchObject({ type: "finish", finishReason: "stop" });
-    expect(transport.sent[1]).toMatchObject({ path: "/models/gemini-2.5-flash:streamGenerateContent", stream: true, query: { alt: "sse" } });
+    expect(transport.sent[1]).toMatchObject({ path: "/models/gemini-4-neon:streamGenerateContent", stream: true, query: { alt: "sse" } });
   });
 
   it("refuses a model id that would change the path, and background mode", async () => {
@@ -336,7 +381,7 @@ describe("createGeminiProvider", () => {
     const events: RunEvent[] = [];
     for await (const e of runAgent([userMessage("echo ping")], {
       provider,
-      model: "gemini-3-pro-preview",
+      model: "gemini-4-hydrogen",
       contextBuilder: new ContextBuilder({ identity: "Test.", contextWindow: 32_000 }),
       tools: registry,
       toolResolution: { presets: ["observer"] },
@@ -356,5 +401,83 @@ describe("createGeminiProvider", () => {
     expect((call!.functionCall as { id?: string }).id).toBeUndefined();
     expect(answer).toMatchObject({ role: "user", parts: [{ functionResponse: { name: "echo", response: { echoed: "ping" } } }] });
     expect(events.at(-1)).toMatchObject({ type: "run-finish", finishReason: "stop" });
+  });
+
+  it("replays parallel calls as Gemini 4 sends them: ids echoed, signature on the first only, calls before results", async () => {
+    const transport = mockTransport([
+      sse(
+        { candidates: [{ content: { parts: [{ text: "Checking both." }] } }] },
+        {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  { functionCall: { name: "echo", args: { value: "a" }, id: "fc-1" }, thoughtSignature: "first-only" },
+                  { functionCall: { name: "echo", args: { value: "b" }, id: "fc-2" } },
+                ],
+              },
+              finishReason: "STOP",
+            },
+          ],
+        },
+      ),
+      sse(
+        { candidates: [{ content: { parts: [{ text: "Both echoed." }] } }] },
+        { candidates: [{ content: { parts: [{ text: "", thoughtSignature: "tail" }] }, finishReason: "STOP" }] },
+      ),
+      sse({ candidates: [{ content: { parts: [{ text: "ok" }] }, finishReason: "STOP" }] }),
+    ]);
+    const provider = createGeminiProvider({ transport });
+    const registry = new ToolRegistry().register(
+      { name: "echo", description: "Echo.", inputSchema: { type: "object" }, execute: (input) => ({ output: { echoed: (input as { value: string }).value } }) },
+      ["observer"],
+    );
+    const run = async (history: Message[]) => {
+      const events: RunEvent[] = [];
+      for await (const e of runAgent(history, {
+        provider,
+        model: "gemini-4-hydrogen",
+        contextBuilder: new ContextBuilder({ identity: "Test.", contextWindow: 32_000 }),
+        tools: registry,
+        toolResolution: { presets: ["observer"] },
+        mode: "stream",
+      })) {
+        events.push(e);
+      }
+      return events;
+    };
+
+    const events = await run([userMessage("echo a and b")]);
+    const second = transport.sent[1]!.body as { contents: { role: string; parts: Record<string, unknown>[] }[] };
+    expect(second.contents.slice(1)).toEqual([
+      {
+        role: "model",
+        parts: [
+          { text: "Checking both." },
+          { functionCall: { name: "echo", args: { value: "a" }, id: "fc-1" }, thoughtSignature: "first-only" },
+          { functionCall: { name: "echo", args: { value: "b" }, id: "fc-2" } },
+        ],
+      },
+      {
+        role: "user",
+        parts: [
+          { functionResponse: { name: "echo", response: { echoed: "a" }, id: "fc-1" } },
+          { functionResponse: { name: "echo", response: { echoed: "b" }, id: "fc-2" } },
+        ],
+      },
+    ]);
+
+    // What the client commits is the canonical reducer's parts: every signature must survive it.
+    const committed = events.reduce(reduceRunEvent, initialRunState("r", "stream")).parts;
+    expect(committed).toContainEqual(expect.objectContaining({ type: "tool-call", callId: "fc-1", signature: "first-only" }));
+    expect(committed).toContainEqual({ type: "text", text: "Both echoed." });
+    expect(committed).toContainEqual({ type: "text", text: "", signature: "tail" });
+
+    // Replayed from that committed message on the next turn, the signatures go back.
+    await run([userMessage("echo a and b"), msg("assistant", committed, "a1"), userMessage("thanks")]);
+    const third = transport.sent[2]!.body as { contents: { role: string; parts: Record<string, unknown>[] }[] };
+    const sentParts = third.contents.flatMap((c) => c.parts);
+    expect(sentParts).toContainEqual({ text: "", thoughtSignature: "tail" });
+    expect(sentParts).toContainEqual({ functionCall: { name: "echo", args: { value: "a" }, id: "fc-1" }, thoughtSignature: "first-only" });
   });
 });

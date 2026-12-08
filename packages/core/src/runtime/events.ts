@@ -48,8 +48,13 @@ export type RunEvent =
   /** Emitted before the first provider call — the whole "why did it send that" answer. */
   | { type: "context-built"; trace: ContextTrace; system: string; toolNames: string[] }
   | { type: "step-start"; step: number }
-  | { type: "text-delta"; delta: string }
-  | { type: "reasoning-delta"; delta: string }
+  /**
+   * `signature` (here, on `reasoning-delta` and on `tool-call`): the provider's
+   * replay token, carried so the committed message can send it back on later
+   * turns. A signed text delta starts its own part.
+   */
+  | { type: "text-delta"; delta: string; signature?: string }
+  | { type: "reasoning-delta"; delta: string; signature?: string }
   /**
    * Live-only: a tool call's arguments as far as they have streamed. Stream
    * mode only; never sent for a kind that is interactive. `partialCard` is a
@@ -63,7 +68,7 @@ export type RunEvent =
       partialCard?: CardSpec;
       loading?: ToolLoadingHint;
     }
-  | { type: "tool-call"; callId: string; name: string; input: unknown; repaired?: boolean; loading?: ToolLoadingHint }
+  | { type: "tool-call"; callId: string; name: string; input: unknown; repaired?: boolean; loading?: ToolLoadingHint; signature?: string }
   /** A `confirm`-side tool, or an interactive card, is waiting on the user. */
   | { type: "awaiting-user"; callId: string; card: Card }
   | { type: "user-responded"; callId: string; action: CardAction }
@@ -174,18 +179,21 @@ export function reduceRunEvent(state: RunState, event: RunEvent): RunState {
       return { ...state, steps: event.step + 1 };
     case "text-delta": {
       const last = state.parts[state.parts.length - 1];
-      const parts =
-        last && last.type === "text"
+      // Same rule as the runtime's collector: a signed piece is its own part.
+      const parts = event.signature
+        ? [...state.parts, { type: "text" as const, text: event.delta, signature: event.signature }]
+        : last && last.type === "text"
           ? [...state.parts.slice(0, -1), { ...last, text: last.text + event.delta }]
           : [...state.parts, { type: "text" as const, text: event.delta }];
       return { ...state, parts };
     }
     case "reasoning-delta": {
       const last = state.parts[state.parts.length - 1];
+      const signed = event.signature ? { signature: event.signature } : {};
       const parts =
         last && last.type === "reasoning"
-          ? [...state.parts.slice(0, -1), { ...last, text: last.text + event.delta }]
-          : [...state.parts, { type: "reasoning" as const, text: event.delta }];
+          ? [...state.parts.slice(0, -1), { ...last, text: last.text + event.delta, ...signed }]
+          : [...state.parts, { type: "reasoning" as const, text: event.delta, ...signed }];
       return { ...state, parts };
     }
     case "tool-call-input-delta":
@@ -215,7 +223,7 @@ export function reduceRunEvent(state: RunState, event: RunEvent): RunState {
         },
         parts: [
           ...state.parts,
-          { type: "tool-call", callId: event.callId, name: event.name, input: event.input, status: "running", ...(event.repaired ? { repaired: true } : {}) },
+          { type: "tool-call", callId: event.callId, name: event.name, input: event.input, status: "running", ...(event.repaired ? { repaired: true } : {}), ...(event.signature ? { signature: event.signature } : {}) },
         ],
       };
     case "awaiting-user":

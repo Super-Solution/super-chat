@@ -193,8 +193,9 @@ export async function* runAgent(
           // characters or an unfinished number are not worth a re-render.
           const writing = new Map<string, { name: string; tool?: ToolDefinition; parser: PartialJsonParser; seen: number }>();
           for await (const event of collected.events()) {
-            if (event.type === "text-delta") yield { type: "text-delta", delta: event.delta };
-            else if (event.type === "reasoning-delta") yield { type: "reasoning-delta", delta: event.delta };
+            const signed = "signature" in event && event.signature ? { signature: event.signature } : {};
+            if (event.type === "text-delta") yield { type: "text-delta", delta: event.delta, ...signed };
+            else if (event.type === "reasoning-delta") yield { type: "reasoning-delta", delta: event.delta, ...signed };
             else if (event.type === "tool-call-start") {
               const tool = activeTools.find((t) => t.name === event.name);
               writing.set(event.callId, { name: event.name, tool, parser: new PartialJsonParser(), seen: 0 });
@@ -364,6 +365,7 @@ export async function* runAgent(
           input: call.input,
           ...(source?.repaired ? { repaired: true } : {}),
           ...(loading ? { loading } : {}),
+          ...(source?.signature ? { signature: source.signature } : {}),
         };
       }
 
@@ -549,7 +551,10 @@ function collectStream(stream: AsyncIterable<StreamEvent>) {
           break;
         case "text-delta": {
           const last = parts[parts.length - 1];
-          if (last?.type === "text") last.text += event.delta;
+          // A signed piece starts its own part: Gemini rejects (or degrades on)
+          // a signature moved onto text it was not issued for.
+          if (event.signature) parts.push({ type: "text", text: event.delta, signature: event.signature });
+          else if (last?.type === "text") last.text += event.delta;
           else parts.push({ type: "text", text: event.delta });
           break;
         }
