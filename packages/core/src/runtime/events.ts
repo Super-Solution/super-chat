@@ -179,10 +179,10 @@ export function reduceRunEvent(state: RunState, event: RunEvent): RunState {
       return { ...state, steps: event.step + 1 };
     case "text-delta": {
       const last = state.parts[state.parts.length - 1];
-      // Same rule as the runtime's collector: a signed piece is its own part.
+      // Same rule as the runtime's collector: a signed piece is its own part, and an unsigned one never joins a signed part.
       const parts = event.signature
         ? [...state.parts, { type: "text" as const, text: event.delta, signature: event.signature }]
-        : last && last.type === "text"
+        : last && last.type === "text" && !last.signature
           ? [...state.parts.slice(0, -1), { ...last, text: last.text + event.delta }]
           : [...state.parts, { type: "text" as const, text: event.delta }];
       return { ...state, parts };

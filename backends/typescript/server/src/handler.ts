@@ -268,6 +268,8 @@ export function createProxyHandler(config: ProxyHandlerConfig) {
 
     const url = new URL(`${provider.baseUrl.replace(/\/$/, "")}${path}`);
     for (const [k, v] of Object.entries(envelope.query ?? {})) {
+      // Gemini also accepts the key as `?key=`: a client must not bring its own credential that way.
+      if (provider.authStyle === "x-goog-api-key" && k.toLowerCase() === "key") continue;
       if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
     }
 

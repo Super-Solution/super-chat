@@ -97,18 +97,27 @@ function toPart(part: ContentPart, providerId: string): GeminiPart | null {
  * prune rather than let one lost step poison the thread.
  */
 function pruneUnpaired(messages: readonly Message[]): Message[] {
-  const calls = new Set<string>();
   const results = new Set<string>();
+  for (const m of messages) for (const p of m.parts) if (p.type === "tool-result") results.add(p.callId);
+
+  // Calls that survive. Gemini 3 wants the thought signature on the FIRST call of a parallel step: if a signed call is
+  // dropped, its siblings (the run of adjacent calls in one message) go with it, or they would reach the wire unsigned.
+  const kept = new Set<string>();
   for (const m of messages) {
-    for (const p of m.parts) {
-      if (p.type === "tool-call") calls.add(p.callId);
-      else if (p.type === "tool-result") results.add(p.callId);
+    for (let i = 0; i < m.parts.length; i++) {
+      if (m.parts[i]!.type !== "tool-call") continue;
+      let end = i;
+      while (end < m.parts.length && m.parts[end]!.type === "tool-call") end++;
+      const batch = m.parts.slice(i, end) as Extract<ContentPart, { type: "tool-call" }>[];
+      const signedDropped = batch.some((c) => c.signature && !results.has(c.callId));
+      if (!signedDropped) for (const c of batch) if (results.has(c.callId)) kept.add(c.callId);
+      i = end - 1;
     }
   }
   return messages.map((m) => ({
     ...m,
     parts: m.parts.filter(
-      (p) => (p.type !== "tool-call" || results.has(p.callId)) && (p.type !== "tool-result" || calls.has(p.callId)),
+      (p) => (p.type !== "tool-call" || kept.has(p.callId)) && (p.type !== "tool-result" || kept.has(p.callId)),
     ),
   }));
 }

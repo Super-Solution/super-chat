@@ -54,7 +54,7 @@ const GEMINI_CAPS: ProviderCapabilities = {
   fileUpload: false,
 };
 
-/** Most pages `listModels` follows; the API caps a page at 1000 models, so this is a loop guard, not a limit. */
+/** Most pages `listModels` follows. The API caps a page at 1000 models, so this is a loop guard; reaching it throws rather than returning a truncated list. */
 const MAX_MODEL_PAGES = 20;
 
 /**
@@ -196,10 +196,14 @@ export function createGeminiProvider(config: GeminiProviderConfig): Provider {
      */
     async listModels(opts): Promise<ModelInfo[]> {
       if (config.models) return config.models;
-      const signal = withDefaultTimeout(opts?.signal);
       const out: ModelInfo[] = [];
       let pageToken: string | undefined;
-      for (let page = 0; page < MAX_MODEL_PAGES; page++) {
+      for (let page = 0; ; page++) {
+        if (page >= MAX_MODEL_PAGES) {
+          throw new AgentError("unknown", `Gemini model list did not end after ${MAX_MODEL_PAGES} pages; refusing to return a truncated list.`, { provider: id });
+        }
+        // Each page gets its own deadline, so a long list is not cut short by the first pages' time.
+        const signal = withDefaultTimeout(opts?.signal);
         const res = await withRetry(
           async () => {
             const r = await config.transport.fetch({

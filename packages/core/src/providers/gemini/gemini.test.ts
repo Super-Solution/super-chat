@@ -8,6 +8,9 @@ import { initialRunState, reduceRunEvent, type RunEvent } from "../../runtime/ev
 import type { Transport, TransportRequest } from "../../transport/types.js";
 import { createProviderFromProfile, GEMINI_OFFICIAL_PROFILE } from "../profile.js";
 import type { NormalizedRequest, StreamEvent } from "../types.js";
+import { toChatMessages, toResponsesInput } from "../openai/map-in.js";
+import { toAnthropicMessages } from "../anthropic/map-in.js";
+import { createDirectTransport } from "../../transport/direct.js";
 import { createGeminiProvider } from "./adapter.js";
 import { buildGeminiRequest, LOCAL_ID_PREFIX, toGeminiContents } from "./map-in.js";
 import { finishFromGemini, partsFromGemini, usageFromGemini } from "./map-out.js";
@@ -103,6 +106,35 @@ describe("toGeminiContents", () => {
       msg("tool", [{ type: "tool-result", callId: "ghost", name: "y", output: 1 }], "t"),
     ]);
     expect(out).toEqual([{ role: "model", parts: [{ text: "checking" }] }]);
+  });
+
+  it("drops the siblings of a pruned signed call so no surviving call lacks the batch's signature", () => {
+    const call = (callId: string, signature?: string) => ({ type: "tool-call" as const, callId, name: "f", input: {}, status: "done" as const, ...(signature ? { signature } : {}) });
+    const out = toGeminiContents([
+      // The first (signed) call of the parallel step never got a result; its sibling did.
+      msg("assistant", [call("a", "sig-a"), call("b")]),
+      msg("tool", [{ type: "tool-result", callId: "b", name: "f", output: 1 }], "t"),
+      // A complete parallel step is untouched.
+      msg("assistant", [call("c", "sig-c"), call("d")], "assistant-2"),
+      msg("tool", [
+        { type: "tool-result", callId: "c", name: "f", output: 2 },
+        { type: "tool-result", callId: "d", name: "f", output: 3 },
+      ], "t2"),
+    ]);
+    expect(out.map((c) => c.parts.map((p) => (p.functionCall ? `call:${p.functionCall.id}` : `result:${p.functionResponse!.id}`)))).toEqual([
+      ["call:c", "call:d"],
+      ["result:c", "result:d"],
+    ]);
+    expect(out[0]!.parts[0]!.thoughtSignature).toBe("sig-c");
+  });
+
+  it("keeps a signature-only empty text part, and other providers do not send it", () => {
+    const parts = [{ type: "text" as const, text: "", signature: "end" }, { type: "text" as const, text: "hi" }];
+    expect(toGeminiContents([msg("assistant", parts)])[0]!.parts).toEqual([{ text: "", thoughtSignature: "end" }, { text: "hi" }]);
+    const history = [msg("user", [{ type: "text", text: "q" }]), msg("assistant", parts)];
+    for (const wire of [toResponsesInput(history), toChatMessages(history), toAnthropicMessages(history)]) {
+      expect(JSON.stringify(wire)).not.toMatch(/"text":""/);
+    }
   });
 
   it("replays a thought only with its signature, and maps media", () => {
@@ -322,6 +354,30 @@ describe("streamGemini", () => {
     ]);
   });
 
+  it("reassembles an event split mid-frame across network chunks", async () => {
+    const frame = (text: string) => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, ...(text === "lo" ? { finishReason: "STOP" } : {}) }] })}
+
+
+
+`;
+    const whole = frame("Hel") + frame("lo");
+    const cut = whole.indexOf("Hel") + 1; // inside the first frame's JSON
+    const cut2 = whole.length - 3; // inside the second frame's terminator
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        for (const piece of [whole.slice(0, cut), whole.slice(cut, cut2), whole.slice(cut2)]) c.enqueue(encoder.encode(piece));
+        c.close();
+      },
+    });
+    const events = await collect(streamGemini(body));
+    expect(events.filter((e) => e.type === "text-delta")).toEqual([
+      { type: "text-delta", delta: "Hel" },
+      { type: "text-delta", delta: "lo" },
+    ]);
+    expect(events.at(-1)).toMatchObject({ type: "finish", finishReason: "stop" });
+  });
+
   it("finishes as content-filter when the prompt is blocked", async () => {
     const events = await collect(streamGemini(sse({ promptFeedback: { blockReason: "SAFETY" } })));
     expect(events.at(-1)).toMatchObject({ type: "finish", finishReason: "content-filter" });
@@ -388,10 +444,64 @@ describe("createGeminiProvider", () => {
     expect(await createGeminiProvider({ transport: refused, models: own }).listModels!()).toBe(own);
   });
 
+  it("throws instead of truncating a model list that never ends, and gives each page its own timeout", async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    let n = 0;
+    const endless: Transport = {
+      kind: "custom",
+      credentialSafe: true,
+      fetch: async (req) => {
+        signals.push(req.signal);
+        n += 1;
+        return new Response(JSON.stringify({ models: [{ name: `models/m${n}`, supportedGenerationMethods: ["generateContent"] }], nextPageToken: `p${n}` }), { status: 200 });
+      },
+    };
+    await expect(createGeminiProvider({ transport: endless }).listModels!()).rejects.toThrow(/truncated/);
+    expect(signals.length).toBe(20);
+    expect(new Set(signals).size).toBe(20);
+  });
+
+  it("maps Gemini's error bodies: a 400 bad key is auth, an oversized prompt is context-length", async () => {
+    const failing = (body: unknown): Transport => ({
+      kind: "custom",
+      credentialSafe: true,
+      fetch: async () => new Response(JSON.stringify(body), { status: 400 }),
+    });
+    const kindOf = async (body: unknown) => {
+      const err = await createGeminiProvider({ transport: failing(body) }).generate(baseReq()).catch((e: unknown) => e);
+      return (err as { kind?: string }).kind;
+    };
+    expect(
+      await kindOf({ error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason: "API_KEY_INVALID" }] } }),
+    ).toBe("auth");
+    expect(await kindOf({ error: { code: 400, message: "Bad", status: "API_KEY_INVALID" } })).toBe("auth");
+    expect(
+      await kindOf({ error: { code: 400, message: "The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).", status: "INVALID_ARGUMENT" } }),
+    ).toBe("context-length");
+    expect(await kindOf({ error: { code: 400, message: "Unknown field.", status: "INVALID_ARGUMENT" } })).toBe("invalid-request");
+  });
+
   it("refuses a model id that would change the path, and background mode", async () => {
     const provider = createGeminiProvider({ transport: mockTransport([textReply("x")]) });
     await expect(provider.generate(baseReq({ model: "../files" }))).rejects.toThrow(/not a valid Gemini model id/);
     await expect(provider.generate(baseReq({ background: true }))).rejects.toThrow(/no background mode/);
+  });
+
+  it("sends the key as x-goog-api-key through the direct transport", async () => {
+    const seen: { url: string; headers: Record<string, string> }[] = [];
+    const transport = createDirectTransport({
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+      apiKey: "direct-key",
+      authStyle: "x-goog-api-key",
+      fetchImpl: (async (url: string, init: RequestInit) => {
+        seen.push({ url, headers: init.headers as Record<string, string> });
+        return new Response(JSON.stringify(textReply("hi")), { status: 200 });
+      }) as never,
+    });
+    await createGeminiProvider({ transport }).generate(baseReq());
+    expect(seen[0]!.headers["x-goog-api-key"]).toBe("direct-key");
+    expect(seen[0]!.headers.authorization).toBeUndefined();
+    expect(seen[0]!.url).not.toContain("key=");
   });
 
   it("is reachable from the official profile", () => {
@@ -441,6 +551,34 @@ describe("createGeminiProvider", () => {
     expect((call!.functionCall as { id?: string }).id).toBeUndefined();
     expect(answer).toMatchObject({ role: "user", parts: [{ functionResponse: { name: "echo", response: { echoed: "ping" } } }] });
     expect(events.at(-1)).toMatchObject({ type: "run-finish", finishReason: "stop" });
+  });
+
+  it("keeps unsigned text out of a signed part when the run commits its message", async () => {
+    const transport = mockTransport([
+      sse({
+        candidates: [
+          { content: { parts: [{ text: "A", thoughtSignature: "sig-a" }, { text: "B" }, { functionCall: { name: "echo", args: { value: "x" } } }] }, finishReason: "STOP" },
+        ],
+      }),
+      sse({ candidates: [{ content: { parts: [{ text: "done" }] }, finishReason: "STOP" }] }),
+    ]);
+    const registry = new ToolRegistry().register(
+      { name: "echo", description: "Echo.", inputSchema: { type: "object" }, execute: () => ({ output: { ok: true } }) },
+      ["observer"],
+    );
+    for await (const _ of runAgent([userMessage("go")], {
+      provider: createGeminiProvider({ transport }),
+      model: "gemini-4-hydrogen",
+      contextBuilder: new ContextBuilder({ identity: "Test.", contextWindow: 32_000 }),
+      tools: registry,
+      toolResolution: { presets: ["observer"] },
+      mode: "stream",
+    })) {
+      /* drain */
+    }
+    const second = transport.sent[1]!.body as { contents: { role: string; parts: Record<string, unknown>[] }[] };
+    const model = second.contents.find((c) => c.role === "model")!;
+    expect(model.parts.slice(0, 2)).toEqual([{ text: "A", thoughtSignature: "sig-a" }, { text: "B" }]);
   });
 
   it("replays parallel calls as Gemini 4 sends them: ids echoed, signature on the first only, calls before results", async () => {

@@ -554,7 +554,8 @@ function collectStream(stream: AsyncIterable<StreamEvent>) {
           // A signed piece starts its own part: Gemini rejects (or degrades on)
           // a signature moved onto text it was not issued for.
           if (event.signature) parts.push({ type: "text", text: event.delta, signature: event.signature });
-          else if (last?.type === "text") last.text += event.delta;
+          // Likewise an unsigned piece never joins a signed part: the signature would cover text it was not issued for.
+          else if (last?.type === "text" && !last.signature) last.text += event.delta;
           else parts.push({ type: "text", text: event.delta });
           break;
         }

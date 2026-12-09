@@ -258,6 +258,24 @@ describe("createProxyHandler", () => {
     expect((init.headers as Record<string, string>).authorization).toBeUndefined();
   });
 
+  it("strips a client-supplied `key` query parameter for the Gemini auth style", async () => {
+    const upstream = okUpstream();
+    await createProxyHandler({
+      providers: {
+        gemini: {
+          baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+          apiKey: "server-key",
+          authStyle: "x-goog-api-key",
+          allowPaths: ["POST /models/*"],
+        },
+      },
+      fetchImpl: upstream as never,
+    })(envelope({ provider: "gemini", path: "/models/gemini-4-hydrogen:generateContent", query: { key: "client-key", KEY: "again", alt: "sse" } }));
+
+    const [url] = upstream.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?alt=sse");
+  });
+
   it("round-trips a request built by ProxyTransport", async () => {
     // The two halves must agree on the envelope shape; this is the contract test.
     const upstream = okUpstream();

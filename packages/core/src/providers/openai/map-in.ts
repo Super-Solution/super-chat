@@ -45,6 +45,8 @@ const stringifyOutput = (output: unknown): string =>
 function toResponsesContent(part: ContentPart, role: "user" | "assistant", providerId: string): ResponsesInputContent | null {
   switch (part.type) {
     case "text":
+      // An empty text part (Gemini keeps one for its signature) is not sent: it is an invalid or pointless content item.
+      if (!part.text) return null;
       // Assistant turns replay as output_text; user turns as input_text. Sending
       // input_text on an assistant message is rejected.
       return role === "assistant" ? { type: "output_text", text: part.text } : { type: "input_text", text: part.text };
@@ -281,7 +283,7 @@ function toResponsesFormat(f: NonNullable<NormalizedRequest["responseFormat"]>):
 function toChatContent(part: ContentPart, providerId: string): ChatContentPart | null {
   switch (part.type) {
     case "text":
-      return { type: "text", text: part.text };
+      return part.text ? { type: "text", text: part.text } : null;
     case "image": {
       const s = part.source;
       const url =
