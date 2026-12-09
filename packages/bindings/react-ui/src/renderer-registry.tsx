@@ -86,8 +86,8 @@ const isDev = (): boolean => {
   }
 };
 
-/** Kinds already warned about, so a provider that remounts (or several) says it once. */
-const warnedUnrendered = /* @__PURE__ */ new Set<string>();
+/** Kinds already warned about, per registry, so a provider that remounts (or several) says it once without one registry silencing another. */
+const warnedUnrendered = /* @__PURE__ */ new WeakMap<object, Set<string>>();
 
 /**
  * In development, warns once per kind about registered kinds with no renderer. Returns the kinds it warned about.
@@ -95,12 +95,15 @@ const warnedUnrendered = /* @__PURE__ */ new Set<string>();
  */
 export function warnUnrenderedKinds(registry: Pick<CardRegistry, "list">, renderers: CardRendererMap): string[] {
   if (!isDev()) return [];
+  let warned = warnedUnrendered.get(registry);
+  if (!warned) warnedUnrendered.set(registry, (warned = new Set()));
+  const seen = warned;
   const missing = registry
     .list()
     .map((k) => k.kind)
-    .filter((kind) => !Object.hasOwn(renderers, kind) && !warnedUnrendered.has(kind));
+    .filter((kind) => !Object.hasOwn(renderers, kind) && !seen.has(kind));
   if (!missing.length) return missing;
-  for (const kind of missing) warnedUnrendered.add(kind);
+  for (const kind of missing) seen.add(kind);
   console.warn(
     `[super-chat] No renderer is registered for card kind${missing.length > 1 ? "s" : ""} ${missing.map((k) => `"${k}"`).join(", ")}. ` +
       "The model can send these cards and they would show as a fallback. Register renderers with CardRendererProvider.",
@@ -113,17 +116,21 @@ export function warnUnrenderedKinds(registry: Pick<CardRegistry, "list">, render
  * only when the model first sends that card. Nested providers add to one another, so only the innermost one in a
  * branch checks; an outer one would report kinds its child supplies.
  */
-function useUnrenderedKindsWarning(renderers: CardRendererMap, registry: CardRegistry, nested: { current: boolean } | null) {
-  const own = useRef(false);
+function useUnrenderedKindsWarning(renderers: CardRendererMap, registry: CardRegistry, nested: { current: number } | null) {
+  // How many providers below are mounted. A count, undone on unmount, so a child that goes away hands the check back.
+  const own = useRef(0);
   useEffect(() => {
     // Effects run child first: by now any provider below has marked this one.
-    if (nested) nested.current = true;
-    if (!own.current) warnUnrenderedKinds(registry, renderers);
+    if (nested) nested.current++;
+    if (own.current === 0) warnUnrenderedKinds(registry, renderers);
+    return () => {
+      if (nested) nested.current--;
+    };
   }, [renderers, registry, nested]);
   return own;
 }
 
-const NestedProviderContext = /* @__PURE__ */ createContext<{ current: boolean } | null>(null);
+const NestedProviderContext = /* @__PURE__ */ createContext<{ current: number } | null>(null);
 
 export function CardRendererProvider({
   renderers,

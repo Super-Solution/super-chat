@@ -210,8 +210,9 @@ export function createProxyHandler(config: ProxyHandlerConfig) {
   const maxBodyBytes = config.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   const upstreamTimeoutMs = config.upstreamTimeoutMs;
   // Failing at construction beats a NaN or 0 that silently means "no limit" or "fail every call".
-  if (upstreamTimeoutMs !== undefined && !(Number.isFinite(upstreamTimeoutMs) && upstreamTimeoutMs > 0)) {
-    throw new RangeError("upstreamTimeoutMs must be a positive number of milliseconds.");
+  if (upstreamTimeoutMs !== undefined && !(Number.isFinite(upstreamTimeoutMs) && upstreamTimeoutMs > 0 && upstreamTimeoutMs <= 2_147_483_647)) {
+    // setTimeout treats anything above this (2^31 - 1) as 1 ms, which would 504 every call.
+    throw new RangeError("upstreamTimeoutMs must be a positive number of milliseconds, at most 2147483647.");
   }
   // Precompiled once per provider, at construction time — not per allowPaths
   // entry per incoming request, which is how many requests a proxy handler is
