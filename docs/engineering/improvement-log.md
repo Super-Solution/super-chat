@@ -3,6 +3,44 @@
 A short, append-only record of what was found, decided and verified, so the next review does
 not repeat finished work. Newest entry first. Claims here are things that were run, not intended.
 
+> **Correction (2026-12-08).** The two November entries below mention "the Go and Python backends added on
+> `main`". They were removed from this repository on 2026-11-15 (`285c07c`), together with the in-repo
+> `super-protocol` and `conformance/`, which now live in Super-Solution/super-protocol. Those review items no
+> longer apply here.
+
+## 2026-12-08 — composer primitives, custom card checks, experience agents
+
+Integration branch after 0.7.1 (`345c9af`); details under `## Unreleased` in `CHANGELOG.md`.
+
+### Changes
+
+* `server`: opt-in `upstreamTimeoutMs` on `createProxyHandler` (504 when no upstream headers arrive in time,
+  never cuts a started stream, `RangeError` on an invalid value). The server README says rate limiting and quota
+  belong in `authorize`.
+* `core`: `defineCardKind` / `CardKindInput`; built-ins use it, `installChatPlugin` wraps plugin kinds with it.
+  `react-ui`: a development-only, once-per-kind warning for registered kinds without a renderer. `react-native`:
+  `cards` on `CardRegistryProvider` / `CardHost`.
+* `plugin` and `router` pin `@supersolutions/super-protocol` 0.6.0 like `react-native`; the lockfile holds one copy.
+* `react-ui`: `useComposer()` and the composer primitives; `<Composer/>` is them in the default arrangement.
+* Playground: Counsel, Milo and SupWallet run real `AgentClient`s on the scripted transport; `/api/demo/[experience]`
+  removed.
+* Docs: README, HANDOFF, NPM-PUBLISHING and the guide brought in line with the above; `AGENTS.md` and `llms.txt` added.
+
+### Validation
+
+`pnpm verify` from a fresh `pnpm install` at `a6cc64b`: architecture check passes (11 packages, 9 public), build,
+size budgets and typecheck pass, 109 test files / 1,381 tests pass and 12 are skipped. `pnpm exec playwright test
+--list` lists 284 browser checks in 7 spec files over 4 viewports.
+
+### Not verified / remaining opportunities
+
+* The full Playwright run was not repeated for this entry. `tests/thread.spec.ts:140` fails on Windows (the
+  clipboard returns CRLF, so the TSV's first line keeps a `\r`) and `tests/selection.spec.ts:125` fails
+  intermittently at `phone-360` (2 of 4 runs). Both fail the same way on an export of `345c9af` (0.7.1), so
+  neither comes from this branch.
+* `docs/assets/playground-*.png` show the experiences as they were before this branch and need regenerating.
+* No experience has been driven against a live model; their replies are scripted.
+
 ## 2026-11-08 — iteration 2
 
 Started from iteration 1's open items.

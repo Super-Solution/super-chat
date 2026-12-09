@@ -88,6 +88,73 @@ override what pressing one does.
 A file that is the wrong type or too large is not attached silently: it is listed under the composer
 (`role="alert"`) with the reason, in the active language. Editing a sent message keeps its attachments.
 
+## A composer in your own layout
+
+`Composer` is a set of primitives in one arrangement: `<Composer/>` renders them in its default layout with the
+same markup it always had. A host that wants another arrangement (a one-line
+`<input>` in a header, an icon for send) keeps the rules by using the primitives, or only the hook, instead
+of writing its own `<form>`.
+
+```tsx
+import { Composer } from "@supersolutions/super-chat-ui";
+
+<Composer.Root maxInputTokens={8000}>
+  <Composer.Quotes />
+  <Composer.Attachments />
+  <Composer.Input placeholder="Ask Milo" />
+  <Composer.Send>↑</Composer.Send>
+  <Composer.Stop />
+</Composer.Root>
+```
+
+`Root` and `Input` alone can send: Enter submits, and so does the form. Each primitive reads the composer from
+`Root` and draws nothing when it has nothing to show (`Stop` while idle, `Send` during a run, `Quotes` with no
+quote). They are also named exports (`ComposerRoot`, `ComposerInput`, …), which is the form to use from a
+React Server Component, where `Composer.Root` cannot be reached.
+
+| Primitive | Draws |
+| --- | --- |
+| `Root` | The `<form class="sc-composer">`: submits, takes dropped files, provides the composer. Takes the hook's options, a `className`, or a `composer` from your own `useComposer()` |
+| `Input` | The `<textarea>`: Enter sends, Shift+Enter breaks the line, `/` and `@` open the menu, pasted files attach |
+| `Suggest` | The `/` skills and `@` tools menu |
+| `Clips`, `Quotes` | What the next message carries from a selection or a document |
+| `Attachments`, `Rejected` | The files waiting, and the ones refused with the reason (`role="alert"`) |
+| `AttachButton` | The file picker |
+| `TokenCount` | The estimate, once past 400 tokens; negative past `maxInputTokens` |
+| `Send`, `Stop` | One or the other, never both. `Stop` is disabled once pressed |
+| `ModelPicker`, `Toggles` | The model list and capability chips; props only, as on `Composer` |
+
+`useComposer(options)` is the same thing with no markup, for a host that draws every element itself. It needs an
+`AgentProvider` above it and returns the state (`value`, `canSend`, `running`, `stopping`, `attachments`,
+`rejected`, `quotes`, `suggestions`, `tokens`, `overLimit`) and props to spread:
+
+```tsx
+const c = useComposer({ accept: "image/*" });
+<form {...c.rootProps}>
+  <input {...c.inputProps} />
+  <input {...c.fileInputProps} hidden />
+  <button disabled={!c.canSend}>Send</button>
+</form>
+```
+
+Options are `Composer`'s (`maxInputTokens`, `onAttachFile`, `accept`, `maxFileBytes`) plus `value` and
+`onValueChange` to own the text, and `quoteBus` and `clipBus` to read buses other than the providers above.
+What it keeps for you, so a hand-written composer does not lose it:
+
+- **IME.** The Enter that confirms a Bopomofo or Japanese candidate does not send, and the Esc that closes the
+  candidate window does not stop the run (`isComposing`, and Safari's `keyCode` 229).
+- **The menu owns its keys.** While `/` or `@` has matches, the arrows move, Enter and Tab complete, Esc closes;
+  none of them sends or stops.
+- **Esc stops a run; ArrowUp in an empty box recalls the last message you sent.**
+- **A send takes everything with it.** Quotes are cleared and clips taken before the run starts, so nothing is
+  sent twice; the text, files and refusals are cleared; a grown textarea goes back to its base height. A text
+  field that is an `<input>` is never resized.
+- **Nothing is sent that should not be:** not empty or whitespace, not past `maxInputTokens`, not during a run.
+  A quote, a clip or a file alone is a send.
+- **Files.** Held to `accept` and `maxFileBytes` with a reason for each refusal; the same file twice is one. With
+  `onAttachFile` the host stages files on the client and the composer only lists them, so it never inlines them
+  a second time.
+
 ## Ratings, extra controls, error text
 
 ```tsx

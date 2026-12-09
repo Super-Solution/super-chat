@@ -10,7 +10,7 @@
 // a check that the request we build is one a real endpoint would accept, since
 // the script reads the request to decide what to answer.
 
-import type { Transport, TransportRequest } from "@supersolutions/super-chat-core";
+import { estimateJsonTokens, estimateTokens, type Transport, type TransportRequest } from "@supersolutions/super-chat-core";
 
 type ResponsesItem = {
   type: string;
@@ -27,8 +27,12 @@ type Step =
   | { kind: "tool"; name: string; args: unknown; lead?: string }
   | { kind: "text"; text: string };
 
-/** A step may depend on what earlier tool calls in this turn returned. */
-export type DemoStep = Step | ((outputs: unknown[]) => Step);
+/**
+ * A step may depend on what earlier tool calls in this turn returned, and on
+ * what the person wrote (`text` is the newest user message as the adapter sent
+ * it, quotes included).
+ */
+export type DemoStep = Step | ((outputs: unknown[], text: string) => Step);
 export type DemoScript = { match: RegExp; steps: DemoStep[] };
 
 /** Scripts are keyed by a matcher over the user's message. First match wins. */
@@ -593,12 +597,18 @@ export function createDemoTransport(
       opts.onModelCall?.();
       const script = scripts.find((s) => s.match.test(text))?.steps ?? fallback;
       const planned = script[Math.min(stepIndex(input), script.length - 1)] ?? script[script.length - 1]!;
-      const step = typeof planned === "function" ? planned(outputsSinceUser(input)) : planned;
+      const step = typeof planned === "function" ? planned(outputsSinceUser(input), text) : planned;
       const lead = step.kind === "tool" ? step.lead : undefined;
 
       seq += 1;
       const id = `resp_demo_${seq}`;
-      const usage = { input_tokens: 850 + seq * 120, output_tokens: 64, total_tokens: 914 + seq * 120 };
+      // Usage is what this transport reports, so it is what metering records. Estimated from the
+      // request the adapter actually built and the reply this script sends back, with core's own
+      // counter: it grows with the conversation and the tool results, as a real bill would, and the
+      // same request always reports the same number.
+      const inputTokens = estimateJsonTokens(body);
+      const outputTokens = step.kind === "tool" ? estimateJsonTokens(step.args) + estimateTokens(lead ?? "") : estimateTokens(step.text);
+      const usage = { input_tokens: inputTokens, output_tokens: outputTokens, total_tokens: inputTokens + outputTokens };
 
       const payload =
         step.kind === "tool"

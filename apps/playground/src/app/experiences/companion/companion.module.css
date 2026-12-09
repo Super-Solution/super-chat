@@ -50,6 +50,7 @@
 .messageBody { min-width: 0; padding-top: 5px; }
 .messageBody > strong { display: block; margin-bottom: 8px; font-size: 14px; }
 .messageBody > p { max-width: 64ch; margin: 0; color: #3d3438; font-size: 16px; line-height: 1.65; }
+.messageBody > section + p { margin-top: 18px; }
 .userTurn { display: flex; justify-content: flex-end; margin: 36px 0 0; }
 .userTurn p { max-width: min(78%, 560px); margin: 0; padding: 13px 17px; color: #33282d; background: #efe5e0; border-radius: 16px 16px 4px 16px; font-size: 15px; line-height: 1.55; }
 .prompts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 32px 0 0 48px; }
@@ -118,6 +119,8 @@
 .heartField i::before { left: -50%; }
 .heartField i::after { top: -50%; }
 
+.errorLine { margin: 20px 0 0 48px; color: #a33b4f; font-size: 13px; }
+
 .composerArea { padding: 12px 24px 14px; background: var(--paper); border-top: 1px solid var(--line); }
 .runtimeBar { width: min(760px, 100%); display: grid; grid-template-columns: auto auto minmax(240px, 1fr); align-items: center; gap: 14px; margin: 0 auto 10px; }
 .runtimeBar label { display: flex; align-items: center; gap: 7px; }
@@ -158,7 +161,7 @@
   .runtimeBar label { min-width: 0; display: grid; gap: 1px; }
   .runtimeBar select { width: 100%; max-width: none; }
   .runDetails { grid-column: 1 / -1; justify-self: stretch; width: 100%; }
-  .runDetails > details[open] { width: 100%; }
+  .runDetails > details[open] { width: 100%; max-height: calc(100dvh - 250px); }
   .keepsake { padding: 19px; }
   .keepsake blockquote { min-height: 92px; font-size: 21px; }
   .breathCard { grid-template-columns: minmax(0, 1fr) 128px; padding: 20px; }

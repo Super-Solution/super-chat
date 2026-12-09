@@ -1,88 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { quotesOf, type Card, type DocumentQuoteRef, type Message } from "@supersolutions/super-chat-core";
+import { useAgentState, useCardAction } from "@supersolutions/super-chat-react";
+import { CardRenderer } from "@supersolutions/super-chat-ui";
 import { playgroundPath } from "@/agent/deployment";
+import { EXPERIENCE_PROVIDER_LABEL, type ExperienceAgent } from "@/agent/experiences/agent";
+import {
+  activityOf,
+  cardsOfMessage,
+  inspectRun,
+  turnBlocks,
+  userTextOf,
+  type RunInspection,
+  type TurnBlock,
+} from "@/agent/experiences/inspect";
 import styles from "./experience.module.css";
 
 export type ExperienceId = "legal" | "companion" | "defi";
-
-export type ExperienceTrace = {
-  skill: string;
-  tools: string[];
-  content: string[];
-  card: string;
-  provider: string;
-  model: string;
-  steps: number;
-  inputTokens: number;
-  outputTokens: number;
-  duration: string;
-};
-
-type MockStreamTextProps = {
-  text: string;
-  active: boolean;
-  streamKey: string | number;
-  className?: string;
-  speedMs?: number;
-};
-
-/**
- * Reveals mock API copy in short word batches. The complete sentence remains
- * available to assistive technology while the visual layer streams quietly.
- */
-export function MockStreamText({
-  text: source,
-  active,
-  streamKey,
-  className,
-  speedMs = 34,
-}: MockStreamTextProps) {
-  const tokens = useMemo(() => source.match(/\S+\s*/g) ?? [], [source]);
-  const [visibleCount, setVisibleCount] = useState(active ? 0 : tokens.length);
-  const [reducedMotion, setReducedMotion] = useState(false);
-
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-
-  useEffect(() => {
-    if (!active || reducedMotion) {
-      setVisibleCount(active ? tokens.length : 0);
-      return;
-    }
-
-    setVisibleCount(0);
-    let cursor = 0;
-    let timer = 0;
-    const reveal = () => {
-      const batch = cursor % 7 === 0 ? 2 : 1;
-      cursor = Math.min(tokens.length, cursor + batch);
-      setVisibleCount(cursor);
-      if (cursor < tokens.length) timer = window.setTimeout(reveal, speedMs);
-    };
-    timer = window.setTimeout(reveal, 90);
-    return () => window.clearTimeout(timer);
-  }, [active, reducedMotion, speedMs, streamKey, tokens]);
-
-  if (!active) return null;
-
-  const complete = visibleCount >= tokens.length;
-  return (
-    <span className={`${styles.mockStream}${className ? ` ${className}` : ""}`}>
-      <span className={styles.srOnly}>{source}</span>
-      <span aria-hidden="true">
-        {tokens.slice(0, visibleCount).join("")}
-        {!complete ? <i className={styles.streamCaret} /> : null}
-      </span>
-    </span>
-  );
-}
 
 const EXPERIENCES: { id: ExperienceId; label: string; href: string }[] = [
   { id: "legal", label: "Legal", href: "/experiences/legal" },
@@ -123,36 +59,149 @@ export function ExperienceBar({ current }: { current: ExperienceId }) {
   );
 }
 
-export function FrameworkXray({ trace, children }: { trace: ExperienceTrace; children?: ReactNode }) {
-  const totalTokens = trace.inputTokens + trace.outputTokens;
+// ── the agent behind a page ──────────────────────────────────────────────────
+
+/** One agent for the life of the page. Stopped on unmount, so a run cannot outlive the page it writes to. */
+export function useExperienceAgent<A extends ExperienceAgent>(create: () => A): A {
+  const [agent] = useState(create);
+  useEffect(() => () => agent.client.stop(), [agent]);
+  return agent;
+}
+
+/** The current run, read back from run state and metering records. Needs the agent's `AgentProvider` above. */
+export function useRunInspection(agent: ExperienceAgent): RunInspection {
+  const run = useAgentState((s) => s.run);
+  const records = useSyncExternalStore(agent.meter.subscribe, agent.meter.list, agent.meter.list);
+  return useMemo(() => inspectRun(run, records), [run, records]);
+}
+
+export type ConversationTurn = {
+  id: string;
+  user: Message;
+  text: string;
+  quotes: DocumentQuoteRef[];
+  /** The reply, committed or still arriving. Absent until the run produces something. */
+  reply?: { blocks: TurnBlock[]; live: boolean };
+};
+
+/**
+ * The thread as a page draws it: each person's message and the reply under it, with the live run
+ * standing in for the reply that has not been committed yet.
+ */
+export function useConversation(): {
+  turns: ConversationTurn[];
+  status: string;
+  running: boolean;
+  activity: { tool?: string; label?: string };
+  error: unknown;
+} {
+  const messages = useAgentState((s) => s.messages);
+  const run = useAgentState((s) => s.run);
+  const status = useAgentState((s) => s.status);
+  const error = useAgentState((s) => s.error);
+  const turns = useMemo(() => {
+    const out: ConversationTurn[] = [];
+    for (const m of messages) {
+      if (m.role === "user") out.push({ id: m.id, user: m, text: userTextOf(m), quotes: quotesOf(m.metadata) });
+      else if (m.role === "assistant" && out.length) {
+        const last = out[out.length - 1]!;
+        last.reply = { blocks: turnBlocks(m.parts, cardsOfMessage(m)), live: false };
+      }
+    }
+    // A reply not committed yet is the live run's (also for the moment between run-finish and commit).
+    const last = out.at(-1);
+    if (last && !last.reply && (run.parts.length || run.cards.length)) {
+      last.reply = { blocks: turnBlocks(run.parts, run.cards), live: status === "running" || status === "awaiting-user" };
+    }
+    return out;
+  }, [messages, run.parts, run.cards, status]);
+  return {
+    turns,
+    status,
+    running: status === "running" || status === "awaiting-user",
+    activity: activityOf(run),
+    error: status === "error" ? error : undefined,
+  };
+}
+
+/**
+ * One card of a turn, through the kit's `CardRenderer` and so through the renderers registered with
+ * `CardRendererProvider`. Only the card the run is waiting on gets `respond`. `expired` draws a card
+ * whose payload was shed from saved history in the page's own look; the kit's generic line otherwise.
+ */
+export function ExperienceCard({ card, expired }: { card: Card; expired?: (card: Card) => ReactNode }) {
+  const { pending, respond } = useCardAction();
+  if (card.expired && expired) return <>{expired(card)}</>;
+  return pending?.id === card.id
+    ? <CardRenderer card={card} respond={respond} />
+    : <CardRenderer card={card} answered={Boolean(card.action)} />;
+}
+
+/** A short line for a failed run. */
+export function errorText(error: unknown): string {
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return message ? `The run failed: ${message}` : "The run failed.";
+}
+
+// ── the Inspect drawer ───────────────────────────────────────────────────────
+
+const dash = "—";
+const list = (items: readonly string[]) => (items.length ? items.join(" · ") : dash);
+const tokens = (n: number | null) => (n == null ? dash : n.toLocaleString());
+const seconds = (ms: number | null) => (ms == null ? dash : `${(ms / 1000).toFixed(1)}s`);
+
+/**
+ * What the last run did, from its own events and metering records: the skill
+ * the context builder loaded, the tools called and offered, the cards
+ * produced, and what each provider call was metered at.
+ */
+export function FrameworkXray({ inspection, children }: { inspection: RunInspection; children?: ReactNode }) {
+  const i = inspection;
+  const total = i.inputTokens == null && i.outputTokens == null ? null : (i.inputTokens ?? 0) + (i.outputTokens ?? 0);
+  const live = i.status === "running" || i.status === "awaiting-user";
 
   return (
-    <details className={styles.xray}>
+    <details className={styles.xray} data-testid="inspect-run">
       <summary>
         <span className={styles.inspectTitle}>Inspect run</span>
-        <span className={styles.inspectMeter}>{trace.steps} steps · {totalTokens.toLocaleString()} tokens</span>
+        <span className={styles.inspectMeter}>
+          {i.status === "idle" ? "no run yet" : `${i.steps} step${i.steps === 1 ? "" : "s"} · ${total == null ? dash : total.toLocaleString()} tokens`}
+        </span>
         <i className={styles.disclosure} aria-hidden="true" />
       </summary>
 
       <div className={styles.xrayBody} aria-label="SuperChat run inspector">
-        <p className={styles.inspectRoute}>{trace.provider} / {trace.model}</p>
+        <p className={styles.inspectRoute} title={EXPERIENCE_PROVIDER_LABEL}>
+          {i.provider ?? "demo"} / {i.model ?? dash}
+        </p>
         <dl className={styles.trace}>
-          <div><dt>Skill</dt><dd>{trace.skill}</dd></div>
-          <div><dt>Tools</dt><dd>{trace.tools.join(" · ")}</dd></div>
-          <div><dt>Content</dt><dd>{trace.content.join(" · ")}</dd></div>
-          <div><dt>Card</dt><dd><code>{trace.card}</code></dd></div>
+          <div><dt>Status</dt><dd>{i.status === "awaiting-user" ? "waiting for you" : i.status}</dd></div>
+          <div><dt>Skill</dt><dd>{list(i.skills)}</dd></div>
+          <div><dt>Tools called</dt><dd>{list(i.toolsCalled)}</dd></div>
+          <div><dt>Offered</dt><dd>{i.toolsExposed.length ? `${i.toolsExposed.length} tools` : dash}</dd></div>
+          <div><dt>Content</dt><dd>{list(i.content)}</dd></div>
+          <div><dt>Card</dt><dd>{i.cards.length ? i.cards.map((c) => <code key={c}>{c} </code>) : dash}</dd></div>
         </dl>
 
         <section className={styles.receipt} aria-label="Metering receipt">
-          <div className={styles.receiptTitle}><h3>Metering</h3><span>{trace.duration}</span></div>
-          <div className={styles.meterGrid}>
-            <span><b>{trace.inputTokens.toLocaleString()}</b> input</span>
-            <span><b>{trace.outputTokens.toLocaleString()}</b> output</span>
+          <div className={styles.receiptTitle}>
+            <h3>Metering</h3>
+            <span>{live ? `${seconds(i.durationMs)} so far` : seconds(i.durationMs)}</span>
           </div>
+          <div className={styles.meterGrid}>
+            <span><b>{tokens(i.inputTokens)}</b> input</span>
+            <span><b>{tokens(i.outputTokens)}</b> output</span>
+            <span><b>{i.providerCalls}</b> provider calls</span>
+            <span><b>{i.usageSource ?? dash}</b> usage source</span>
+          </div>
+          <p className={styles.meterNote}>
+            From this run&apos;s metering records. The scripted transport reports usage estimated from the request it was
+            sent, so the figures grow with the conversation the way a bill would.
+          </p>
         </section>
 
         <details className={styles.paymentPreview}>
-          <summary><strong>x402 preview</strong><span>simulated</span></summary>
+          <summary><strong>x402 preview</strong><span>illustrative</span></summary>
           <ol>
             <li><i />402 request</li>
             <li><i />authorize cap</li>
@@ -165,4 +214,9 @@ export function FrameworkXray({ trace, children }: { trace: ExperienceTrace; chi
       </div>
     </details>
   );
+}
+
+/** The blinking caret at the end of text that is still streaming. */
+export function StreamCaret() {
+  return <i className={styles.streamCaret} aria-hidden="true" />;
 }

@@ -1,96 +1,39 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CardSkeleton, ThinkingState } from "@supersolutions/super-chat-ui";
+import { AgentProvider, useAgentClient, useAgentState } from "@supersolutions/super-chat-react";
+import {
+  BUILTIN_RENDERERS,
+  CardRendererProvider,
+  CardSkeleton,
+  Composer,
+  DocumentQuoteProvider,
+  ThinkingState,
+  useDocumentQuotes,
+} from "@supersolutions/super-chat-ui";
 import {
   ExperienceBar,
+  ExperienceCard,
   FrameworkXray,
-  MockStreamText,
-  type ExperienceTrace,
+  StreamCaret,
+  errorText,
+  useConversation,
+  useExperienceAgent,
+  useRunInspection,
 } from "@/components/experience";
-import { createDemoExperience, DEMO_MODELS, type DemoStage as ApiStage } from "@/agent/demo-experiences";
+import { EXPERIENCE_MODELS, type ExperienceAgent } from "@/agent/experiences/agent";
+import { toolOutputs } from "@/agent/experiences/inspect";
+import {
+  CONTRACT,
+  CONTRACT_BLOCKS,
+  LEGAL_PROMPT,
+  createCounselAgent,
+  type ContractFinding,
+  type RiskId,
+} from "@/agent/experiences/legal";
 import styles from "./legal.module.css";
 
-type RiskId = "liability" | "indemnity" | "renewal";
-type DemoStage = "ready" | "uploading" | "analyzing" | "flagged" | "card" | "failed";
-
-type Risk = {
-  id: RiskId;
-  section: string;
-  page: number;
-  title: string;
-  severity: "High" | "Medium";
-  signal: string;
-  current: string;
-  fallback: string;
-  rationale: string;
-  citation: string;
-};
-
-const RISKS: Risk[] = [
-  {
-    id: "liability",
-    section: "§ 10.1",
-    page: 7,
-    title: "Asymmetric liability cap",
-    severity: "High",
-    signal: "Vendor remedies are capped while Customer exposure is not.",
-    current:
-      "Vertex's aggregate liability will not exceed fees paid in the preceding three months. Customer's payment, indemnity, and confidentiality obligations are uncapped.",
-    fallback:
-      "Each party's aggregate liability will not exceed fees paid or payable in the preceding twelve months, subject to mutually applicable exclusions.",
-    rationale:
-      "A three-month cap is materially below the commercial value of the term, while the carve-outs place nearly all residual exposure on Customer.",
-    citation: "Vertex MSA § 10.1, lines 171–178",
-  },
-  {
-    id: "indemnity",
-    section: "§ 8.2",
-    page: 6,
-    title: "Unbounded indemnity",
-    severity: "High",
-    signal: "No causation limit and no exclusion for indirect loss.",
-    current:
-      "Customer will indemnify Vertex from any and all claims, losses, damages, costs, and expenses arising from or relating to Customer's use of the Services.",
-    fallback:
-      "Customer will indemnify Vertex from third-party claims to the extent directly caused by Customer's material breach of this Agreement or unlawful use of the Services.",
-    rationale:
-      "The current clause reaches first-party and remote losses without tying recovery to breach, fault, or a third-party claim.",
-    citation: "Vertex MSA § 8.2, lines 142–147",
-  },
-  {
-    id: "renewal",
-    section: "§ 13.3",
-    page: 9,
-    title: "Narrow non-renewal window",
-    severity: "Medium",
-    signal: "Notice must be delivered 90 days before renewal.",
-    current:
-      "The Order renews automatically for successive one-year terms unless either party gives at least ninety days' prior written notice.",
-    fallback:
-      "The Order renews only with written confirmation from both parties, or may be declined on thirty days' written notice before the end of the then-current term.",
-    rationale:
-      "The long notice window can lock the business into another annual term before budget and performance review are complete.",
-    citation: "Vertex MSA § 13.3, lines 224–229",
-  },
-];
-
-const PROVIDERS = [
-  { id: "openai", label: "OpenAI", model: "gpt-5.2" },
-  { id: "anthropic", label: "Anthropic", model: "claude-sonnet-5" },
-  { id: "oneapi", label: "One API", model: "openai-compatible/model" },
-] as const;
-
-const STAGE_COPY: Record<DemoStage, string> = {
-  ready: "",
-  uploading: "Reading source document",
-  analyzing: "Testing clauses against counsel policy",
-  flagged: "Three findings located",
-  card: "Review complete",
-  failed: "Demo unavailable — run again",
-};
-
-function Icon({ name }: { name: "play" | "copy" | "bookmark" | "page" | "minus" | "plus" }) {
+function Icon({ name }: { name: "play" | "copy" | "bookmark" | "page" | "minus" | "plus" | "quote" | "send" }) {
   const paths = {
     play: <path d="m8 5 9 7-9 7Z" />,
     copy: <><rect x="8" y="8" width="10" height="11" rx="1" /><path d="M15 8V5H5v11h3" /></>,
@@ -98,12 +41,18 @@ function Icon({ name }: { name: "play" | "copy" | "bookmark" | "page" | "minus" 
     page: <><path d="M7 3h8l4 4v14H7Z" /><path d="M15 3v5h4M10 12h6M10 16h6" /></>,
     minus: <path d="M6 12h12" />,
     plus: <path d="M6 12h12M12 6v12" />,
+    quote: <path d="M6 17c2.5-1 3.5-3 3.5-6H6V6h5v5c0 4-1.8 6.6-5 8Zm8 0c2.5-1 3.5-3 3.5-6H14V6h5v5c0 4-1.8 6.6-5 8Z" />,
+    send: <path d="M5 12h13M13 6l6 6-6 6" />,
   };
   return <svg viewBox="0 0 24 24" aria-hidden="true">{paths[name]}</svg>;
 }
 
-function Clause({ risk, active, staged, enabled, onSelect }: {
-  risk: Risk;
+function blockIndex(id: string): number {
+  return CONTRACT_BLOCKS.findIndex((b) => b.id === id);
+}
+
+function Clause({ finding, active, staged, enabled, onSelect }: {
+  finding: ContractFinding;
   active: boolean;
   staged: boolean;
   enabled: boolean;
@@ -114,111 +63,85 @@ function Clause({ risk, active, staged, enabled, onSelect }: {
       type="button"
       className={`${styles.clause} ${active ? styles.clauseActive : ""} ${staged ? styles.clauseStaged : ""}`}
       aria-pressed={active}
-      aria-label={`${staged ? `${risk.current} ${risk.fallback}` : risk.current}. ${risk.section}, ${risk.title}. ${staged ? "Fallback language staged." : "Open finding."}`}
+      aria-label={`${staged ? `${finding.current} ${finding.fallback}` : finding.current}. ${finding.section}, ${finding.title}. ${staged ? "Fallback language staged." : "Open finding."}`}
       disabled={!enabled}
       onClick={onSelect}
     >
-      {staged ? <><del>{risk.current}</del><ins>{risk.fallback}</ins></> : risk.current}
+      {staged ? <><del>{finding.current}</del><ins>{finding.fallback}</ins></> : finding.current}
     </button>
   );
 }
 
 export default function LegalExperience() {
-  const [stage, setStage] = useState<DemoStage>("ready");
+  const agent = useExperienceAgent(() => createCounselAgent());
+  return (
+    <AgentProvider client={agent.client}>
+      <CardRendererProvider renderers={BUILTIN_RENDERERS} registry={agent.cards}>
+        <DocumentQuoteProvider>
+          <Counsel agent={agent} />
+        </DocumentQuoteProvider>
+      </CardRendererProvider>
+    </AgentProvider>
+  );
+}
+
+function Counsel({ agent }: { agent: ExperienceAgent }) {
+  const client = useAgentClient();
+  const quoteBus = useDocumentQuotes();
+  const { turns, running, activity, error } = useConversation();
+  const inspection = useRunInspection(agent);
+  const messages = useAgentState((s) => s.messages);
+  const run = useAgentState((s) => s.run);
+  const [model, setModel] = useState(client.getConfig().model);
   const [activeRiskId, setActiveRiskId] = useState<RiskId>("liability");
   const [stagedRisks, setStagedRisks] = useState<RiskId[]>([]);
-  const [providerId, setProviderId] = useState<(typeof PROVIDERS)[number]["id"]>("openai");
-  const [model, setModel] = useState<string>(PROVIDERS[0].model);
-  const [modelCatalog, setModelCatalog] = useState(DEMO_MODELS);
-  const [apiStages, setApiStages] = useState<ApiStage[]>([]);
-  const [apiStageIndex, setApiStageIndex] = useState(-1);
-  const [apiError, setApiError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const runController = useRef<AbortController | null>(null);
-  const timers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+  const [selection, setSelection] = useState<{ text: string; from: number; to: number } | null>(null);
+  const paperRef = useRef<HTMLElement | null>(null);
 
-  const activeRisk = RISKS.find((risk) => risk.id === activeRiskId) ?? RISKS[0];
-  const provider = PROVIDERS.find((option) => option.id === providerId) ?? PROVIDERS[0];
-  const findingsVisible = stage === "flagged" || stage === "card";
-  const briefVisible = stage === "card";
-  const isRunning = stage === "uploading" || stage === "analyzing" || stage === "flagged";
-  const currentApiStage = apiStageIndex >= 0 ? apiStages[apiStageIndex] : undefined;
-  const activeIsStaged = stagedRisks.includes(activeRisk.id);
+  // The findings are what `flagClauses` returned, in this conversation. Nothing to show until it has run.
+  const findings = useMemo(() => {
+    const outputs = toolOutputs<{ findings?: ContractFinding[] }>("flagClauses", messages, run);
+    return outputs.at(-1)?.findings ?? [];
+  }, [messages, run]);
+  const findingOf = (id: RiskId) => findings.find((f) => f.id === id);
+  const findingsVisible = findings.length > 0;
+  const activeRisk = findingOf(activeRiskId) ?? findings[0];
+  const activeIsStaged = activeRisk ? stagedRisks.includes(activeRisk.id) : false;
+  const reading = running && activity.tool === "readContract";
+  const tracing = running && activity.tool === "flagClauses";
 
-  useEffect(() => () => {
-    runController.current?.abort();
-    timers.current.forEach(clearTimeout);
+  // A selection inside the paper can be quoted into the question.
+  useEffect(() => {
+    const onChange = () => {
+      const sel = window.getSelection();
+      const paper = paperRef.current;
+      if (!sel || sel.isCollapsed || !paper || !sel.anchorNode || !sel.focusNode || !paper.contains(sel.anchorNode) || !paper.contains(sel.focusNode)) {
+        setSelection(null);
+        return;
+      }
+      const blockOf = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>("[data-block]")?.dataset.block;
+      const a = blockIndex(blockOf(sel.anchorNode) ?? "");
+      const b = blockIndex(blockOf(sel.focusNode) ?? "");
+      const text = sel.toString().replace(/\s+/g, " ").trim();
+      if (a < 0 || b < 0 || !text) return setSelection(null);
+      setSelection({ text, from: Math.min(a, b), to: Math.max(a, b) });
+    };
+    document.addEventListener("selectionchange", onChange);
+    return () => document.removeEventListener("selectionchange", onChange);
   }, []);
 
-  const trace = useMemo<ExperienceTrace>(() => {
-    const visibleStages = apiStages.slice(0, Math.max(0, apiStageIndex + 1));
-    const durationMs = visibleStages.reduce((total, item) => total + item.delayMs, 0);
-    return {
-      skill: currentApiStage?.skill ?? "contract-review",
-      tools: currentApiStage?.tools ?? ["document.ingest"],
-      content: briefVisible ? ["document", "annotation", "agent-card"] : ["document"],
-      card: briefVisible ? currentApiStage?.card ?? "comparison" : "pending",
-      provider: `${provider.label} · simulated`,
-      model,
-      steps: visibleStages.length,
-      inputTokens: currentApiStage?.inputTokens ?? 0,
-      outputTokens: currentApiStage?.outputTokens ?? 0,
-      duration: `${(durationMs / 1000).toFixed(1)}s`,
-    };
-  }, [apiStageIndex, apiStages, briefVisible, currentApiStage, model, provider.label]);
-
-  function wait(delayMs: number, signal: AbortSignal) {
-    return new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, delayMs);
-      timers.current.push(timer);
-      signal.addEventListener("abort", () => {
-        clearTimeout(timer);
-        resolve();
-      }, { once: true });
-    });
+  function quote(text: string, from: number, to: number) {
+    const source = CONTRACT_BLOCKS[from]?.text ?? "";
+    const start = Math.max(0, source.indexOf(text));
+    quoteBus?.add({ docId: CONTRACT.docId, title: CONTRACT.title, revision: CONTRACT.revision, blocks: [from, to], start, end: start + text.length, text });
   }
 
-  function resetReview() {
-    runController.current?.abort();
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-    setStage("ready");
-    setApiStages([]);
-    setApiStageIndex(-1);
-    setApiError(null);
+  function runReview() {
+    if (client.isRunning) return;
     setStagedRisks([]);
     setCopied(false);
-    setActiveRiskId("liability");
-  }
-
-  async function runDemo() {
-    resetReview();
-    const controller = new AbortController();
-    runController.current = controller;
-    setStage("uploading");
-
-    const payload = createDemoExperience("legal", providerId, model);
-    setApiStages(payload.stages);
-    setModelCatalog(payload.availableModels);
-    for (let index = 0; index < payload.stages.length; index += 1) {
-      if (controller.signal.aborted) return;
-      setApiStageIndex(index);
-      setStage(index === 0 ? "uploading" : index === 1 ? "analyzing" : "flagged");
-      await wait(payload.stages[index].delayMs, controller.signal);
-    }
-    if (!controller.signal.aborted) setStage("card");
-  }
-
-  function selectProvider(id: (typeof PROVIDERS)[number]["id"]) {
-    const nextProvider = PROVIDERS.find((option) => option.id === id) ?? PROVIDERS[0];
-    setProviderId(nextProvider.id);
-    setModel(nextProvider.model);
-    resetReview();
-  }
-
-  function selectModel(nextModel: string) {
-    setModel(nextModel);
-    resetReview();
+    void client.send(LEGAL_PROMPT);
   }
 
   function selectRisk(id: RiskId) {
@@ -227,12 +150,12 @@ export default function LegalExperience() {
   }
 
   function toggleRedline() {
-    setStagedRisks((current) => current.includes(activeRisk.id)
-      ? current.filter((id) => id !== activeRisk.id)
-      : [...current, activeRisk.id]);
+    if (!activeRisk) return;
+    setStagedRisks((current) => current.includes(activeRisk.id) ? current.filter((id) => id !== activeRisk.id) : [...current, activeRisk.id]);
   }
 
   async function copyBrief() {
+    if (!activeRisk) return;
     const brief = `${activeRisk.title}\n${activeRisk.rationale}\nFallback: ${activeRisk.fallback}\nSource: ${activeRisk.citation}`;
     try {
       await navigator.clipboard.writeText(brief);
@@ -241,6 +164,26 @@ export default function LegalExperience() {
     }
     setCopied(true);
   }
+
+  const pickModel = (next: string) => {
+    client.configure({ model: next });
+    setModel(next);
+  };
+
+  const clause = (id: RiskId) => {
+    const finding = findingOf(id);
+    const block = CONTRACT_BLOCKS.find((b) => b.finding === id)!;
+    return finding
+      ? <Clause finding={finding} active={activeRisk?.id === id} staged={stagedRisks.includes(id)} enabled onSelect={() => selectRisk(id)} />
+      : <span>{block.text}</span>;
+  };
+  const para = (id: string) => {
+    const block = CONTRACT_BLOCKS.find((b) => b.id === id)!;
+    return <p data-block={block.id}><b>{block.label}</b> {block.finding ? clause(block.finding) : block.text}</p>;
+  };
+
+  const status = running ? (activity.label ?? "Counsel is answering") : error ? "Run failed" : findingsVisible ? "Review ready" : "No review has been run";
+  const lastTurn = turns.at(-1);
 
   return (
     <div className={styles.page}>
@@ -253,27 +196,25 @@ export default function LegalExperience() {
         </div>
         <div className={`${styles.matterField} ${styles.documentField}`}>
           <span>Document</span>
-          <strong>Vertex MSA (v2.3) · 2026-09-01</strong>
+          <strong>{CONTRACT.title} · {CONTRACT.effective}</strong>
+        </div>
+        <div className={styles.selectField}>
+          <span>Provider</span>
+          <strong title="The scripted transport stands in for the network; the adapter, runtime, tools and cards are the real ones.">Scripted (no key)</strong>
         </div>
         <label className={styles.selectField}>
-          <span>Provider</span>
-          <select value={providerId} onChange={(event) => selectProvider(event.target.value as (typeof PROVIDERS)[number]["id"])}>
-            {PROVIDERS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-          </select>
-        </label>
-        <label className={styles.selectField}>
           <span>Model</span>
-          <select value={model} onChange={(event) => selectModel(event.target.value)}>
-            {(modelCatalog[providerId] ?? [model]).map((option) => <option key={option} value={option}>{option}</option>)}
+          <select value={model} disabled={running} onChange={(event) => pickModel(event.target.value)}>
+            {EXPERIENCE_MODELS.map((option) => <option key={option} value={option}>{option}</option>)}
           </select>
         </label>
         <div className={styles.reviewFocus}>
           <span>Review focus</span>
           <strong>Risk &amp; negotiation</strong>
         </div>
-        <button type="button" className={styles.runButton} onClick={() => void runDemo()} disabled={isRunning}>
+        <button type="button" className={styles.runButton} onClick={runReview} disabled={running}>
           <Icon name="play" />
-          {isRunning ? "Reviewing…" : briefVisible ? "Run again" : "Run review"}
+          {running ? "Reviewing…" : findingsVisible ? "Run again" : "Run review"}
         </button>
       </header>
 
@@ -281,17 +222,17 @@ export default function LegalExperience() {
         <aside className={styles.findingsPane} aria-label="Contract findings">
           <header className={styles.paneHeader}>
             <h1>Findings</h1>
-            <span>{findingsVisible ? RISKS.length : 0}</span>
+            <span>{findings.length}</span>
           </header>
 
           {findingsVisible ? (
             <ol className={styles.findingList}>
-              {RISKS.map((risk, index) => (
+              {findings.map((risk, index) => (
                 <li key={risk.id}>
                   <button
                     type="button"
-                    className={risk.id === activeRiskId ? styles.findingActive : ""}
-                    aria-pressed={risk.id === activeRiskId}
+                    className={risk.id === activeRisk?.id ? styles.findingActive : ""}
+                    aria-pressed={risk.id === activeRisk?.id}
                     onClick={() => selectRisk(risk.id)}
                   >
                     <span className={styles.findingNumber}>{index + 1}</span>
@@ -310,11 +251,11 @@ export default function LegalExperience() {
           ) : (
             <div className={styles.emptyFindings}>
               <span className={styles.emptyDocument}><Icon name="page" /></span>
-              <strong>{isRunning ? STAGE_COPY[stage] : "No review has been run"}</strong>
-              <p>Run the local demo to locate negotiation risks in the agreement.</p>
+              <strong>{running ? status : "No review has been run"}</strong>
+              <p>Run the review to have the agent read the agreement and flag negotiation risks.</p>
             </div>
           )}
-          {findingsVisible ? <footer className={styles.findingsFooter}>3 findings</footer> : null}
+          {findingsVisible ? <footer className={styles.findingsFooter}>{findings.length} findings</footer> : null}
         </aside>
 
         <section className={styles.documentPane} aria-label="Source document">
@@ -324,6 +265,19 @@ export default function LegalExperience() {
               <span>Page 7</span>
               <span>of 12</span>
             </div>
+            <button
+              type="button"
+              className={styles.quoteButton}
+              disabled={!selection}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                if (!selection) return;
+                quote(selection.text, selection.from, selection.to);
+                window.getSelection()?.removeAllRanges();
+              }}
+            >
+              <Icon name="quote" /> Quote selection
+            </button>
             <div className={styles.zoomControls}>
               <button type="button" disabled aria-label="Zoom out"><Icon name="minus" /></button>
               <span>100%</span>
@@ -332,54 +286,56 @@ export default function LegalExperience() {
           </div>
 
           <div className={styles.documentCanvas} tabIndex={0} role="region" aria-label="Contract">
-            <article className={styles.paper} aria-label="Synthetic Vertex Master Services Agreement">
+            <article ref={paperRef} className={styles.paper} aria-label="Synthetic Vertex Master Services Agreement">
               <header className={styles.paperHeader}>
                 <span>Vertex Systems, Inc.</span>
                 <h2>Master Services Agreement</h2>
                 <p>Effective September 1, 2026</p>
               </header>
 
-              <p className={styles.recital}>This Master Services Agreement governs Customer&apos;s access to and use of the hosted software and related professional services described in an Order Form.</p>
+              <p className={styles.recital} data-block="recital">{CONTRACT_BLOCKS[0]!.text}</p>
 
               <section className={styles.contractSection}>
                 <h3><span>8.</span> Indemnification</h3>
-                <p><b>8.1 Vendor indemnity.</b> Vertex will defend Customer against a third-party claim alleging that the Services directly infringe a United States patent or copyright.</p>
-                <p><b>8.2 Customer indemnity.</b> <Clause risk={RISKS[1]} active={findingsVisible && activeRiskId === "indemnity"} staged={stagedRisks.includes("indemnity")} enabled={findingsVisible} onSelect={() => selectRisk("indemnity")} /></p>
+                {para("8.1")}
+                {para("8.2")}
               </section>
 
               <section className={styles.contractSection}>
                 <h3><span>10.</span> Limitation of Liability</h3>
-                <p><b>10.1 Aggregate liability.</b> <Clause risk={RISKS[0]} active={findingsVisible && activeRiskId === "liability"} staged={stagedRisks.includes("liability")} enabled={findingsVisible} onSelect={() => selectRisk("liability")} /></p>
-                <p><b>10.2 Excluded damages.</b> Neither party will be liable for lost profits or consequential damages, except for Customer obligations identified above.</p>
+                {para("10.1")}
+                {para("10.2")}
               </section>
 
               <section className={styles.contractSection}>
                 <h3><span>13.</span> Term and Renewal</h3>
-                <p><b>13.3 Renewal.</b> <Clause risk={RISKS[2]} active={findingsVisible && activeRiskId === "renewal"} staged={stagedRisks.includes("renewal")} enabled={findingsVisible} onSelect={() => selectRisk("renewal")} /></p>
+                {para("13.3")}
               </section>
 
               <footer className={styles.paperFooter}><span>Vertex Systems, Inc. · Confidential</span><span>7</span></footer>
             </article>
 
-            {stage === "uploading" ? (
+            {reading ? (
               <div className={styles.processingOverlay} aria-hidden="true">
                 <span className={styles.processingDocument}><Icon name="page" /></span>
-                <strong>Reading Vertex MSA</strong>
+                <strong>{activity.label ?? "Reading"}</strong>
                 <div><i /></div>
               </div>
             ) : null}
-            {stage === "analyzing" ? <div className={styles.scanLine} aria-hidden="true" /> : null}
+            {tracing ? <div className={styles.scanLine} aria-hidden="true" /> : null}
           </div>
         </section>
 
         <aside className={styles.briefPane} aria-label="Selected finding brief">
-          {briefVisible ? (
-            <>
-              <header className={styles.briefHeader}>
-                <span>Finding {RISKS.findIndex((risk) => risk.id === activeRisk.id) + 1} of {RISKS.length}</span>
-                <button type="button" className={styles.bookmarkButton} aria-label="Bookmark finding"><Icon name="bookmark" /></button>
-              </header>
-              <div className={styles.briefBody}>
+          {activeRisk ? (
+            <header className={styles.briefHeader}>
+              <span>Finding {findings.findIndex((risk) => risk.id === activeRisk.id) + 1} of {findings.length}</span>
+              <button type="button" className={styles.bookmarkButton} aria-label="Bookmark finding"><Icon name="bookmark" /></button>
+            </header>
+          ) : null}
+          <div className={styles.briefBody}>
+            {activeRisk ? (
+              <>
                 <div className={styles.briefTitle}>
                   <h2>{activeRisk.title}</h2>
                   <em className={activeRisk.severity === "High" ? styles.high : styles.medium}>{activeRisk.severity}</em>
@@ -388,61 +344,94 @@ export default function LegalExperience() {
 
                 <section className={styles.analysis}>
                   <h3>Issue</h3>
-                  <p><MockStreamText text={activeRisk.signal} active streamKey={`${apiStageIndex}-${activeRisk.id}-issue`} /></p>
+                  <p>{activeRisk.signal}</p>
                   <h3>Why it matters</h3>
-                  <p><MockStreamText text={activeRisk.rationale} active streamKey={`${apiStageIndex}-${activeRisk.id}-rationale`} /></p>
+                  <p>{activeRisk.rationale}</p>
                 </section>
 
                 <section className={styles.paperComparison}>
                   <h3>Current paper</h3>
                   <p className={styles.currentPaper}>{activeRisk.current}</p>
                   <h3>Counsel fallback</h3>
-                  <p className={styles.fallbackPaper}><MockStreamText text={activeRisk.fallback} active streamKey={`${apiStageIndex}-${activeRisk.id}-fallback`} speedMs={28} /></p>
+                  <p className={styles.fallbackPaper}>{activeRisk.fallback}</p>
                 </section>
 
                 <button
                   type="button"
                   className={styles.sourceLink}
-                  onClick={() => document.querySelector<HTMLElement>(`[aria-label^="${activeRisk.section}"]`)?.focus()}
+                  onClick={() => document.querySelector<HTMLElement>(`[aria-label*="${activeRisk.section}, "]`)?.focus()}
                 >
                   {activeRisk.citation}
                 </button>
+              </>
+            ) : running ? (
+              <div className={styles.briefLoading}>
+                <ThinkingState label={status} />
+                <CardSkeleton lines={4} delayMs={160} />
               </div>
-              <footer className={styles.briefActions}>
-                <button type="button" className={styles.redlineButton} onClick={toggleRedline}>
-                  {activeIsStaged ? "Remove from redline" : "Add to redline"}
-                </button>
-                <button type="button" className={styles.copyButton} onClick={() => void copyBrief()} aria-label="Copy brief">
-                  <Icon name="copy" />
-                  <span>{copied ? "Copied" : "Copy"}</span>
-                </button>
-              </footer>
-            </>
-          ) : (
-            <div className={styles.emptyBrief}>
-              {isRunning ? (
-                <div className={styles.briefLoading}>
-                  <ThinkingState label={STAGE_COPY[stage]} />
-                  <CardSkeleton lines={4} delayMs={160} />
-                </div>
-              ) : (
-                <>
-                  <span className={styles.emptyRule} />
-                  <h2>Selected brief</h2>
-                  <p>Run the review, then select a finding to inspect counsel analysis and stage a redline.</p>
-                </>
-              )}
-            </div>
-          )}
+            ) : (
+              <div className={styles.emptyBrief}>
+                <span className={styles.emptyRule} />
+                <h2>Selected brief</h2>
+                <p>Run the review, then select a finding to inspect counsel analysis and stage a redline. Quote any passage to ask about it.</p>
+              </div>
+            )}
+
+            {lastTurn?.reply ? (
+              <section className={styles.counselNote} aria-label="Counsel's answer" aria-live="polite">
+                <h3>Counsel</h3>
+                <p className={styles.counselAsked}>{lastTurn.quotes.length ? `“${lastTurn.quotes[0]!.text}” — ` : ""}{lastTurn.text}</p>
+                {lastTurn.reply.blocks.map((block, i) =>
+                  block.type === "text" ? (
+                    <p key={block.key} className={styles.counselText}>{block.text}{lastTurn.reply!.live && i === lastTurn.reply!.blocks.length - 1 ? <StreamCaret /> : null}</p>
+                  ) : (
+                    <div key={block.key} className={styles.counselCard}><ExperienceCard card={block.card} /></div>
+                  ),
+                )}
+              </section>
+            ) : null}
+            {error ? <p className={styles.counselError} role="alert">{errorText(error)}</p> : null}
+          </div>
+
+          {activeRisk ? (
+            <footer className={styles.briefActions}>
+              <button type="button" className={styles.redlineButton} onClick={toggleRedline}>
+                {activeIsStaged ? "Remove from redline" : "Add to redline"}
+              </button>
+              <button
+                type="button"
+                className={styles.copyButton}
+                onClick={() => {
+                  const i = CONTRACT_BLOCKS.findIndex((b) => b.finding === activeRisk.id);
+                  quote(activeRisk.current, i, i);
+                }}
+                aria-label="Quote this clause in a question"
+              >
+                <Icon name="quote" />
+                <span>Quote</span>
+              </button>
+              <button type="button" className={styles.copyButton} onClick={() => void copyBrief()} aria-label="Copy brief">
+                <Icon name="copy" />
+                <span>{copied ? "Copied" : "Copy"}</span>
+              </button>
+            </footer>
+          ) : null}
+
+          <Composer.Root className={styles.counselComposer}>
+            <Composer.Quotes />
+            <Composer.Input placeholder="Ask about a clause or a quote" />
+            <Composer.Send><Icon name="send" /><span className={styles.srOnly}>Ask counsel</span></Composer.Send>
+            <Composer.Stop>Stop</Composer.Stop>
+          </Composer.Root>
         </aside>
       </div>
 
       <footer className={styles.statusBar}>
         <div className={styles.runStatus} role="status" aria-live="polite">
-          <span>{briefVisible ? "Review ready" : apiError ?? currentApiStage?.label ?? STAGE_COPY[stage]}</span>
+          <span>{status}</span>
           {stagedRisks.length > 0 ? <b>{stagedRisks.length} redline{stagedRisks.length > 1 ? "s" : ""} staged</b> : null}
         </div>
-        <div className={styles.runDock}><FrameworkXray trace={trace} /></div>
+        <div className={styles.runDock}><FrameworkXray inspection={inspection} /></div>
       </footer>
     </div>
   );

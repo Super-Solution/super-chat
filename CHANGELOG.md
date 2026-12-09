@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **The proxy handler can bound the wait for a provider's answer** (`@supersolutions/super-chat-server`). `createProxyHandler({ upstreamTimeoutMs })` aborts the upstream call when no response headers arrive in time and answers `504` with the usual `{ "error": { "message" } }` body; `onRequest` sees `status: 504`. The timer stops when headers arrive, so a long stream is never cut. It is off by default; a value that is not a positive finite number, or is above 2147483647 ms (the most `setTimeout` honours), throws a `RangeError` when the handler is created. The server README now says that rate limiting and quota belong in `authorize`, which runs before anything is forwarded and can return a `429`.
+- **`defineCardKind(def)` and `CardKindInput`** (`@supersolutions/super-chat-core`). A custom card kind's `validate` now also enforces the types its `schema` declares, after the kind's own `validate` (whose error wins), so `rows: [null]` comes back to the model as a fixable error instead of reaching a renderer. `validate` may be left out when the schema's types are the whole check. Every built-in kind is defined with it; `installChatPlugin` wraps plugin kinds with it (`@supersolutions/super-chat-plugin`), and a kind already defined is not checked twice.
+- **A missing renderer is named when the provider mounts, not when the card first arrives** (`@supersolutions/super-chat-ui`). In development, `CardRendererProvider` warns once per kind about registered card kinds that have no renderer. Production builds say nothing.
+- **Custom and plugin cards on React Native** (`@supersolutions/super-chat-react-native`). `CardRegistryProvider` and `CardHost` take `cards`, the registry the kinds were registered in (defaulting to the agent client's), so a non-built-in kind's validator and `interactive` flag apply as on the web.
+- **`useComposer()` and composer primitives** (`@supersolutions/super-chat-ui`). `ComposerRoot`, `ComposerInput`, `ComposerSuggest`, `ComposerClips`, `ComposerQuotes`, `ComposerRejected`, `ComposerAttachments`, `ComposerAttachButton`, `ComposerTokenCount`, `ComposerSend`, `ComposerStop`, `ComposerModelPicker` and `ComposerToggles` (also as `Composer.Root` and so on) let a host arrange its own composer and keep the IME, menu, Esc, recall, file and send rules; `useComposer()` gives the same with no markup. `<Composer/>` is those primitives in the default arrangement, with identical markup. New options: `value` / `onValueChange` to own the text, `quoteBus` / `clipBus` to read buses other than the providers above. See `docs/guide/ui.md`.
+
+### Changed
+
+- **The plugin and router packages pin `@supersolutions/super-protocol` 0.6.0** (`@supersolutions/super-chat-plugin`, `-router`), the version the React Native package already pins, so the lockfile holds one copy. Consumers get the new pin with the next release.
+- **The playground experiences are agents** (apps only). Counsel, Milo and SupWallet each run a real `AgentClient` (adapter, runtime, skill, tools, card registry, context builder) on the scripted transport, and what the page shows is what the run produced. SupWallet's proposal is a registered interactive `supwallet-action` card: the run waits for the confirmation, and confirming replaces the card with its receipt. Milo's moments are a `milo-moment` card kind. Counsel has a composer that quotes from the document. Milo and SupWallet use `useComposer`. **Inspect run** reads skill, tools, cards, provider, model, token use and timing from the run's events and metering. The scripted transport estimates usage from the request it was sent, and a script can read the user's message. The provider selector is a fixed "Scripted (no key)" label. SupWallet restores its last thread from `localStorage`.
+
+### Removed
+
+- **The playground's `/api/demo/[experience]` route** (apps only). The experiences run in the page through their own agents and no longer call it.
+
 ## 0.7.1
 
 ### Added

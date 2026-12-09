@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Card } from "@supersolutions/super-chat-core";
 import { ConfirmCardView } from "./cards/Interactive.js";
-import { CardBoundary, CardRenderer, CardRendererProvider } from "./renderer-registry.js";
+import { CardBoundary, CardRenderer, CardRendererProvider, warnUnrenderedKinds } from "./renderer-registry.js";
 
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
@@ -35,6 +35,51 @@ describe("cards a reader cannot use", () => {
     expect(text(renderToStaticMarkup(<>{boundary.render()}</>))).toBe("“Quarterly revenue” couldn’t load.");
     expect(log.mock.calls[0]![0]).toBe('[super-chat] The "table" card failed to render.');
     log.mockRestore();
+  });
+});
+
+describe("registered kinds with no renderer", () => {
+  const kinds = (...names: string[]) => ({ list: () => names.map((kind) => ({ kind })) as never });
+
+  it("names every kind missing a renderer in one development warning, once", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const registry = kinds("dev.rendered", "dev.missing-a", "dev.missing-b");
+    const renderers = { "dev.rendered": () => null };
+    expect(warnUnrenderedKinds(registry, renderers)).toEqual(["dev.missing-a", "dev.missing-b"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toMatch(/^\[super-chat\] No renderer is registered for card kinds "dev\.missing-a", "dev\.missing-b"\./);
+    // A second provider, or the same one remounted, says nothing new.
+    expect(warnUnrenderedKinds(registry, renderers)).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("dedupes per registry, so one registry does not silence another", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(warnUnrenderedKinds(kinds("shared.kind"), {})).toEqual(["shared.kind"]);
+    expect(warnUnrenderedKinds(kinds("shared.kind"), {})).toEqual(["shared.kind"]);
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  it("is silent when every kind has a renderer, and in production", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(warnUnrenderedKinds(kinds("prod.a"), { "prod.a": () => null })).toEqual([]);
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      expect(warnUnrenderedKinds(kinds("prod.missing"), {})).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("does not warn while rendering on the server: the check runs when the provider mounts", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    renderToStaticMarkup(<CardRendererProvider renderers={{}}><p /></CardRendererProvider>);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 

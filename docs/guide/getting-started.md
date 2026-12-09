@@ -184,6 +184,27 @@ export default function Chat() {
 card kind the model can emit has somewhere to render. Pass `BUILTIN_RENDERERS`
 and override individual kinds by key — see [`cards/index.ts`](../../packages/bindings/react-ui/src/cards/index.ts).
 
+A card kind of your own takes both halves too: a definition in the registry and a renderer under the same key.
+Write the definition with `defineCardKind`, so its `validate` also enforces the types its `schema` declares (your
+own `validate` runs first and its error wins; leave it out when the types are the whole check). A spec of the
+wrong shape then goes back to the model as an error it can fix instead of reaching a renderer that cannot draw it.
+
+```ts
+import { defineCardKind } from "@supersolutions/super-chat-core";
+
+cards.register(defineCardKind({
+  kind: "ticket",
+  summary: "One item with a status and an owner",   // what the model reads when choosing: no domain nouns
+  schema: { type: "object", properties: { title: { type: "string" }, status: { type: "string" } } },
+  // Types come from the schema. Required fields, enums and lengths are your own validate's job:
+  validate: (spec) => (spec as { title?: unknown }).title ? { ok: true } : { ok: false, error: "ticket.title is required." },
+}));
+// <CardRendererProvider renderers={{ ...BUILTIN_RENDERERS, ticket: TicketCard }}>
+```
+
+In development, `CardRendererProvider` warns once in the console for each registered kind that has no renderer, so
+a missing one shows up when the page mounts rather than when the model first sends that card.
+
 ### Run settings
 
 `AgentClient` takes the whole `RunConfig` of `runAgent` (the same fields reach the model whether a host calls the client or the loop directly), so a React host gets no less control than a server. Beyond the required `provider`, `model`, `contextBuilder`, `tools` and `toolResolution`:

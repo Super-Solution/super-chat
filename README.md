@@ -16,9 +16,12 @@ import "@supersolutions/super-chat-ui/styles.css";
 
 `core` is isomorphic and depends on neither React nor an LLM SDK — a server,
 CLI or worker installs it alone. The packages are layered and only depend
-downward: `core` ← `client` / `server` / `ui-core` ← `react` ← `ui`. Install
-only the layers you need (for example `core` + `server` for a headless proxy,
-or `core` + `client` for a non-React front end). See [docs/PACKAGES.md](docs/PACKAGES.md).
+downward: `core` ← `client` / `server` / `ui-core` ← `react` ← `ui`, with
+`react-native` on top of `react` (and `ui`'s platform-neutral Mobile Agent
+entries), and the `router` and `plugin`
+integrations on `core` (the plugin host also on `ui`). Install only the layers
+you need (for example `core` + `server` for a headless proxy, or `core` +
+`client` for a non-React front end). See [docs/PACKAGES.md](docs/PACKAGES.md).
 
 | package | what it is |
 | --- | --- |
@@ -30,7 +33,8 @@ or `core` + `client` for a non-React front end). See [docs/PACKAGES.md](docs/PAC
 | [`@supersolutions/super-chat-plugin`](packages/integrations/plugin/README.md) | installs a `ChatPlugin` (editor, chart, ...) into the card registry and renders its cards |
 | [`@supersolutions/super-protocol`](https://github.com/Super-Solution/super-protocol) | Apache contract layer shared with the other Super libs: plugin manifest, gateway, editor and chart cards |
 | [`@supersolutions/super-chat-react`](packages/bindings/react/README.md) | React bindings over `client`: hooks, thread state, card actions |
-| [`@supersolutions/super-chat-ui`](packages/bindings/react-ui/README.md) | card renderers, chat primitives, context inspector, portable Mobile Agent assets |
+| [`@supersolutions/super-chat-ui`](packages/bindings/react-ui/README.md) | card renderers, chat primitives, composer primitives and `useComposer`, context inspector, portable Mobile Agent assets |
+| [`@supersolutions/super-chat-react-native`](packages/bindings/react-native/README.md) | native React binding for iOS and Android — virtualized thread, composer, native card host |
 | [`apps/playground`](apps/playground/README.md) | Three product-shaped agent experiences plus inspectable dev panels, **no API key needed** |
 
 **Try it without a key first.** The playground runs the real adapter, runtime,
@@ -39,15 +43,19 @@ at is the framework, not a mock of it. See [Run it](#run-it).
 
 The landing page proves the same runtime through three deliberately different
 products: a legal document workspace, an expressive companion, and SupWallet's
-simulated DeFi operations. Each demo can reveal the skill, tools, card, provider,
-token use and timing behind its run.
+simulated DeFi operations. Each is its own agent — a real `AgentClient` with a
+skill, tools and a card registry — running on the scripted transport, so the
+model's replies are scripted while the runtime around them is real. Each can
+reveal the skill, tools, cards, provider, model, token use and timing behind
+its run, read from the run's events and metering; the token counts are
+estimates the scripted transport makes from the request.
 
 ## Playground experiences
 
 ### Counsel Workspace
 
-Document review with clause-level findings, counsel analysis, and staged
-redlines.
+Document review with clause-level findings from the agent's tools, counsel
+analysis, quoting from the document, and staged redlines.
 
 ![Counsel Workspace reviewing a master services agreement](docs/assets/playground-counsel.png)
 
@@ -60,8 +68,9 @@ look or behave like a generic chat surface.
 
 ### SupWallet
 
-A professional DeFi workspace where the agent can explain, simulate, confirm,
-and execute portfolio operations through validated cards.
+A professional DeFi workspace where the agent explains and simulates portfolio
+operations and proposes one as an interactive card: the run waits for your
+confirmation, and the confirmed card becomes the receipt.
 
 ![SupWallet agent preparing a lending operation](docs/assets/playground-supwallet.png)
 
@@ -70,7 +79,9 @@ and execute portfolio operations through validated cards.
 | | |
 | --- | --- |
 | [docs/guide](docs/guide/README.md) | How to build with it — install, proxy route, first turn, context assembly, language, Markdown, citations |
+| [docs/PACKAGES.md](docs/PACKAGES.md) | The packages, their layers and where each folder lives |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Changing superchat itself: load-bearing decisions, and what will bite you |
+| [AGENTS.md](AGENTS.md) | Short orientation for coding agents working in this repo |
 | [docs/UI-SPEC.md](docs/UI-SPEC.md) | Design tokens, breakpoints, theming — the spec `packages/bindings/react-ui` implements |
 | [packages/bindings/react-ui/MOBILE-AGENT.md](packages/bindings/react-ui/MOBILE-AGENT.md) | Native port contract — RN layout, loading states, actions and Orb motion assets |
 
@@ -226,6 +237,9 @@ Three rules the design enforces:
 1. **Validator and renderer register together.** A test asserts core's
    `BUILTIN_CARDS` and ui's `BUILTIN_RENDERERS` match exactly, so a card cannot
    validate with nowhere to render. Unknown kinds render a *visible* fallback.
+   For your own kinds, `defineCardKind` makes the validator also enforce the
+   types the schema declares, and in development `CardRendererProvider` warns
+   once about any registered kind that has no renderer.
 2. **Interactive cards never collapse.** A hidden confirm dialog is an
    unanswerable question, and the run just looks hung.
 3. **Cards carry an `expired` state.** Trimmed from persisted history, a card says
@@ -330,6 +344,12 @@ export const POST = createProxyHandler({
 
 Verified in tests: unlisted paths 403, `..` traversal 403, client-supplied
 `Authorization` headers ignored.
+
+The handler does no rate limiting or quota accounting itself; that belongs in
+`authorize`, which runs before anything is forwarded and can return a `429`.
+`upstreamTimeoutMs` (off by default) answers `504` when the provider sends no
+response headers in time, and never cuts a stream that has started. See the
+[server README](backends/typescript/server/README.md#limits).
 
 ### Provider profiles: official and compatible endpoints
 
@@ -442,9 +462,9 @@ the real adapter, runtime, tools and context builder do the actual work.
 | panel | what it shows |
 | --- | --- |
 | `/` | Product gallery — three domain agents on one runtime |
-| `/experiences/legal` | Counsel Workspace — clause highlights, citations and an editable legal brief |
-| `/experiences/companion` | Milo — a memory-aware companion with generated keepsakes and effects |
-| `/experiences/defi` | SupWallet — simulated portfolio analysis and execution through agent cards |
+| `/experiences/legal` | Counsel Workspace — clause findings from the agent's tools, citations, quoting and redlines |
+| `/experiences/companion` | Milo — a memory-aware companion whose moments are a registered card kind |
+| `/experiences/defi` | SupWallet — simulated portfolio operations through an interactive card that waits for confirmation and becomes the receipt |
 | `/cards` | All 23 card kinds, each beside the spec that produced it |
 | `/agent-ui` | The chrome around a turn: thinking, orbs, code, to-dos, composer |
 | `/skills` | Live match scoring, and the context a query assembles |
@@ -454,9 +474,13 @@ the real adapter, runtime, tools and context builder do the actual work.
 | `/documents` | The previewer, quoting, and the edit refusals — driven by hand |
 | `/run` | A live turn with the raw event stream and context trace beside it |
 
-The experience flows use synthetic data and expose an **Inspect run** drawer for
-their shared skills, tools, cards and metering. The x402 view is explicitly a
-protocol preview: it opens no wallet and settles no payment. The lower-level
+Each experience is a real `AgentClient` on the scripted transport, with
+synthetic data. Its **Inspect run** drawer reads the skill, tools, cards,
+provider, model, token use and timing back from the run's events and metering
+records. The provider is always the scripted one (a model choice only changes
+the model name the adapter sends), and the token counts are estimates the
+scripted transport makes from the request it was sent. The x402 view is
+explicitly a protocol preview: it opens no wallet and settles no payment. The lower-level
 demo agent still covers **contract review, marketing analytics and market data**
 through one registry; watch `/run` and note that a legal question exposes only
 the legal tools.
@@ -505,7 +529,9 @@ product-shaped playground experiences backed by the same runtime. The transcript
 UI is accessible (a labelled live log, forced-colours styles), keeps text
 selectable while an answer streams, renders the Markdown models write with
 slots for a highlighter and a typesetter, speaks a table of labels (English and
-a zh-TW preset), points citations into a citations card, and costs a consumer
+a zh-TW preset), points citations into a citations card, lets a host lay out
+its own composer from primitives or the `useComposer` hook without losing the
+input rules, and costs a consumer
 only what it imports (a size budget in `pnpm verify`). See
 [Make the transcript yours](docs/guide/ui.md).
 

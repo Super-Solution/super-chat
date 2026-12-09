@@ -13,6 +13,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentType,
   type CSSProperties,
@@ -75,6 +76,62 @@ export type CardRendererMap = Record<string, ComponentType<CardRendererProps<nev
 
 const RendererContext = /* @__PURE__ */ createContext<CardRendererMap>({});
 
+// Bundlers replace `process.env.NODE_ENV`; unbundled in a browser there is no `process`, and that counts as production.
+declare const process: { env: { NODE_ENV?: string } };
+const isDev = (): boolean => {
+  try {
+    return process.env.NODE_ENV !== "production";
+  } catch {
+    return false;
+  }
+};
+
+/** Kinds already warned about, per registry, so a provider that remounts (or several) says it once without one registry silencing another. */
+const warnedUnrendered = /* @__PURE__ */ new WeakMap<object, Set<string>>();
+
+/**
+ * In development, warns once per kind about registered kinds with no renderer. Returns the kinds it warned about.
+ * Exported for tests; `CardRendererProvider` calls it when it mounts.
+ */
+export function warnUnrenderedKinds(registry: Pick<CardRegistry, "list">, renderers: CardRendererMap): string[] {
+  if (!isDev()) return [];
+  let warned = warnedUnrendered.get(registry);
+  if (!warned) warnedUnrendered.set(registry, (warned = new Set()));
+  const seen = warned;
+  const missing = registry
+    .list()
+    .map((k) => k.kind)
+    .filter((kind) => !Object.hasOwn(renderers, kind) && !seen.has(kind));
+  if (!missing.length) return missing;
+  for (const kind of missing) seen.add(kind);
+  console.warn(
+    `[super-chat] No renderer is registered for card kind${missing.length > 1 ? "s" : ""} ${missing.map((k) => `"${k}"`).join(", ")}. ` +
+      "The model can send these cards and they would show as a fallback. Register renderers with CardRendererProvider.",
+  );
+  return missing;
+}
+
+/**
+ * Names the registered kinds this provider has no renderer for when it mounts: a missing renderer otherwise shows up
+ * only when the model first sends that card. Nested providers add to one another, so only the innermost one in a
+ * branch checks; an outer one would report kinds its child supplies.
+ */
+function useUnrenderedKindsWarning(renderers: CardRendererMap, registry: CardRegistry, nested: { current: number } | null) {
+  // How many providers below are mounted. A count, undone on unmount, so a child that goes away hands the check back.
+  const own = useRef(0);
+  useEffect(() => {
+    // Effects run child first: by now any provider below has marked this one.
+    if (nested) nested.current++;
+    if (own.current === 0) warnUnrenderedKinds(registry, renderers);
+    return () => {
+      if (nested) nested.current--;
+    };
+  }, [renderers, registry, nested]);
+  return own;
+}
+
+const NestedProviderContext = /* @__PURE__ */ createContext<{ current: number } | null>(null);
+
 export function CardRendererProvider({
   renderers,
   registry,
@@ -86,8 +143,14 @@ export function CardRendererProvider({
   children: ReactNode;
 }) {
   const inherited = useContext(RendererContext);
+  const inheritedRegistry = useCardRegistry();
   const value = useMemo(() => ({ ...inherited, ...renderers }), [inherited, renderers]);
-  const tree = <RendererContext.Provider value={value}>{children}</RendererContext.Provider>;
+  const marker = useUnrenderedKindsWarning(value, registry ?? inheritedRegistry, useContext(NestedProviderContext));
+  const tree = (
+    <NestedProviderContext.Provider value={marker}>
+      <RendererContext.Provider value={value}>{children}</RendererContext.Provider>
+    </NestedProviderContext.Provider>
+  );
   return registry ? <CardRegistryContext.Provider value={registry}>{tree}</CardRegistryContext.Provider> : tree;
 }
 

@@ -259,8 +259,8 @@ importers:
         specifier: workspace:*
         version: link:../../bindings/react-ui
       '@supersolutions/super-protocol':
-        specifier: 0.4.2
-        version: 0.4.2
+        specifier: 0.6.0
+        version: 0.6.0
     devDependencies:
       '@types/react':
         specifier: ^19.0.2
@@ -287,8 +287,8 @@ importers:
         specifier: workspace:*
         version: link:../../core
       '@supersolutions/super-protocol':
-        specifier: 0.4.2
-        version: 0.4.2
+        specifier: 0.6.0
+        version: 0.6.0
     devDependencies:
       tsup:
         specifier: ^8.3.5
@@ -1104,10 +1104,6 @@ packages:
 
   '@sinclair/typebox@0.27.12':
     resolution: {integrity: sha512-hhyNJ+nbR6ZR7pToHvllEFun9TL0sbL+tk/ON75lo+Xas054uez98qRbsuNt7MBCyZKK4+8Yli/OAGZhmfBZ/g==}
-
-  '@supersolutions/super-protocol@0.4.2':
-    resolution: {integrity: sha512-AfpbLjjfjCVPIFC0GWsXa44GpuuCgKtnPaIhl57QUf1hdCjJuwhCSVL0A68Dgkb91Q87Fx7u2sco6CB34rm9Sg==}
-    engines: {node: '>=20'}
 
   '@supersolutions/super-protocol@0.6.0':
     resolution: {integrity: sha512-P+DAOuaRgrEDFmjCCVrzBvu52oEwxVFXT/zRz4turTbzgrk1ljsUc84ZnEiKxiFM/zcTQf0NI80UIWhxxkUzdQ==}
@@ -2791,8 +2787,6 @@ snapshots:
     optional: true
 
   '@sinclair/typebox@0.27.12': {}
-
-  '@supersolutions/super-protocol@0.4.2': {}
 
   '@supersolutions/super-protocol@0.6.0': {}
 

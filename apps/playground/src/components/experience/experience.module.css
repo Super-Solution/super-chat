@@ -70,6 +70,7 @@
 .receiptTitle span { color: #8d97a8; font: 11px var(--sc-mono); }
 .meterGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 12px; }
 .meterGrid span { color: #a1aaba; font-size: 11px; }
+.meterNote { margin: 10px 0 0; color: #8d97a8; font-size: 11px; line-height: 1.45; }
 .meterGrid b { display: block; margin-bottom: 3px; color: #f1f3f7; font: 13px var(--sc-mono); font-variant-numeric: tabular-nums; }
 
 .paymentPreview { margin-top: 12px; border-top: 1px solid rgb(255 255 255 / 0.1); }
@@ -84,7 +85,6 @@
 .paymentPreview p { margin: 0; color: #8d97a8; font-size: 11px; }
 .extension { margin-top: 12px; border-top: 1px solid rgb(255 255 255 / 0.1); }
 
-.mockStream { display: inline; }
 .srOnly {
   position: absolute;
   width: 1px;

@@ -1,4 +1,4 @@
-import { approvalCard, type CardRegistry, type ToolDefinition, type ToolExecutionContext, type ToolRegistry, type ToolResult, type ToolSide } from "@supersolutions/super-chat-core";
+import { approvalCard, defineCardKind, type CardRegistry, type ToolDefinition, type ToolExecutionContext, type ToolRegistry, type ToolResult, type ToolSide } from "@supersolutions/super-chat-core";
 import { PLUGIN_TOOL_PRESETS, panelCardKinds, pluginToolAuthority as declaredAuthority, validateChatPlugin, type ChatPlugin, type Issue, type PluginTool, type PluginToolAuthority } from "@supersolutions/super-protocol";
 
 /**
@@ -104,7 +104,7 @@ function toToolDefinition(tool: DeclaredPluginTool, authority: PluginToolAuthori
  */
 export function installChatPlugin(registry: CardRegistry, plugin: ChatPlugin, options: InstallChatPluginOptions = {}): PluginInstallReport {
   // A plugin is untrusted input: a list that is not a list, or an entry that is not an object, must not throw a
-  // TypeError out of the validator (`validateChatPlugin` in super-protocol 0.4.1 did; 0.4.2 does not, and this stays as a first line of defence). The lists are checked first; what the validator
+  // TypeError out of the validator (`validateChatPlugin` in super-protocol 0.4.1 did; 0.4.2 and the pinned 0.6.0 do not, and this stays as a first line of defence). The lists are checked first; what the validator
   // sees has only objects in it, and a tool entry that is not an object is refused below like any other bad tool.
   const name = (plugin as { manifest?: { name?: unknown } } | null)?.manifest?.name;
   const pluginName = typeof name === "string" ? name : "(unknown)";
@@ -157,7 +157,9 @@ export function installChatPlugin(registry: CardRegistry, plugin: ChatPlugin, op
   }
   if (issues.length) throw new PluginInstallError(pluginName, issues);
 
-  for (const def of plugin.cardKinds ?? []) registry.register(def);
+  // The schema's types are enforced as for a built-in kind: a plugin validator that reads only the fields it names
+  // would otherwise let `rows: [null]` through to the plugin's mount instead of back to the model.
+  for (const def of plugin.cardKinds ?? []) registry.register(defineCardKind(def));
   for (const { tool, authority } of accepted) options.tools!.register(toToolDefinition(tool, authority), PLUGIN_TOOL_PRESETS[authority]);
 
   return {

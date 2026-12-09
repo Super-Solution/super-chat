@@ -1,18 +1,16 @@
 # Handoff
 
-## Release checkpoint (2026-11-07)
+## Release checkpoint (updated 2026-12-08)
 
-The repository history and package versions were reset. The manifests carry
-**0.1.0** for `@supersolutions/super-chat-{core,react,ui}`, licensed
-Apache-2.0 with SUPER SOLUTION LABS INC as copyright holder. Earlier versions
-(under `@super-solution/*` or the former `@zzyzxlabs/*` scope) are superseded.
-Releases are cut with the manual **Publish npm packages** workflow; see
-[`NPM-PUBLISHING.md`](NPM-PUBLISHING.md). Nothing from this reset has been
-published until that workflow is run.
+All nine public packages, `@supersolutions/super-chat-{core,client,server,ui-core,router,react,ui,plugin,react-native}`,
+are on npm at **0.7.1** (Apache-2.0, SUPER SOLUTION LABS INC as copyright holder). Earlier versions under
+`@super-solution/*` or the former `@zzyzxlabs/*` scope are superseded. Releases are cut with the manual
+**Publish npm packages** workflow; see [`NPM-PUBLISHING.md`](NPM-PUBLISHING.md). What has landed since 0.7.1
+is under `## Unreleased` in [`CHANGELOG.md`](../CHANGELOG.md) and reaches consumers only with the next release.
 
-The notes below were written before the reset and describe the code, which is
-unchanged. Version numbers and downstream-consumer remarks in them refer to the
-old line.
+The notes from "Written 2026-08-04" on predate the version reset of 2026-11-07. They describe the code
+accurately unless a later note says otherwise; version numbers and downstream-consumer remarks in them refer
+to the old line.
 
 Written 2026-08-04, at the end of the session that built this. For whoever picks
 it up next — probably a future me with no memory of any of it.
@@ -25,23 +23,36 @@ what you need to know to *change it safely*.
 ## Orientation, in 60 seconds
 
 ```
-packages/core     the whole engine. isomorphic, no React, no LLM SDK.
-packages/bindings/react    hooks over an AgentClient store. thin.
-packages/bindings/react-ui       card renderers + chat primitives + context inspector.
-apps/playground   Next.js dev panels. runs with NO API key.
+packages/core                    the whole engine. isomorphic, no React, no LLM SDK.
+packages/client                  AgentClient and its store: threads, run control. no React.
+packages/ui-core                 headless UI logic: markdown, formatting, export. no React, no DOM.
+backends/typescript/server       createProxyHandler, the allowlisting proxy route.
+packages/bindings/react          hooks over an AgentClient store. thin.
+packages/bindings/react-ui       card renderers, chat and composer primitives, context inspector.
+packages/bindings/react-native   native thread, composer and card host.
+packages/integrations/router     Super Router / InferenceGateway provider.
+packages/integrations/plugin     installs a ChatPlugin's tools and card kinds.
+apps/playground                  Next.js experiences and dev panels. runs with NO API key.
+apps/site                        the project site.
 ```
+
+Nine public packages; [`PACKAGES.md`](PACKAGES.md) has the layers and `scripts/check-architecture.mjs` enforces them.
 
 ```bash
 pnpm install && pnpm build && pnpm dev     # → http://localhost:3210
-pnpm test                                  # ~1,090 tests, ~30s
-pnpm test:rwd                              # ~250 browser checks, 4 viewports
+pnpm verify                                # architecture, build, size, typecheck, tests
+pnpm test                                  # ~1,400 vitest tests in ~110 files, under a minute
+pnpm test:rwd                              # ~280 Playwright checks: 7 spec files × 4 viewports
 ```
 
-The playground is **not a product**. It is one panel per capability, aimed at a
-developer evaluating the framework: `/cards` `/agent-ui` `/skills` `/tools`
-`/requests` `/app-state` `/documents` `/run`. That framing was an explicit
-instruction — don't quietly turn it back into an app. A new capability gets a
-panel; it does not get a feature in an app that happens to live here.
+The playground has two halves. The gallery at `/` leads to three product-shaped
+**experiences** (`/experiences/legal`, `/experiences/companion`,
+`/experiences/defi`), each its own agent on the scripted transport, which show
+the runtime doing a whole job. The **dev panels** (`/cards` `/agent-ui`
+`/skills` `/tools` `/requests` `/app-state` `/documents` `/run` and others) are
+one panel per capability, aimed at a developer evaluating the framework. An
+earlier instruction kept the playground to panels only; the experiences were
+added later, so the panels remain the place a single capability is shown.
 
 **Naming**: the framework is **superchat**, matching the repo — CSS prefix
 `sc-`, storage keys `superchat:*`. Keep both consistent when you add a surface:
@@ -54,15 +65,14 @@ under the supersolutions org. `apps/playground` stays `@superchat/playground`: i
 superchat everywhere else (README, CSS prefix, storage keys) — only the
 registry-facing package names carry the scope.
 
-**Publish with `pnpm`, never `npm`.** `react` and `ui` depend on `core` through
-`workspace:*`, and it is *pnpm* that rewrites that to a real version at pack
-time. `npm publish` ships the literal `workspace:*` and every install of those
-two packages fails. `pnpm -r publish` also walks the workspace in dependency
-order and skips `private: true`, so it is the only command that needs to exist:
-
-```bash
-pnpm -r publish --access public
-```
+**Pack with `pnpm`, never `npm publish` a package folder.** The packages depend
+on each other through `workspace:*`, and it is *pnpm* that rewrites that to a
+real version at pack time. `npm publish` run in a package folder ships the
+literal `workspace:*` and every install of that package fails. Releases go
+through the manual **Publish npm packages** workflow, which builds once, runs
+`pnpm pack` for each package and publishes those tarballs in dependency order
+(see [`NPM-PUBLISHING.md`](NPM-PUBLISHING.md)). Do not publish from a working
+copy.
 
 ---
 
@@ -119,7 +129,12 @@ the page still renders perfectly while every anchor is wrong.
 `packages/bindings/react-ui/src/cards/registry-sync.test.ts`. This exists because the reference
 implementation kept them in two hand-maintained lists and a card that had a
 parser but no render branch silently degraded to a "ran ✓" chip in production.
-Adding a kind means editing both; the test will tell you if you forgot.
+Adding a kind means editing both; the test will tell you if you forgot. Kinds
+outside the built-ins have no such test, so two softer guards cover them:
+`defineCardKind` (core) makes a kind's `validate` also enforce its schema's
+types — every built-in uses it and `installChatPlugin` wraps plugin kinds with
+it — and `CardRendererProvider` warns once in development about a registered
+kind with no renderer.
 
 ---
 
@@ -191,7 +206,8 @@ has a regression test now; the test names spell out the failure.
 - **Typecheck order matters.** `packages/bindings/react` and `packages/bindings/react-ui` resolve
   `@supersolutions/super-chat-core` through its built `dist`, so build core before typechecking
   them. `pnpm -r typecheck` after `pnpm build` is the safe order.
-- **G: is slow.** Scope searches; avoid unscoped recursive `find`/`du` here.
+- **Some checkouts live on slow drives.** Scope searches; avoid unscoped
+  recursive `find`/`du` over the repo (and its `node_modules`).
 - **Still nobody has looked at these panels with human eyes.** A headless
   browser now drives them at 360/390/768/1280 and asserts that nothing overflows,
   that a message can be sent, and that touch targets are big enough — which
@@ -268,8 +284,10 @@ knowing before touching the stylesheet:
   wrapper, or those cards keep desktop padding at any width. Card internals
   are fine either way.
 
-`pnpm test:rwd` runs the browser layer (140 checks across 360/390/768/1280 —
-the last a desktop regression guard, not a tier). It
+`pnpm test:rwd` runs the browser layer: every spec in `tests/` across
+360/390/768/1280 (the last a desktop regression guard, not a tier), about 280
+checks in all, of which `rwd.spec.ts` itself is about 80
+(`pnpm exec playwright test --list` gives the current count). It
 needs Chromium; see the note in `playwright.config.ts` about pointing at a
 preinstalled binary.
 
@@ -333,6 +351,32 @@ before touching it:
 - **Turn order depends on `callId` on the artifact part.** Its absence is what marks
   a thread saved before order existed, and those keep the old layout.
 
+**The composer split and the experience agents landed after that** (unreleased
+at the time of writing; see `CHANGELOG.md`). `<Composer/>` is now the
+primitives in `composer.tsx` in their default arrangement, with identical
+markup, and Counsel, Milo and SupWallet each run a real `AgentClient`
+(`apps/playground/src/agent/experiences/`). Things that will surprise you:
+
+- **SupWallet puts the card's id into the card's answer.** When an interactive
+  card is answered, the runtime hands the model only the answer value as
+  `visualize`'s result, not the card. The execution tool has to replace that
+  exact card with its receipt, so the `supwallet-action` card answers
+  `{ confirmed: true, cardId }` and the model passes the id on.
+- **A reload during a run brings back only the user's message.** The client
+  saves the assistant's reply when the run ends, so a page left mid-run has a
+  saved turn with no reply. SupWallet says so ("interrupted before SupWallet
+  answered") instead of showing an empty turn.
+- **The kit's `CardRenderer` draws its own generic expired line before a custom
+  renderer is reached.** A custom kind that wants its own expired look (as
+  SupWallet's does) has to check `card.expired` itself, outside the kit's
+  renderer.
+- **Two Playwright checks fail on Windows independently of this work**; both
+  fail the same way on 0.7.1 (`345c9af`). `tests/thread.spec.ts:140` (table
+  copy as TSV) reads the clipboard with CRLF line ends, so the first line keeps
+  a trailing `\r`; `tests/selection.spec.ts:125` fails intermittently at
+  `phone-360` (the clip never reaches the composer). Don't chase them as
+  regressions of the composer split.
+
 What is genuinely open:
 
 1. **A third provider (Gemini).** Two adapters proved the normalized content
@@ -349,8 +393,11 @@ What is genuinely open:
 
 
 Deliberately *not* done, and worth leaving alone unless asked: multi-agent
-orchestration, a plugin system, and any kind of visual builder. The framework's
-value is that it is a library with sharp edges in the right places.
+orchestration and any kind of visual builder. The framework's value is that it
+is a library with sharp edges in the right places. (This list once also named a
+plugin system. One has since been built on the shared `super-protocol`
+contract: `packages/integrations/plugin` installs a `ChatPlugin`'s tools and
+card kinds; see [`guide/integrations.md`](guide/integrations.md).)
 
 ---
 

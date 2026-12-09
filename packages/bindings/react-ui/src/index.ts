@@ -49,6 +49,29 @@ export {
   type MessageViewProps,
   type MessageFeedback,
 } from "./Thread.js";
+export {
+  useComposer,
+  useComposerContext,
+  ComposerRoot,
+  ComposerInput,
+  ComposerSuggest,
+  ComposerClips,
+  ComposerQuotes,
+  ComposerRejected,
+  ComposerAttachments,
+  ComposerAttachButton,
+  ComposerTokenCount,
+  ComposerSend,
+  ComposerStop,
+  ComposerModelPicker,
+  ComposerToggles,
+  type UseComposerOptions,
+  type ComposerState,
+  type ComposerAttachment,
+  type ComposerField,
+  type ComposerRootProps,
+  type ComposerToolToggle,
+} from "./composer.js";
 export { Suggestions, EmptyThread, type Suggestion, type SuggestionsProps } from "./Suggestions.js";
 export {
   ChatPanel,
