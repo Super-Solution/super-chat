@@ -54,6 +54,14 @@ describe("registered kinds with no renderer", () => {
     warn.mockRestore();
   });
 
+  it("dedupes per registry, so one registry does not silence another", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(warnUnrenderedKinds(kinds("shared.kind"), {})).toEqual(["shared.kind"]);
+    expect(warnUnrenderedKinds(kinds("shared.kind"), {})).toEqual(["shared.kind"]);
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
   it("is silent when every kind has a renderer, and in production", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(warnUnrenderedKinds(kinds("prod.a"), { "prod.a": () => null })).toEqual([]);

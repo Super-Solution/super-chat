@@ -443,7 +443,7 @@ describe("createProxyHandler upstreamTimeoutMs", () => {
     expect(signalOf(upstream)).toBe(request.signal);
   });
 
-  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])("refuses %s as a timeout at construction", (upstreamTimeoutMs) => {
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, 2_147_483_648, 3e9])("refuses %s as a timeout at construction", (upstreamTimeoutMs) => {
     expect(() => createProxyHandler({ providers, upstreamTimeoutMs })).toThrow(RangeError);
   });
 });

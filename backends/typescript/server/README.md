@@ -16,7 +16,7 @@ Providers must be registered explicitly with an allowlist of paths; the client c
   `authorize` runs, so this is what stops an unauthenticated caller from making the server buffer
   an arbitrarily large body. Over the cap the client gets a 413.
 - **`upstreamTimeoutMs`** (default: none) caps how long the handler waits for the provider's
-  response *headers*. On expiry the upstream call is aborted, the client gets a 504 with the usual
+  response *headers* (at most 2147483647 ms; a larger value throws a `RangeError`, because `setTimeout` would clamp it to 1 ms). On expiry the upstream call is aborted, the client gets a 504 with the usual
   `{ "error": { "message": … } }` body, and `onRequest` sees `status: 504`. The timer stops as soon
   as headers arrive, so a long SSE stream is never cut. A client that disconnects still aborts the
   upstream call, before or after headers, whether or not this is set. Without it, a provider that
