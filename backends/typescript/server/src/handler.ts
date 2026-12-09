@@ -18,10 +18,11 @@ export type ProxyProviderConfig = {
   /**
    * How the credential rides on the upstream request. "bearer" (default)
    * sends `Authorization: Bearer <key>`; "x-api-key" sends the `x-api-key`
-   * header (Anthropic's Messages API); "cookie" sends it as the value of the
-   * named cookie in `cookieName`.
+   * header (Anthropic's Messages API); "x-goog-api-key" sends the
+   * `x-goog-api-key` header (the Gemini API); "cookie" sends it as the value
+   * of the named cookie in `cookieName`.
    */
-  authStyle?: "bearer" | "x-api-key" | "cookie";
+  authStyle?: "bearer" | "x-api-key" | "x-goog-api-key" | "cookie";
   /** Required when authStyle is "cookie"; kept server-side with apiKey. */
   cookieName?: string;
   // Allowed provider paths. A single `*` matches one segment; a double `*`
@@ -153,6 +154,7 @@ const STRIPPED_HEADERS: ReadonlySet<string> = new Set([
   "authorization",
   "proxy-authorization",
   "x-api-key",
+  "x-goog-api-key",
   "cookie",
   "host",
   "content-length",
@@ -266,6 +268,8 @@ export function createProxyHandler(config: ProxyHandlerConfig) {
 
     const url = new URL(`${provider.baseUrl.replace(/\/$/, "")}${path}`);
     for (const [k, v] of Object.entries(envelope.query ?? {})) {
+      // Gemini also accepts the key as `?key=`: a client must not bring its own credential that way.
+      if (provider.authStyle === "x-goog-api-key" && k.toLowerCase() === "key") continue;
       if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
     }
 
@@ -284,6 +288,7 @@ export function createProxyHandler(config: ProxyHandlerConfig) {
     // server) rather than `Bearer ` garbage.
     if (apiKey) {
       if (provider.authStyle === "x-api-key") headers["x-api-key"] = apiKey;
+      else if (provider.authStyle === "x-goog-api-key") headers["x-goog-api-key"] = apiKey;
       else if (provider.authStyle === "cookie") {
         if (!provider.cookieName || !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(provider.cookieName)) {
           return json({ error: { message: `Provider "${envelope.provider}" has an invalid cookie configuration.` } }, 500);

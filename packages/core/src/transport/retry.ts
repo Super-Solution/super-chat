@@ -95,6 +95,15 @@ function messageOf(body: unknown): string | undefined {
   return undefined;
 }
 
+function isInvalidKey(detail: unknown, message: string): boolean {
+  if (/API_KEY_INVALID|API key not valid/i.test(message)) return true;
+  const error = typeof detail === "object" && detail !== null ? (detail as { error?: unknown }).error : undefined;
+  if (typeof error !== "object" || error === null) return false;
+  const e = error as { status?: unknown; details?: unknown };
+  if (e.status === "API_KEY_INVALID") return true;
+  return Array.isArray(e.details) && e.details.some((d) => typeof d === "object" && d !== null && (d as { reason?: unknown }).reason === "API_KEY_INVALID");
+}
+
 export async function errorFromResponse(res: Response, provider: string): Promise<AgentError> {
   const retryAfter = parseRetryAfter(res.headers);
   let detail: unknown;
@@ -122,6 +131,10 @@ export async function errorFromResponse(res: Response, provider: string): Promis
   if (kind === "invalid-request" && /context.?length|maximum context|too many tokens|reduce the length/i.test(message)) {
     kind = "context-length";
   }
+  // Gemini's wording for the same thing: "input token count exceeds the maximum number of tokens allowed".
+  if (kind === "invalid-request" && /token count exceeds|exceeds the maximum number of tokens/i.test(message)) kind = "context-length";
+  // Gemini sends a bad key as a 400 (`status: INVALID_ARGUMENT`, `details[].reason: API_KEY_INVALID`), not a 401.
+  if (kind === "invalid-request" && isInvalidKey(detail, message)) kind = "auth";
   if (/content.?filter|content_policy|safety/i.test(message)) kind = "content-filter";
 
   return new AgentError(kind, message, { status: res.status, provider, retryAfter, detail });

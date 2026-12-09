@@ -5,10 +5,11 @@
 import { createDirectTransport, type DirectTransportConfig } from "../transport/direct.js";
 import type { Transport } from "../transport/types.js";
 import { createAnthropicProvider } from "./anthropic/adapter.js";
+import { createGeminiProvider } from "./gemini/adapter.js";
 import { createOpenAIProvider } from "./openai/adapter.js";
 import type { ModelInfo, Provider, ProviderCapabilities } from "./types.js";
 
-export type ProviderProtocol = "openai-responses" | "openai-chat" | "anthropic-messages";
+export type ProviderProtocol = "openai-responses" | "openai-chat" | "anthropic-messages" | "gemini-generate";
 
 export type ProviderProfile = {
   /** Stable routing id. It must match the proxy provider key in proxy mode. */
@@ -33,6 +34,18 @@ export const ANTHROPIC_OFFICIAL_PROFILE: ProviderProfile = {
   label: "Anthropic",
   protocol: "anthropic-messages",
   baseUrl: "https://api.anthropic.com/v1",
+};
+
+/**
+ * The Gemini API. Behind createProxyHandler the provider entry needs
+ * `authStyle: "x-goog-api-key"` and `allowPaths: ["POST /models/*", "GET /models"]`
+ * (generation, and the live list `listModels()` reads).
+ */
+export const GEMINI_OFFICIAL_PROFILE: ProviderProfile = {
+  id: "gemini",
+  label: "Gemini",
+  protocol: "gemini-generate",
+  baseUrl: "https://generativelanguage.googleapis.com/v1beta",
 };
 
 export function createOpenAICompatibleProfile(
@@ -94,6 +107,7 @@ export function createProviderFromProfile(profileInput: ProviderProfile, transpo
   };
 
   if (profile.protocol === "anthropic-messages") return createAnthropicProvider(common);
+  if (profile.protocol === "gemini-generate") return createGeminiProvider(common);
   return createOpenAIProvider({
     ...common,
     dialect: profile.protocol === "openai-chat" ? "chat" : "responses",
@@ -112,5 +126,6 @@ export function createDirectTransportForProfile(
     ...config,
     baseUrl: profile.baseUrl,
     ...(profile.protocol === "anthropic-messages" ? { authStyle: "x-api-key" as const } : {}),
+    ...(profile.protocol === "gemini-generate" ? { authStyle: "x-goog-api-key" as const } : {}),
   });
 }

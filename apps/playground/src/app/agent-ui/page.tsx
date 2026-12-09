@@ -335,7 +335,7 @@ export default function AgentUiPanel() {
             models={[
               { id: "claude-opus-5", name: "Claude Opus 5", desc: "Most capable — best for complex, multi-step reasoning.", context: "200k context" },
               { id: "gpt-5.6", name: "GPT-5.6", desc: "Strong all-round performance and tool use.", context: "400k context" },
-              { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", desc: "Long context — good for large documents and codebases.", context: "1M context" },
+              { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", desc: "Long context — good for large documents and codebases.", context: "1M context" },
             ]}
             model={model}
             onModelChange={setModel}

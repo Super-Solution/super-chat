@@ -57,6 +57,19 @@ const handler = createProxyHandler({
       authStyle: "x-api-key",
       allowPaths: ["POST /messages"],
     },
+    gemini: {
+      baseUrl: process.env.GEMINI_BASE_URL ?? "https://generativelanguage.googleapis.com/v1beta",
+      apiKey: () => {
+        const key = process.env.GEMINI_API_KEY;
+        if (!key) throw new Error("GEMINI_API_KEY is not set. Add one to .env.local.");
+        return key;
+      },
+      // An API key rides in x-goog-api-key; Bearer is for OAuth tokens.
+      authStyle: "x-goog-api-key",
+      // One segment is "{model}:generateContent" or "{model}:streamGenerateContent";
+      // GET /models is the live model list behind listModels().
+      allowPaths: ["POST /models/*", "GET /models"],
+    },
   },
   // A real deployment authenticates the session and meters here. The playground
   // is single-user and local, so it only refuses when the key is missing.
@@ -68,6 +81,7 @@ const handler = createProxyHandler({
         "OPENAI_COMPATIBLE_BASE_URL and OPENAI_COMPATIBLE_API_KEY",
       ],
       anthropic: [Boolean(process.env.ANTHROPIC_API_KEY), "ANTHROPIC_API_KEY"],
+      gemini: [Boolean(process.env.GEMINI_API_KEY), "GEMINI_API_KEY"],
     } as const;
     const [configured, name] = credentials[envelope.provider as keyof typeof credentials] ?? [false, "provider API key"];
     return (

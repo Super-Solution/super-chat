@@ -6,7 +6,7 @@
   "author": "SUPER SOLUTION LABS INC",
   "homepage": "https://github.com/Super-Solution/super-chat/tree/main/packages/core#readme",
   "bugs": { "url": "https://github.com/Super-Solution/super-chat/issues" },
-  "keywords": ["agent", "llm", "ai", "openai", "anthropic", "tool-calling", "streaming", "context-window", "skills", "framework"],
+  "keywords": ["agent", "llm", "ai", "openai", "anthropic", "gemini", "tool-calling", "streaming", "context-window", "skills", "framework"],
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",
@@ -27,6 +27,11 @@
       "types": "./dist/anthropic.d.ts",
       "import": "./dist/anthropic.js",
       "default": "./dist/anthropic.js"
+    },
+    "./gemini": {
+      "types": "./dist/gemini.d.ts",
+      "import": "./dist/gemini.js",
+      "default": "./dist/gemini.js"
     }
   },
   "files": ["dist", "LICENSE", "NOTICE"],

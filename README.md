@@ -504,8 +504,12 @@ proxy streaming are all exercised with no key and no network.
 v0.7.1. Working and tested; API not frozen.
 
 **Built:** OpenAI adapter (Responses + Chat Completions + background jobs) and
-Anthropic adapter (`/v1/messages`, thinking-signature replay), transport layer
-(multipart upload through the proxy, bearer or x-api-key auth), file upload to
+Anthropic adapter (`/v1/messages`, thinking-signature replay), Gemini adapter
+(`generateContent` and SSE streaming, thought-signature replay on every part,
+the live model list from `GET /models`; tested against recorded wire shapes,
+not yet against the live API),
+transport layer (multipart upload through the proxy, bearer, x-api-key or
+x-goog-api-key auth), file upload to
 `/v1/files` with a cross-thread `FileStore`, thread persistence with message
 branching (`ThreadStore` v2 — parentId tree, fork-on-edit/regenerate, branch
 switcher), MCP tool import (hand-rolled Streamable HTTP client, elicitation via
@@ -535,7 +539,7 @@ input rules, and costs a consumer
 only what it imports (a size budget in `pnpm verify`). See
 [Make the transcript yours](docs/guide/ui.md).
 
-**Not built yet:** a Gemini adapter, speech/transcription provider adapters,
+**Not built yet:** speech/transcription provider adapters,
 and video-generation provider adapters. Image generation is available through
 the OpenAI-compatible media provider and agent-tool bridge.
 

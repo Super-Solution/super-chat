@@ -1,6 +1,6 @@
 # superchat
 
-> A frontend framework for agent services, published as the @supersolutions/super-chat-* npm packages (Apache-2.0): it assembles contexts, skills and I/O into provider-correct requests for OpenAI and Anthropic without an LLM SDK, and gives the agent validated cards to answer with, from a headless core up to React and React Native bindings.
+> A frontend framework for agent services, published as the @supersolutions/super-chat-* npm packages (Apache-2.0): it assembles contexts, skills and I/O into provider-correct requests for OpenAI, Anthropic and Gemini without an LLM SDK, and gives the agent validated cards to answer with, from a headless core up to React and React Native bindings.
 
 The packages depend only downward: core <- client / server / ui-core <- react <- ui, with react-native on react, and the router and plugin integrations on core. The playground runs with no API key on a scripted transport.
 

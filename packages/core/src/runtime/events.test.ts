@@ -56,3 +56,18 @@ describe("run-snapshot", () => {
     expect(again.cards).toEqual([card]);
   });
 });
+
+describe("text-delta and signatures", () => {
+  it("never appends an unsigned delta to a signed part", () => {
+    const state = reduce([
+      { type: "run-start", runId: "run_1", mode: "stream" },
+      { type: "text-delta", delta: "A", signature: "sig" },
+      { type: "text-delta", delta: "B" },
+      { type: "text-delta", delta: "C" },
+    ]);
+    expect(state.parts).toEqual([
+      { type: "text", text: "A", signature: "sig" },
+      { type: "text", text: "BC" },
+    ]);
+  });
+});

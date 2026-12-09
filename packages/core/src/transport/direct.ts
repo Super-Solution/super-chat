@@ -17,9 +17,10 @@ export type DirectTransportConfig = {
   /**
    * How the key rides on the wire. "bearer" (default) sends
    * `Authorization: Bearer <key>`; "x-api-key" sends the `x-api-key` header —
-   * what Anthropic's Messages API expects.
+   * what Anthropic's Messages API expects; "x-goog-api-key" sends the
+   * `x-goog-api-key` header, which the Gemini API expects for an API key.
    */
-  authStyle?: "bearer" | "x-api-key";
+  authStyle?: "bearer" | "x-api-key" | "x-goog-api-key";
   /** Sent on every request; merged under per-request headers. */
   headers?: Record<string, string>;
   /**
@@ -55,7 +56,11 @@ export function createDirectTransport(config: DirectTransportConfig): Transport 
     async fetch(req: TransportRequest): Promise<Response> {
       const apiKey = typeof config.apiKey === "function" ? await config.apiKey() : config.apiKey;
       const headers: Record<string, string> = {
-        ...(config.authStyle === "x-api-key" ? { "x-api-key": apiKey } : { authorization: `Bearer ${apiKey}` }),
+        ...(config.authStyle === "x-api-key"
+          ? { "x-api-key": apiKey }
+          : config.authStyle === "x-goog-api-key"
+            ? { "x-goog-api-key": apiKey }
+            : { authorization: `Bearer ${apiKey}` }),
         ...config.headers,
         ...req.headers,
       };

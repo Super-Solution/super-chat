@@ -12,7 +12,7 @@ design decisions.
 
 | module | responsibility |
 | --- | --- |
-| `providers/openai`, `providers/anthropic` | hand-rolled request/response mapping for each wire dialect |
+| `providers/openai`, `providers/anthropic`, `providers/gemini` | hand-rolled request/response mapping for each wire dialect |
 | `transport` | SSE parsing, retry, proxy handler, multipart upload |
 | `context` | derives a token-budgeted context from named sources every turn |
 | `skills` | trigger + cost units that inject prompt text and unlock tools |

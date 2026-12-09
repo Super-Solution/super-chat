@@ -26,8 +26,13 @@ export type ToolFailureKind = "execution-error" | "denied" | "invalid-input" | "
 export type ToolCallStatus = "pending" | "awaiting-approval" | "running" | "done" | "error" | "denied";
 
 export type ContentPart =
-  /** Plain model- or user-authored prose. */
-  | { type: "text"; text: string }
+  /**
+   * Plain model- or user-authored prose. `signature` is an opaque provider
+   * replay token on the text itself (Gemini may stamp a `thoughtSignature` on
+   * any part, sometimes on an empty-text part at the end of a stream); it is
+   * echoed back with the part, and adapters without such a token ignore it.
+   */
+  | { type: "text"; text: string; signature?: string }
   /**
    * Model reasoning. `signature` carries an opaque provider token (Anthropic
    * thinking signatures, Gemini thought signatures) that MUST be echoed back on
@@ -47,6 +52,12 @@ export type ContentPart =
       status: ToolCallStatus;
       /** Set when the raw arguments were malformed and `repair` fixed them. */
       repaired?: boolean;
+      /**
+       * Opaque provider replay token stamped on the call itself (Gemini's
+       * `thoughtSignature` on a `functionCall` part). Must be echoed back with
+       * the call on the next turn; adapters that have no such token ignore it.
+       */
+      signature?: string;
     }
   /** The outcome of a tool call, fed back to the model on the next step. */
   | {
