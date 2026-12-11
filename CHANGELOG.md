@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 ### Added
 
@@ -14,6 +14,7 @@
 
 ### Changed
 
+- **The router provider no longer caps output at 8192** (`@supersolutions/super-chat-router`). `createSuperRouterProvider` sent at most 8192 `max_output_tokens` on every call, so long answers were cut there even when the Super Router service allowed more. It now passes whole numbers up to 1,000,000, the Router's own ceiling. A call with no limit still sends 1024 (or `defaultMaxOutputTokens`), so a host that wants long answers sets one.
 - **The plugin and router packages pin `@supersolutions/super-protocol` 0.6.0** (`@supersolutions/super-chat-plugin`, `-router`), the version the React Native package already pins, so the lockfile holds one copy. Consumers get the new pin with the next release.
 - **The playground experiences are agents** (apps only). Counsel, Milo and SupWallet each run a real `AgentClient` (adapter, runtime, skill, tools, card registry, context builder) on the scripted transport, and what the page shows is what the run produced. SupWallet's proposal is a registered interactive `supwallet-action` card: the run waits for the confirmation, and confirming replaces the card with its receipt. Milo's moments are a `milo-moment` card kind. Counsel has a composer that quotes from the document. Milo and SupWallet use `useComposer`. **Inspect run** reads skill, tools, cards, provider, model, token use and timing from the run's events and metering. The scripted transport estimates usage from the request it was sent, and a script can read the user's message. The provider selector is a fixed "Scripted (no key)" label. SupWallet restores its last thread from `localStorage`.
 
