@@ -105,7 +105,7 @@ describe("createSuperRouterProvider", () => {
     expect(result.parts).toEqual([{ type: "text", text: "Hello" }]);
     expect(result.finishReason).toBe("stop");
     expect(result.usage).toEqual({ inputTokens: 14, outputTokens: 5, totalTokens: 19, cachedInputTokens: 4 });
-    expect(captured[0]).toMatchObject({ service: "support-chat", customer_id: "cust", max_output_tokens: 8192, messages: [{ role: "system", content: "Be brief." }, { role: "user", content: "hi" }] });
+    expect(captured[0]).toMatchObject({ service: "support-chat", customer_id: "cust", max_output_tokens: 99999, messages: [{ role: "system", content: "Be brief." }, { role: "user", content: "hi" }] });
   });
 
   it("warns about dropped non-text parts and ignored tools when tool calling is off", async () => {
@@ -159,14 +159,14 @@ describe("createSuperRouterProvider", () => {
     expect(out.at(-1)).toMatchObject({ type: "error", error: { message: expect.stringContaining("without an id or name") } });
   });
 
-  it("sends a whole number of output tokens between 1 and 8192", async () => {
+  it("sends a whole number of output tokens between 1 and 1,000,000", async () => {
     const seen: number[] = [];
     const gateway: InferenceGateway = { infer: async () => ({}) as never, stream: async function* (r) { seen.push(r.max_output_tokens!); } };
-    for (const wanted of [Number.NaN, 12.7, -5, 1e9, Infinity, undefined]) {
+    for (const wanted of [Number.NaN, 12.7, -5, 1e9, Infinity, undefined, 16000, 128000]) {
       const provider = createSuperRouterProvider({ gateway, customerId: "c" });
       for await (const _ of provider.stream({ ...req(), maxOutputTokens: wanted })) void _;
     }
-    expect(seen).toEqual([1024, 12, 1, 8192, 1024, 1024]);
+    expect(seen).toEqual([1024, 12, 1, 1_000_000, 1024, 1024, 16000, 128000]);
   });
 
   it("refuses to pass a stored request without output off as an answer", async () => {

@@ -32,7 +32,7 @@ export type SuperRouterProviderConfig = {
   customerId: string;
   id?: string;
   label?: string;
-  /** Used when the request sets no `maxOutputTokens`. Super Router allows 1..8192. */
+  /** Used when the request sets no `maxOutputTokens` (1024 if left out). Super Router allows 1..1,000,000; the service and model it routes to may cap lower. */
   defaultMaxOutputTokens?: number;
   /** One key per logical call; reuse it when retrying so the call never bills twice. */
   idempotencyKey?: () => string;
@@ -142,10 +142,11 @@ function toTools(req: NormalizedRequest): { tools?: InferenceTool[]; tool_choice
 const finishOf = (reason: InferenceFinishReason | undefined, hasCalls: boolean): FinishReason =>
   reason === "length" ? "length" : reason === "tool_calls" || hasCalls ? "tool-calls" : "stop";
 
-// The router takes whole numbers from 1 to 8192; NaN or a fraction from a careless caller would be refused.
+// The router takes whole numbers from 1 to 1,000,000 (the old 8192 ceiling is gone); NaN or a fraction from a careless caller would be refused.
+const MAX_OUTPUT_TOKENS = 1_000_000;
 function outputTokens(wanted: number | undefined): number {
   const n = typeof wanted === "number" && Number.isFinite(wanted) ? Math.floor(wanted) : 1024;
-  return Math.min(8192, Math.max(1, n));
+  return Math.min(MAX_OUTPUT_TOKENS, Math.max(1, n));
 }
 
 const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
