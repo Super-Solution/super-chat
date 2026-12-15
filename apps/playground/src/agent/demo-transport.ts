@@ -35,8 +35,50 @@ type Step =
 export type DemoStep = Step | ((outputs: unknown[], text: string) => Step);
 export type DemoScript = { match: RegExp; steps: DemoStep[] };
 
+// ── memory ─────────────────────────────────────────────────────────────────
+// "Remember that…" and "Forget…" call core's `remember` tool, which writes to the playground's
+// MemoryStore: the note beside the answer and the memory panel both read what really happened.
+
+/** A stable key per topic, so saying it again updates the fact instead of adding a second one. */
+function memoryKeyOf(text: string): string {
+  if (/language|chinese|english|中文|英文|語言/i.test(text)) return "preferred-language";
+  if (/short|brief|long|length|簡短|精簡|長度/i.test(text)) return "answer-length";
+  if (/name|叫我|名字/i.test(text)) return "name";
+  if (/time ?zone|時區/i.test(text)) return "time-zone";
+  return "note";
+}
+
+/** The fact as the person said it, without the instruction around it. */
+function memoryFactOf(text: string): string {
+  const fact = text
+    .replace(/^\s*(please\s+)?remember\s+(that\s+)?/i, "")
+    .replace(/^\s*(請)?(幫我)?記住[：:，,\s]*/, "")
+    .trim()
+    .replace(/[.。！!]+$/, "");
+  if (!fact) return text.trim();
+  return /[\u3400-\u9fff]/.test(fact) ? `${fact}。` : `${fact.charAt(0).toUpperCase()}${fact.slice(1)}.`;
+}
+
+const MEMORY_SCRIPTS: DemoScript[] = [
+  {
+    match: /^\s*(please\s+)?forget\b|忘記|忘掉/i,
+    steps: [
+      (_o, text) => ({ kind: "tool", name: "remember", args: { key: memoryKeyOf(text), value: null } }),
+      (_o, text) => ({ kind: "text", text: /[\u3400-\u9fff]/.test(text) ? "好，已經忘記了。" : "Done. I’ve forgotten that." }),
+    ],
+  },
+  {
+    match: /^\s*(please\s+)?remember\b|記住/i,
+    steps: [
+      (_o, text) => ({ kind: "tool", name: "remember", args: { key: memoryKeyOf(text), value: memoryFactOf(text) } }),
+      (_o, text) => ({ kind: "text", text: /[\u3400-\u9fff]/.test(text) ? "好，我記住了。" : "Got it. I’ll keep that in mind." }),
+    ],
+  },
+];
+
 /** Scripts are keyed by a matcher over the user's message. First match wins. */
-const SCRIPTS: { match: RegExp; steps: Step[] }[] = [
+const SCRIPTS: DemoScript[] = [
+  ...MEMORY_SCRIPTS,
   // ── rich prose ───────────────────────────────────────────────────────────
   // What a model writes when it is not using a card: headings, nested emphasis, lists, a task
   // list, a table, quotes, several kinds of code, links and a picture. Long enough to stream for a

@@ -284,6 +284,17 @@ html, body {
 }
 .dev__banner { margin: 0; padding: 8px 16px; font-size: 12px; line-height: 1.5; border-bottom: 1px solid var(--sc-border); background: color-mix(in srgb, var(--sc-info) 12%, transparent); color: color-mix(in srgb, var(--sc-info) 80%, var(--sc-text)); }
 
+/* The memory screen, as a sheet from the right; the whole width on a phone. */
+.dev__memorybtn { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.dev__memoryscrim { position: fixed; inset: 0; z-index: 40; background: var(--sc-scrim); }
+.dev__memory {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 41;
+  width: min(400px, 100vw);
+  border-left: 1px solid var(--sc-border);
+  box-shadow: var(--sc-shadow-overlay);
+  background: var(--sc-bg);
+}
+
 .dev__events { padding: 14px 16px; }
 .dev__event {
   display: grid;

@@ -1,9 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { AgentProvider, useAgentClient, useAgentState, useAttachments, useJobs, useThread, useThreadList } from "@supersolutions/super-chat-react";
-import { BUILTIN_RENDERERS, CardRendererProvider, ContextInspector, Composer, DocumentQuoteProvider, Thread } from "@supersolutions/super-chat-ui";
+import {
+  BUILTIN_RENDERERS,
+  CardRendererProvider,
+  ContextInspector,
+  Composer,
+  DocumentQuoteProvider,
+  MemoryIcon,
+  MemoryPanel,
+  Thread,
+  useLabels,
+} from "@supersolutions/super-chat-ui";
 import {
   ToolRegistry,
   createGenerateImageTool,
@@ -22,6 +33,7 @@ import {
   documentStore,
   fileStore,
   jobStore,
+  memoryStore,
   threadStores,
   toolRegistry,
   type ThreadBackend,
@@ -38,6 +50,8 @@ const EXAMPLES = [
   { title: "Marketing — positioning", prompt: "How do we compare against Northwind and Acme?" },
   { title: "Markets — chart", prompt: "Show me SUI price action over the last 60 days." },
   { title: "Interactive — confirm", prompt: "Set an alert for when SUI goes above $5." },
+  { title: "Memory — remember", prompt: "Remember that I prefer short answers in Traditional Chinese." },
+  { title: "Memory — forget", prompt: "Forget my language preference." },
   { title: "Manual skill", prompt: "Do a deep research pass on the market structure." },
   { title: "Rich answer — Markdown", prompt: "Give me a rich answer in Markdown: how do we roll out the new billing flow?" },
   { title: "繁體中文", prompt: "請用繁體中文說明新的計費流程要怎麼上線。" },
@@ -55,6 +69,19 @@ export default function RunPanel() {
   const [threadBackend, setThreadBackend] = useState<ThreadBackend>("local");
   const [webSearch, setWebSearch] = useState(false);
   const effectiveThreadBackend: ThreadBackend = IS_STATIC_DEMO ? "local" : threadBackend;
+  const labels = useLabels();
+  // The memory screen, as a sheet over the page; `focus` is the fact a note in the conversation was about.
+  const [memory, setMemory] = useState<{ focus?: string } | null>(null);
+  const openMemory = useCallback((focus?: string) => setMemory({ focus }), []);
+  const closeMemory = useCallback(() => setMemory(null), []);
+  useEffect(() => {
+    if (!memory) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeMemory();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [memory, closeMemory]);
   const threadStore = threadStores[effectiveThreadBackend];
 
   const contextBuilder = useMemo(() => buildContextBuilder(), []);
@@ -302,6 +329,9 @@ export default function RunPanel() {
                 web search
               </label>}
               <ReattachPicker providerId={provider.id} />
+              <button type="button" className="dev__select dev__memorybtn" aria-haspopup="dialog" aria-expanded={Boolean(memory)} onClick={() => openMemory()}>
+                <MemoryIcon /> {labels.memory}
+              </button>
               <ClearButton />
             </div>
 
@@ -326,7 +356,7 @@ export default function RunPanel() {
               <p className="dev__banner">Enter an API key before sending a BYOK request.</p>
             ) : null}
 
-            <Thread empty={<Examples />} onFeedback={recordFeedback} />
+            <Thread empty={<Examples />} onFeedback={recordFeedback} onOpenMemory={openMemory} />
             <Composer placeholder="Ask about a contract, a funnel, or a market…" onAttachFile={attachFile} />
           </div>
 
@@ -335,6 +365,18 @@ export default function RunPanel() {
             <EventStream />
             <ContextInspector />
           </aside>
+          {/* On <body>: the page's enter animation leaves a `translate` on this column, which would make it the box a fixed sheet is placed in. */}
+          {memory
+            ? createPortal(
+                <>
+                  <div className="dev__memoryscrim" aria-hidden onClick={closeMemory} />
+                  <div className="dev__memory" role="dialog" aria-modal="true" aria-label={labels.memory}>
+                    <MemoryPanel store={memoryStore} focusKey={memory.focus} onClose={closeMemory} />
+                  </div>
+                </>,
+                document.body,
+              )
+            : null}
         </div>
         </DocumentQuoteProvider>
       </CardRendererProvider>

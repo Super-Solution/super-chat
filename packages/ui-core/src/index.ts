@@ -3,3 +3,12 @@ export { threadToMarkdown, downloadThread } from "./export.js";
 export * from "./markdown.js";
 export { highlightCode, HIGHLIGHT_LANGUAGES } from "./highlight.js";
 export { tableToTsv, tableToMarkdown } from "./table.js";
+export {
+  createMemoryManager,
+  memoryNotesOf,
+  type MemoryManager,
+  type MemoryManagerFailure,
+  type MemoryManagerOptions,
+  type MemoryManagerSnapshot,
+  type MemoryNote,
+} from "./memory.js";

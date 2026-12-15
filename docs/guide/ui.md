@@ -162,11 +162,14 @@ What it keeps for you, so a hand-written composer does not lose it:
   onFeedback={(message, value) => save(message.id, value)}      // "up" | "down" | null
   actions={(message, markdownSource) => <button>Share</button>} // beside copy and regenerate
   formatError={(error) => myFriendlyText(error)}                // what a failed turn shows
+  onOpenMemory={(key) => openMemoryScreen(key)}                 // the "Remembered" note opens it
 />
 ```
 
 The thumbs are `aria-pressed` toggles. Without `onFeedback` they are not drawn: the kit does not imply a
-rating goes anywhere. `Copy` copies the answer's Markdown source, not its rendered text.
+rating goes anywhere. `Copy` copies the answer's Markdown source, not its rendered text. A turn that called
+`remember` shows a small "Remembered" or "Forgot" note; with `onOpenMemory` it opens your memory screen
+([Context: memory](context.md#memory-the-person-can-see-and-change)).
 
 ## Point words at a source
 
