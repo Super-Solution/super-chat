@@ -31,6 +31,19 @@ export type MemoryStore = {
   list(vars?: Record<string, unknown>): Promise<MemoryEntry[]>;
   set(key: string, value: string, vars?: Record<string, unknown>): Promise<void>;
   remove(key: string, vars?: Record<string, unknown>): Promise<void>;
+  /**
+   * Optional change notification, so a UI that lists the facts re-reads when the model (or another
+   * tab) writes one. The same shape as `ToolRegistry.subscribe`: the listener carries no payload and
+   * the reader calls `list()` again. A store without it still works; a memory screen over it
+   * refreshes only after its own edits and when it is opened.
+   */
+  subscribe?(listener: () => void): () => void;
+  /**
+   * Optional: put entries back exactly as they were, `updatedAt` included — what "undo" after a
+   * delete needs, since `set` stamps the current time and would move a restored fact to the top.
+   * Without it a reader falls back to `set`, oldest first.
+   */
+  restore?(entries: readonly MemoryEntry[], vars?: Record<string, unknown>): Promise<void>;
 };
 
 /**
@@ -54,25 +67,67 @@ function byRecency(a: MemoryEntry, b: MemoryEntry): number {
   return b.updatedAt - a.updatedAt;
 }
 
+/** The listener set both built-in stores share. A listener that throws must not stop the others. */
+function changeFeed() {
+  const listeners = new Set<() => void>();
+  return {
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    notify(): void {
+      for (const listener of [...listeners]) {
+        try {
+          listener();
+        } catch {
+          // A broken reader is its own problem; the write already happened.
+        }
+      }
+    },
+    get size() {
+      return listeners.size;
+    },
+  };
+}
+
+/** Only well-formed entries are put back: `restore` takes what a reader hands it. */
+const isEntry = (e: unknown): e is MemoryEntry =>
+  typeof e === "object" && e !== null &&
+  typeof (e as MemoryEntry).key === "string" && typeof (e as MemoryEntry).value === "string" &&
+  typeof (e as MemoryEntry).updatedAt === "number" && Number.isFinite((e as MemoryEntry).updatedAt);
+
 export function createMemoryMemoryStore(opts: { maxEntries?: number } = {}): MemoryStore {
   const cap = opts.maxEntries ?? DEFAULT_STORE_CAP;
   const entries = new Map<string, MemoryEntry>();
+  const feed = changeFeed();
+  const trim = () => {
+    if (entries.size > cap) {
+      // Evict oldest-by-updatedAt beyond the cap, at write time — a store
+      // that only trims at read time never actually shrinks.
+      const overflow = [...entries.values()].sort(byRecency).slice(cap);
+      for (const e of overflow) entries.delete(e.key);
+    }
+  };
   return {
     async list() {
-      return [...entries.values()].sort(byRecency);
+      return [...entries.values()].sort(byRecency).map((e) => ({ ...e }));
     },
     async set(key, value) {
       entries.set(key, { key, value, updatedAt: Date.now() });
-      if (entries.size > cap) {
-        // Evict oldest-by-updatedAt beyond the cap, at write time — a store
-        // that only trims at read time never actually shrinks.
-        const overflow = [...entries.values()].sort(byRecency).slice(cap);
-        for (const e of overflow) entries.delete(e.key);
-      }
+      trim();
+      feed.notify();
     },
     async remove(key) {
-      entries.delete(key);
+      if (entries.delete(key)) feed.notify();
     },
+    async restore(restored) {
+      for (const e of restored) if (isEntry(e)) entries.set(e.key, { key: e.key, value: e.value, updatedAt: e.updatedAt });
+      trim();
+      feed.notify();
+    },
+    subscribe: feed.subscribe,
   };
 }
 
@@ -96,6 +151,22 @@ export function createLocalMemoryStore(storageKey = "superchat:memory", opts: { 
       // Quota/private mode — a lost memory degrades to "not remembered".
     }
   };
+  const trim = (all: Record<string, MemoryEntry>) => {
+    const keys = Object.keys(all);
+    if (keys.length > cap) {
+      const overflow = keys.map((k) => all[k]!).sort(byRecency).slice(cap);
+      for (const e of overflow) delete all[e.key];
+    }
+  };
+  const feed = changeFeed();
+  // Another tab writing the same key: the browser says so with a `storage` event, which never fires
+  // in the tab that wrote. Listened to only while someone is subscribed.
+  const onStorage = (event: { key?: string | null }) => {
+    // `null` is `localStorage.clear()` in the other tab.
+    if (event.key === storageKey || event.key === null) feed.notify();
+  };
+  type Listen = (type: "storage", listener: (event: { key?: string | null }) => void) => void;
+  const target = globalThis as { addEventListener?: Listen; removeEventListener?: Listen };
   return {
     async list() {
       return Object.values(read()).sort(byRecency);
@@ -103,17 +174,31 @@ export function createLocalMemoryStore(storageKey = "superchat:memory", opts: { 
     async set(key, value) {
       const all = read();
       all[key] = { key, value, updatedAt: Date.now() };
-      const keys = Object.keys(all);
-      if (keys.length > cap) {
-        const overflow = keys.map((k) => all[k]!).sort(byRecency).slice(cap);
-        for (const e of overflow) delete all[e.key];
-      }
+      trim(all);
       write(all);
+      feed.notify();
     },
     async remove(key) {
       const all = read();
+      if (!(key in all)) return;
       delete all[key];
       write(all);
+      feed.notify();
+    },
+    async restore(restored) {
+      const all = read();
+      for (const e of restored) if (isEntry(e)) all[e.key] = { key: e.key, value: e.value, updatedAt: e.updatedAt };
+      trim(all);
+      write(all);
+      feed.notify();
+    },
+    subscribe(listener) {
+      if (feed.size === 0) target.addEventListener?.("storage", onStorage);
+      const off = feed.subscribe(listener);
+      return () => {
+        off();
+        if (feed.size === 0) target.removeEventListener?.("storage", onStorage);
+      };
     },
   };
 }

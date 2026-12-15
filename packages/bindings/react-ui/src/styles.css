@@ -504,6 +504,34 @@
 .sc-panel__body > .sc-card, .sc-panel__body > .sc-plugin-card { margin: 0; flex: 1; min-height: 0; }
 .sc-panel__body > .sc-plugin-card { display: flex; flex-direction: column; }
 
+/* Memory: the facts the agent keeps across conversations. The screen fills the
+   width it is given and scrolls its list; the host decides drawer, sheet or page. */
+.sc-memory { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--sc-bg); color: var(--sc-text); font-family: var(--sc-sans); font-size: var(--sc-fs-ui); container-type: inline-size; }
+.sc-memory__header { display: flex; align-items: center; gap: var(--sc-sp-8); padding: var(--sc-sp-8) var(--sc-sp-12); border-bottom: 1px solid var(--sc-border); flex: none; }
+.sc-memory__title { margin: 0; flex: 1; min-width: 0; font-size: var(--sc-fs-ui); font-weight: 600; }
+.sc-memory__undo { display: flex; align-items: center; justify-content: space-between; gap: var(--sc-sp-8); margin: var(--sc-sp-12) var(--sc-sp-12) 0; padding: var(--sc-sp-6) var(--sc-sp-6) var(--sc-sp-6) var(--sc-sp-12); border-radius: var(--sc-radius-sm); background: var(--sc-surface-2); font-size: var(--sc-fs-meta); flex: none; }
+.sc-memory__failure { display: flex; align-items: center; gap: var(--sc-sp-8); margin: var(--sc-sp-12) var(--sc-sp-12) 0; color: var(--sc-negative); font-size: var(--sc-fs-meta); flex: none; }
+.sc-memory__empty { margin: 0; padding: var(--sc-sp-24) var(--sc-sp-12); text-align: center; }
+.sc-memory__list { list-style: none; margin: 0; padding: var(--sc-sp-4) 0; overflow-y: auto; flex: 1; min-height: 0; }
+.sc-memory__item { display: flex; align-items: flex-start; gap: var(--sc-sp-8); padding: var(--sc-sp-10) var(--sc-sp-12); border-bottom: 1px solid var(--sc-border); }
+.sc-memory__item:last-child { border-bottom: 0; }
+.sc-memory__item--focus { background: var(--sc-surface-2); box-shadow: inset 2px 0 0 var(--sc-line-strong); }
+.sc-memory__text { flex: 1; min-width: 0; display: grid; gap: var(--sc-sp-2); }
+.sc-memory__value { margin: 0; line-height: var(--sc-lh-ui); overflow-wrap: anywhere; white-space: pre-wrap; }
+.sc-memory__time { font-size: var(--sc-fs-micro); font-variant-numeric: tabular-nums; }
+.sc-memory__actions { display: flex; gap: var(--sc-sp-2); flex: none; }
+.sc-memory__icon { padding: var(--sc-sp-6); color: var(--sc-text-muted); border-color: transparent; }
+.sc-memory__icon:hover:not(:disabled) { color: var(--sc-text); }
+.sc-memory__edit { flex: 1; min-width: 0; display: grid; gap: var(--sc-sp-8); }
+.sc-memory__input { width: 100%; box-sizing: border-box; padding: var(--sc-sp-8) var(--sc-sp-10); border-radius: var(--sc-radius-sm); border: 1px solid var(--sc-line-strong); background: var(--sc-surface); color: var(--sc-text); caret-color: var(--sc-live-accent-strong); font: inherit; font-size: var(--sc-fs-body); line-height: var(--sc-lh-ui); resize: vertical; }
+.sc-memory__editbar { display: flex; gap: var(--sc-sp-6); justify-content: flex-end; }
+
+/* What a turn did to memory, beside its answer. Quiet: it is a receipt, not news. */
+.sc-memnotes { display: flex; flex-wrap: wrap; gap: var(--sc-sp-6); margin: var(--sc-sp-4) 0 var(--sc-sp-8); }
+.sc-memnote { display: inline-flex; align-items: center; gap: var(--sc-sp-4); padding: var(--sc-sp-2) var(--sc-sp-8); border-radius: var(--sc-radius-pill); border: 1px solid var(--sc-border); background: var(--sc-surface); color: var(--sc-text-muted); font-family: inherit; font-size: var(--sc-fs-meta); line-height: var(--sc-lh-ui); white-space: nowrap; }
+button.sc-memnote { cursor: pointer; transition: background-color var(--sc-dur-1) var(--sc-ease-out), color var(--sc-dur-1) var(--sc-ease-out); }
+button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text); }
+
 .sc-card__title { font-weight: 600; font-size: var(--sc-fs-ui); margin-bottom: var(--sc-sp-10); }
 .sc-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sc-sp-10); margin-bottom: var(--sc-sp-8); }
 .sc-card__prompt { margin: 0 0 var(--sc-sp-12); font-size: var(--sc-fs-ui); color: var(--sc-text-muted); }
@@ -3381,6 +3409,8 @@
 .sc-jump:focus-visible,
 .sc-think__head:focus-visible,
 .sc-tools__head:focus-visible,
+.sc-memnote:focus-visible,
+.sc-memory__input:focus-visible,
 .sc-quote__remove:focus-visible,
 .sc-code__copy:focus-visible,
 .sc-doc__expand:focus-visible,
@@ -3467,6 +3497,8 @@
   .sc-th-btn,
   .sc-think__head--clickable,
   .sc-tools__head,
+  .sc-memnote,
+  .sc-memory__icon,
   .sc-todo__head,
   .sc-plan__head { position: relative; }
   /* .sc-jump stays position: absolute, which already anchors its ::after.
@@ -3488,6 +3520,8 @@
   .sc-th-btn::after,
   .sc-think__head--clickable::after,
   .sc-tools__head::after,
+  .sc-memnote::after,
+  .sc-memory__icon::after,
   .sc-todo__head::after,
   .sc-plan__head::after,
   .sc-jump::after {

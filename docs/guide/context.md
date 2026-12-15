@@ -101,6 +101,40 @@ sources: [
 ]
 ```
 
+### Memory the person can see and change
+
+The `remember` tool writes facts as the model learns them; the person should be able to read
+them, correct them and take them back. Three pieces, all optional:
+
+```tsx
+import { Thread, MemoryPanel } from "@supersolutions/super-chat-ui";
+
+const [memory, setMemory] = useState<{ focus?: string } | null>(null);
+
+// A turn that called `remember` shows "Remembered" or "Forgot" beside its answer.
+// With onOpenMemory the note is a button that opens your memory screen at that fact.
+<Thread onOpenMemory={(key) => setMemory({ focus: key })} />
+
+// The screen: newest first, edit in place, delete one, clear all, undo either kind
+// of delete. Put it in a drawer, a sheet or a settings page.
+{memory ? <MemoryPanel store={memoryStore} vars={{ userId }} focusKey={memory.focus} onClose={() => setMemory(null)} /> : null}
+```
+
+To draw it yourself, `useMemoryManager(store, { vars })` gives the same state and actions
+(`entries`, `status`, `failure`, `removed`, `update`, `remove`, `clear`, `undo`, `refresh`)
+with no markup, and `createMemoryManager` in `@supersolutions/super-chat-ui-core` is the same
+thing without React. Pass the same `vars` the agent runs with, so the screen lists the facts
+the model reads.
+
+The screen follows the model's writes as they happen when the store can say it changed.
+`MemoryStore` has two optional methods for that; both built-in stores have them, and a store
+you wrote yourself keeps working without them:
+
+| Method | What it is for | Without it |
+| --- | --- | --- |
+| `subscribe(listener)` | The screen lists again when anything writes, the model or another tab (`createLocalMemoryStore` listens to the `storage` event). Returns the unsubscribe. | The screen lists again after its own edits and each time it is opened. |
+| `restore(entries)` | Undo puts deleted facts back with their own `updatedAt`, so they return to their place in the list. | Undo writes them back with `set`, oldest first: same order, today's time. |
+
 Writing your own is the whole extension point:
 
 ```ts
