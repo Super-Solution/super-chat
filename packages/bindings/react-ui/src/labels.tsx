@@ -210,6 +210,8 @@ export type Labels = {
   memoryCleared: (count: number) => string;
   memoryUndo: string;
   memoryFailed: (action: "load" | "save" | "delete" | "restore") => string;
+  /** Beside a fact's time: who wrote it, when it was not the model. */
+  memorySource: (source: "user" | "seed" | "shared") => string;
   // The side panel
   panel: ChatPanelLabels;
 };
@@ -376,6 +378,7 @@ export const enLabels: Labels = {
   memoryUndo: "Undo",
   memoryFailed: (action) =>
     action === "load" ? "Couldn’t load memory." : action === "save" ? "Couldn’t save." : action === "delete" ? "Couldn’t delete." : "Couldn’t undo.",
+  memorySource: (source) => (source === "user" ? "Edited by you" : source === "seed" ? "Preset" : "Shared"),
   panel: {
     opened: "Opened beside the chat",
     open: "Open",
@@ -544,6 +547,7 @@ export const zhTW: Labels = {
   memoryCleared: (count) => `已清除 ${count} 條記憶。`,
   memoryUndo: "復原",
   memoryFailed: (action) => (action === "load" ? "無法載入記憶。" : action === "save" ? "沒有儲存成功。" : action === "delete" ? "沒有刪除成功。" : "無法復原。"),
+  memorySource: (source) => (source === "user" ? "你編輯過" : source === "seed" ? "預設" : "共用"),
   panel: {
     opened: "已在聊天旁邊開啟",
     open: "開啟",

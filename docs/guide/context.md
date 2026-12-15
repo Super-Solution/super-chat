@@ -135,6 +135,147 @@ you wrote yourself keeps working without them:
 | `subscribe(listener)` | The screen lists again when anything writes, the model or another tab (`createLocalMemoryStore` listens to the `storage` event). Returns the unsubscribe. | The screen lists again after its own edits and each time it is opened. |
 | `restore(entries)` | Undo puts deleted facts back with their own `updatedAt`, so they return to their place in the list. | Undo writes them back with `set`, oldest first: same order, today's time. |
 
+### Memory in one call: presets
+
+Memory is a source (into the `ContextBuilder`), tools (into the `ToolRegistry`) and, for some
+agents, a skill. `AgentClient` takes those registries already built, so memory is not a client
+option; `memoryPreset` returns the parts, named consistently (the layer's footer names the write
+tool, the skill names both tools), and you put each where it belongs. The preset never picks a
+tool tier: that stays your decision, as for every other tool.
+
+```ts
+import { createLocalMemoryStore, memoryPreset } from "@supersolutions/super-chat-core";
+
+const memory = memoryPreset("preferences", { store: createLocalMemoryStore("myapp:memory") });
+
+registry.registerAll(memory.tools, ["observer"]);   // remember + recallMemory
+new ContextBuilder({ sources: [memory.source], skills: new SkillRegistry(memory.skills), ... });
+```
+
+| Preset | Layer | Tools | Skill |
+| --- | --- | --- | --- |
+| `preferences` | "The user's saved preferences", at most 20 facts | `recallMemory` (ranked by `about`), `remember` (values up to 500 characters) | none |
+| `companion` | "What you remember about this person", at most 30 facts | `recallMemory`, `remember` | `companion-memory`, always on: recall before answering, keep what matters, bring it up gently |
+| `readonly` | your facts, "Treat these as given. You cannot change them" | none (recall on request: `recall: {}`) | none |
+
+Every part can be adjusted: `source`, `remember` and `recall` options are merged over the
+preset's (`false` leaves a tool out), and `skill` is merged over the preset's skill or turns
+one off (`skill: false`). `readonly` never includes `remember`, whatever is passed. The result is
+`{ preset, store, source, tools, toolNames, skills }`. The playground's run page uses
+`preferences`; Milo uses `companion` with its own persona skill instead of the preset's.
+
+### Starting facts (seed)
+
+Both built-in stores take `seed`, a `{ key: value }` object or a `[{ key, value }]` list. Seeded
+facts carry `source: "seed"` and the first one is listed first.
+
+```ts
+const store = createLocalMemoryStore("myapp:memory", { seed: { "preferred-language": "繁體中文" } });
+```
+
+A seed is written once, into a store that has never been written: a new in-memory store, or a
+localStorage key that does not exist yet. It never overwrites an edit, and after the person clears
+everything the key holds `{}`, so the seed does not come back on reload. For a store of your own,
+`seedMemory(store, seed, vars?)` writes the seed when that scope lists nothing (it cannot tell
+"never written" from "cleared", so it seeds again after a clear).
+
+### Who wrote a fact
+
+`MemoryEntry` has an optional `source`: `"model"` (the `remember` tool), `"user"` (an edit in the
+memory screen), `"seed"`, or `"shared"` (below). `set` takes it as a fourth argument,
+`set(key, value, vars, { source })`, and `restore` keeps it. Both built-in stores keep it; a store
+that does not simply returns entries without it. `MemoryPanel` shows it as a quiet word beside the
+time ("Edited by you", "Preset", "Shared"; zh-TW「你編輯過」「預設」「共用」), and nothing for the model's
+own facts.
+
+### Memory per user, workspace or agent (scopes)
+
+Every store call takes the `vars` the agent runs with; the built-in stores ignore them.
+`scopedMemoryStore` gives them a meaning: `scope(vars)` names a scope, and each scope is its own
+store, made on first use by `create`. So each scope keeps its own cap, its own seed and its own
+change feed.
+
+```ts
+import { createLocalMemoryStore, createMemoryMemoryStore, scopedMemoryStore } from "@supersolutions/super-chat-core";
+
+const store = scopedMemoryStore({
+  scope: (vars) => vars.userId as string | undefined,
+  create: (userId) => createLocalMemoryStore(`myapp:memory:${userId}`, { seed: { tone: "Friendly." } }),
+  // Optional: read-only facts every scope sees, under its own.
+  shared: createMemoryMemoryStore({ seed: { units: "Use metric units." } }),
+});
+
+const memory = memoryPreset("preferences", { store });
+const client = new AgentClient({ ..., vars: { userId } });
+<MemoryPanel store={store} vars={{ userId }} />
+```
+
+- With no scope (the function returns `undefined`, `null` or `""`), reads see only the shared
+  facts and writes throw, so a fact never lands in a scope nobody named. Return a fallback such
+  as `"guest"` to allow them.
+- Shared facts are listed after the scope's own, marked `source: "shared"`. A scope's fact with
+  the same key hides the shared one (a personal override). Nothing written through the scoped
+  store reaches `shared`: writes go to the scope, and removing a key that exists only in `shared`
+  does nothing. `MemoryPanel` draws shared facts without edit or delete, and "clear all" leaves
+  them.
+- `store.forScope(id)` is the store behind one scope, for an admin screen.
+- Scope stores are kept for the life of the scoped store. A server with many users should back
+  `create` with something that does not hold every user in memory.
+
+A store you wrote that already keeps a row per user does not need this: read `vars` yourself.
+
+### Export and import
+
+```ts
+import { exportMemory, importMemory } from "@supersolutions/super-chat-core";
+
+const snapshot = await exportMemory(store, { userId });       // { format: "superchat.memory", version: 1, exportedAt, entries }
+download(JSON.stringify(snapshot));
+
+const result = await importMemory(store, fileText, { mode: "merge", vars: { userId } });
+// { written, skipped, removed }
+```
+
+The snapshot is plain JSON. `importMemory` takes the object or its JSON text and throws a
+`TypeError`, before touching the store, for anything that is not a snapshot of a version it reads.
+
+- `merge` (the default) writes a fact when the store does not have its key or has an older one,
+  so importing an old backup does not undo newer edits. `replace` removes the scope's facts first.
+- Facts keep their `updatedAt` and `source` through `restore`; a store without `restore` gets them
+  through `set`, oldest first (same order, today's time).
+- Malformed facts, keys over 100 or values over 2,000 characters, and shared facts are skipped and
+  counted. Shared facts are never exported.
+
+### Source and tool options
+
+All optional; without them each behaves as before.
+
+`createMemorySource(store, options)`:
+
+| Option | What it does |
+| --- | --- |
+| `id`, `priority`, `maxEntries` | Layer id (default `memory`), budget priority (500), facts injected (50). |
+| `header`, `footer` | Replace the line above or below the facts; `""` leaves it out. |
+| `format(entries, input)` | Draw the whole layer. Return `""` to contribute nothing. `memoryLine(entry)` is the default's one-line, length-bounded rendering; keep its guarantees, since a raw newline in a value reads as more facts. |
+| `rank(entries, input)` | Reorder or filter before the cap, for relevance to `input.query`. `rankMemoryByQuery(entries, query)` is a small lexical one (CJK by two-character pieces); swap in embeddings if you have them. |
+
+`createRememberTool(store, options)`:
+
+| Option | What it does |
+| --- | --- |
+| `name`, `description` | Default `remember`. The conversation's "Remembered" note only recognises `remember`. |
+| `maxKeyChars`, `maxValueChars` | Defaults 100 and 2,000. The layer clips values at 2,000 whatever this says. |
+| `allowKeys` | A list (also sent to the model as the key's `enum`), or `(key) => true \| false \| "refusal the model reads"`. |
+| `forget` | `false`: `value` is required and the tool cannot remove facts. |
+| `requireApproval` | The tool becomes `side: "confirm"`: the runtime shows an approval card ("Remember this?" / "Forget this?") before each write, and with nobody to ask it does not write. |
+
+`createRecallTool(store, options)` is the read half as a tool, for an agent that should ask for
+what it remembers rather than (or as well as) have it all in context. Input `{ about?, key? }`,
+output `{ memories: [{ key, value }] }`, `side: "read"`. Options: `name` (default `recallMemory`),
+`description`, `limit` (5), `rank(entries, about)`, `loading`, `display`.
+
+### Your own source
+
 Writing your own is the whole extension point:
 
 ```ts

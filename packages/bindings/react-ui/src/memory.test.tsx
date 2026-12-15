@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createMemoryMemoryStore, type Message } from "@supersolutions/super-chat-core";
+import { createMemoryMemoryStore, scopedMemoryStore, type Message } from "@supersolutions/super-chat-core";
 import { createMemoryManager } from "@supersolutions/super-chat-ui-core";
 import { AgentClient, serverRunConfig } from "@supersolutions/super-chat-client";
 import { AgentProvider } from "@supersolutions/super-chat-react";
@@ -95,6 +95,42 @@ describe("MemoryPanel", () => {
     expect(text(renderToStaticMarkup(<LabelsProvider labels={zhTW}><MemoryPanel store={manager} /></LabelsProvider>))).toBe(
       "記憶 已清除 2 條記憶。 復原 目前沒有記憶。",
     );
+  });
+
+  it("names who wrote a fact when it was not the model, and draws no buttons for a shared one", async () => {
+    const vars = { userId: "ann" };
+    const store = scopedMemoryStore({
+      scope: (v) => v.userId as string,
+      create: () => createMemoryMemoryStore({ seed: { start: "Seeded fact." } }),
+      shared: createMemoryMemoryStore({ seed: { policy: "Shared fact." } }),
+    });
+    await store.list(vars); // makes ann's scope, seeded
+    await new Promise((r) => setTimeout(r, 2));
+    await store.set("edited", "Edited fact.", vars, { source: "user" });
+    await new Promise((r) => setTimeout(r, 2));
+    await store.set("model", "Model fact.", vars, { source: "model" });
+    const manager = createMemoryManager(store, { vars });
+    manager.subscribe(() => {});
+    await settle();
+    const items = renderToStaticMarkup(<MemoryPanel store={manager} />).match(/<li[^>]*>.*?<\/li>/g) ?? [];
+    expect(items.map((i) => (i.match(/sc-memory__source--(\w+)/) ?? [])[1] ?? "-")).toEqual(["-", "user", "seed", "shared"]);
+    expect(text(items[1]!)).toContain("Edited by you");
+    expect(text(items[2]!)).toContain("Preset");
+    expect(text(items[3]!)).toContain("Shared");
+    expect(items[3]).not.toContain('aria-label="Delete"');
+    expect(items[2]).toContain('aria-label="Delete"');
+    const zh = renderToStaticMarkup(<LabelsProvider labels={zhTW}><MemoryPanel store={manager} /></LabelsProvider>);
+    expect(text(zh)).toContain("你編輯過");
+    expect(text(zh)).toContain("預設");
+    expect(text(zh)).toContain("共用");
+  });
+
+  it("offers no clear-all when every fact is shared", async () => {
+    const store = scopedMemoryStore({ scope: () => "me", create: () => createMemoryMemoryStore(), shared: createMemoryMemoryStore({ seed: { p: "Shared." } }) });
+    const manager = createMemoryManager(store);
+    manager.subscribe(() => {});
+    await settle();
+    expect(text(renderToStaticMarkup(<MemoryPanel store={manager} />))).not.toContain("Clear all");
   });
 
   it("marks the fact it was opened at", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createMemoryMemoryStore, type MemoryEntry, type MemoryStore } from "@supersolutions/super-chat-core";
+import { createMemoryMemoryStore, scopedMemoryStore, type MemoryEntry, type MemoryStore } from "@supersolutions/super-chat-core";
 import { createMemoryManager, memoryNotesOf } from "./memory.js";
 
 /** Lets the manager's pending lists settle. */
@@ -147,10 +147,12 @@ describe("createMemoryManager", () => {
   it("passes the host's vars to every store call", async () => {
     const store = plainStore();
     const seen: unknown[] = [];
+    // Where `vars` sits in each method's arguments (`set` may take a `meta` after it).
+    const varsAt = { list: 0, set: 2, remove: 1 } as const;
     for (const method of ["list", "set", "remove"] as const) {
       const original = store[method].bind(store) as (...args: unknown[]) => Promise<unknown>;
       (store as unknown as Record<string, unknown>)[method] = (...args: unknown[]) => {
-        seen.push(args[args.length - 1]);
+        seen.push(args[varsAt[method]]);
         return original(...args);
       };
     }
@@ -175,6 +177,38 @@ describe("createMemoryManager", () => {
     resolvers[0]!([{ key: "old", value: "v", updatedAt: 1 }]);
     await settle();
     expect(manager.get().entries.map((e) => e.key)).toEqual(["new"]);
+  });
+});
+
+describe("createMemoryManager with sources and shared facts", () => {
+  it("an edit marks the fact as the person's; undo puts back a deleted fact's source", async () => {
+    const store = createMemoryMemoryStore({ seed: { lang: "zh-TW", tone: "warm" } });
+    const manager = createMemoryManager(store);
+    manager.subscribe(() => {});
+    await settle();
+    await manager.update("lang", "English");
+    expect((await store.list()).find((e) => e.key === "lang")!.source).toBe("user");
+    await manager.remove("tone");
+    await manager.undo();
+    expect((await store.list()).find((e) => e.key === "tone")!.source).toBe("seed");
+  });
+
+  it("leaves shared facts alone: no edit, no delete, and clear keeps them", async () => {
+    const shared = createMemoryMemoryStore({ seed: { policy: "Metric units." } });
+    const vars = { userId: "ann" };
+    const store = scopedMemoryStore({ scope: (v) => v.userId as string, create: () => createMemoryMemoryStore(), shared });
+    await store.set("mine", "v", vars);
+    const manager = createMemoryManager(store, { vars });
+    manager.subscribe(() => {});
+    await settle();
+    expect(manager.get().entries.map((e) => `${e.key}:${e.source ?? ""}`)).toEqual(["mine:", "policy:shared"]);
+    await manager.update("policy", "Imperial.");
+    await manager.remove("policy");
+    expect(manager.get().failure).toBeNull();
+    await manager.clear();
+    expect(manager.get().removed?.entries.map((e) => e.key)).toEqual(["mine"]);
+    expect(manager.get().entries.map((e) => e.key)).toEqual(["policy"]);
+    expect((await shared.list())[0]!.value).toBe("Metric units.");
   });
 });
 

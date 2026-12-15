@@ -11,6 +11,8 @@
 // beside the answer, and `Thread`'s `onOpenMemory` is what that note opens.
 //
 // The state lives in `createMemoryManager` (ui-core), so another binding reads the same rules.
+// A fact's `source` shows as a quiet word beside its time (the host's starting facts, the person's
+// own edits, facts shared by every scope); shared facts are read-only here, so they have no buttons.
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ContentPart, MemoryEntry, MemoryStore } from "@supersolutions/super-chat-core";
@@ -130,7 +132,7 @@ export function MemoryPanel({ store, vars, focusKey, onClose, className }: Memor
     <section className={`sc-memory${className ? ` ${className}` : ""}`} aria-label={labels.memory}>
       <header className="sc-memory__header">
         <h2 className="sc-memory__title">{labels.memory}</h2>
-        {entries.length ? (
+        {entries.some((e) => e.source !== "shared") ? (
           <button
             type="button"
             className="sc-btn sc-btn--ghost sc-btn--sm sc-memory__clear"
@@ -282,36 +284,43 @@ function MemoryRow({
             <p className="sc-memory__value" id={id}>
               {entry.value}
             </p>
-            <time className="sc-memory__time sc-muted" dateTime={new Date(entry.updatedAt).toISOString()}>
-              {memoryTime(entry.updatedAt, labels)}
-            </time>
+            <div className="sc-memory__meta sc-muted">
+              <time className="sc-memory__time" dateTime={new Date(entry.updatedAt).toISOString()}>
+                {memoryTime(entry.updatedAt, labels)}
+              </time>
+              {entry.source && entry.source !== "model" ? (
+                <span className={`sc-memory__source sc-memory__source--${entry.source}`}>{labels.memorySource(entry.source)}</span>
+              ) : null}
+            </div>
           </div>
-          <div className="sc-memory__actions">
-            <button
-              ref={editButton}
-              type="button"
-              className="sc-btn sc-btn--ghost sc-btn--sm sc-memory__icon"
-              aria-label={labels.memoryEdit}
-              aria-describedby={id}
-              title={labels.memoryEdit}
-              onClick={() => {
-                setDraft(entry.value);
-                onEdit();
-              }}
-            >
-              <PencilIcon />
-            </button>
-            <button
-              type="button"
-              className="sc-btn sc-btn--ghost sc-btn--sm sc-memory__icon"
-              aria-label={labels.memoryDelete}
-              aria-describedby={id}
-              title={labels.memoryDelete}
-              onClick={onDelete}
-            >
-              <TrashIcon />
-            </button>
-          </div>
+          {entry.source === "shared" ? null : (
+            <div className="sc-memory__actions">
+              <button
+                ref={editButton}
+                type="button"
+                className="sc-btn sc-btn--ghost sc-btn--sm sc-memory__icon"
+                aria-label={labels.memoryEdit}
+                aria-describedby={id}
+                title={labels.memoryEdit}
+                onClick={() => {
+                  setDraft(entry.value);
+                  onEdit();
+                }}
+              >
+                <PencilIcon />
+              </button>
+              <button
+                type="button"
+                className="sc-btn sc-btn--ghost sc-btn--sm sc-memory__icon"
+                aria-label={labels.memoryDelete}
+                aria-describedby={id}
+                title={labels.memoryDelete}
+                onClick={onDelete}
+              >
+                <TrashIcon />
+              </button>
+            </div>
+          )}
         </>
       )}
     </li>

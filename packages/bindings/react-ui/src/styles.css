@@ -518,7 +518,9 @@
 .sc-memory__item--focus { background: var(--sc-surface-2); box-shadow: inset 2px 0 0 var(--sc-line-strong); }
 .sc-memory__text { flex: 1; min-width: 0; display: grid; gap: var(--sc-sp-2); }
 .sc-memory__value { margin: 0; line-height: var(--sc-lh-ui); overflow-wrap: anywhere; white-space: pre-wrap; }
+.sc-memory__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sc-sp-6); font-size: var(--sc-fs-micro); }
 .sc-memory__time { font-size: var(--sc-fs-micro); font-variant-numeric: tabular-nums; }
+.sc-memory__source::before { content: "·"; margin-right: var(--sc-sp-6); }
 .sc-memory__actions { display: flex; gap: var(--sc-sp-2); flex: none; }
 .sc-memory__icon { padding: var(--sc-sp-6); color: var(--sc-text-muted); border-color: transparent; }
 .sc-memory__icon:hover:not(:disabled) { color: var(--sc-text); }

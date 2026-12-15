@@ -20,7 +20,7 @@ design decisions.
 | `cards` | validator + schema for the 23 built-in agent-card kinds |
 | `runtime` | the agent loop, tool execution, background job polling |
 | `runtime/metering` | provider-neutral step/run usage records and an optional delivery sink |
-| `memory`, `retrieval` | pluggable long-term memory and cited-evidence retrieval seams; a `MemoryStore` may also offer `subscribe` and `restore` for a memory screen |
+| `memory`, `retrieval` | pluggable long-term memory and cited-evidence retrieval seams; a `MemoryStore` may also offer `subscribe` and `restore` for a memory screen. `memoryPreset("preferences" \| "companion" \| "readonly", { store })` returns the memory source, tools (`remember`, `createRecallTool`'s `recallMemory`) and skill in one call; stores take a `seed`; `scopedMemoryStore` separates memory per user or workspace with an optional read-only shared layer; `exportMemory` / `importMemory` move it as versioned JSON ([guide](../../docs/guide/context.md#memory-in-one-call-presets)) |
 | `mcp` | Streamable HTTP MCP client and tool import |
 | `app-state` | lets the agent read/operate host application state |
 | `documents` | the document seam: store, anchored edit protocol, `.eml` exit |
