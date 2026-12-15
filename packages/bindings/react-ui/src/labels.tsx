@@ -194,6 +194,22 @@ export type Labels = {
   revert: string;
   improveHint: string;
   revertHint: string;
+  // Memory: the facts the agent keeps across conversations
+  memory: string;
+  /** Beside an answer whose turn saved a fact. */
+  memoryRemembered: string;
+  /** Beside an answer whose turn forgot one. */
+  memoryForgot: string;
+  memoryEmpty: string;
+  memoryEdit: string;
+  memorySave: string;
+  memoryDelete: string;
+  memoryClearAll: string;
+  memoryClose: string;
+  memoryDeleted: string;
+  memoryCleared: (count: number) => string;
+  memoryUndo: string;
+  memoryFailed: (action: "load" | "save" | "delete" | "restore") => string;
   // The side panel
   panel: ChatPanelLabels;
 };
@@ -346,6 +362,20 @@ export const enLabels: Labels = {
   revert: "Revert",
   improveHint: "Improve this prompt",
   revertHint: "Revert to your original prompt",
+  memory: "Memory",
+  memoryRemembered: "Remembered",
+  memoryForgot: "Forgot",
+  memoryEmpty: "Nothing remembered yet.",
+  memoryEdit: "Edit",
+  memorySave: "Save",
+  memoryDelete: "Delete",
+  memoryClearAll: "Clear all",
+  memoryClose: "Close memory",
+  memoryDeleted: "Deleted.",
+  memoryCleared: (count) => `Cleared ${count} ${plural(count, "memory", "memories")}.`,
+  memoryUndo: "Undo",
+  memoryFailed: (action) =>
+    action === "load" ? "Couldn’t load memory." : action === "save" ? "Couldn’t save." : action === "delete" ? "Couldn’t delete." : "Couldn’t undo.",
   panel: {
     opened: "Opened beside the chat",
     open: "Open",
@@ -501,6 +531,19 @@ export const zhTW: Labels = {
   revert: "還原",
   improveHint: "優化這段提示",
   revertHint: "還原成你原本的提示",
+  memory: "記憶",
+  memoryRemembered: "已記住",
+  memoryForgot: "已忘記",
+  memoryEmpty: "目前沒有記憶。",
+  memoryEdit: "編輯",
+  memorySave: "儲存",
+  memoryDelete: "刪除",
+  memoryClearAll: "全部清除",
+  memoryClose: "關閉記憶",
+  memoryDeleted: "已刪除。",
+  memoryCleared: (count) => `已清除 ${count} 條記憶。`,
+  memoryUndo: "復原",
+  memoryFailed: (action) => (action === "load" ? "無法載入記憶。" : action === "save" ? "沒有儲存成功。" : action === "delete" ? "沒有刪除成功。" : "無法復原。"),
   panel: {
     opened: "已在聊天旁邊開啟",
     open: "開啟",

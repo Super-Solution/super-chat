@@ -20,7 +20,7 @@ design decisions.
 | `cards` | validator + schema for the 23 built-in agent-card kinds |
 | `runtime` | the agent loop, tool execution, background job polling |
 | `runtime/metering` | provider-neutral step/run usage records and an optional delivery sink |
-| `memory`, `retrieval` | pluggable long-term memory and cited-evidence retrieval seams |
+| `memory`, `retrieval` | pluggable long-term memory and cited-evidence retrieval seams; a `MemoryStore` may also offer `subscribe` and `restore` for a memory screen |
 | `mcp` | Streamable HTTP MCP client and tool import |
 | `app-state` | lets the agent read/operate host application state |
 | `documents` | the document seam: store, anchored edit protocol, `.eml` exit |

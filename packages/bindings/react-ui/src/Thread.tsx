@@ -45,6 +45,7 @@ import { Thinking } from "./agent/Thinking.js";
 import { useLabels, type Labels } from "./labels.js";
 import { describeCall, previewJson } from "./tool-display.js";
 import { EmptyThread, type Suggestion } from "./Suggestions.js";
+import { MemoryNotes } from "./memory.js";
 
 function partsOf(message: Message) {
   const cards: Card[] = [];
@@ -206,13 +207,15 @@ export type MessageViewProps = {
   onFeedback?: (message: Message, value: MessageFeedback | null) => void;
   /** More controls in an answer's row, after Copy, Retry and the thumbs (Share, Pin, Save…). */
   actions?: (message: Message, source: string) => ReactNode;
+  /** Makes the "Remembered" / "Forgot" note beside an answer a button that opens the host's memory screen at that fact. */
+  onOpenMemory?: (key: string) => void;
 };
 
 // Memoised: the thread draws every message, and a token landing re-renders the thread. Without this a
 // long conversation re-draws all of its history for every streamed token (2,000 messages: ~70 ms a token).
 // `@__PURE__`: a bare top-level call cannot be dropped by a bundler, and keeping it made every card in the
 // catalogue part of a CodeBlock-only bundle (3 KB -> 29 KB gzip; the size gate catches it).
-export const MessageView = /* @__PURE__ */ memo(function MessageView({ message, respond, onRegenerate, feedback, onFeedback, actions }: MessageViewProps) {
+export const MessageView = /* @__PURE__ */ memo(function MessageView({ message, respond, onRegenerate, feedback, onFeedback, actions, onOpenMemory }: MessageViewProps) {
   const labels = useLabels();
   const { cards, rest, providerTools } = useMemo(() => partsOf(message), [message]);
   const isInteractive = useInteractiveKinds();
@@ -308,6 +311,7 @@ export const MessageView = /* @__PURE__ */ memo(function MessageView({ message, 
       {media.length ? <MediaParts parts={media} /> : null}
       {providerTools.length ? <ProviderToolChips items={providerTools} /> : null}
       {calls.length || results.length ? <ToolActivity calls={calls} results={results} /> : null}
+      {results.length ? <MemoryNotes parts={results} onOpen={onOpenMemory} /> : null}
       {segments ? (
         segments.map((segment) =>
           segment.type === "text" ? (
@@ -753,7 +757,7 @@ function StreamedSurface({ callId, card, spec }: { callId: string; card?: Card; 
 }
 
 /** The live turn: streamed text, cards as they arrive, and any blocking card. */
-export function LiveTurn() {
+export function LiveTurn({ onOpenMemory }: { onOpenMemory?: (key: string) => void } = {}) {
   const labels = useLabels();
   const run = useRun();
   const { pending, respond } = useCardAction();
@@ -863,6 +867,7 @@ export function LiveTurn() {
       ) : null}
       {providerTools.length ? <ProviderToolChips items={providerTools} /> : null}
       {calls.length ? <ToolActivity calls={calls} results={results} /> : null}
+      {results.length ? <MemoryNotes parts={results} onOpen={onOpenMemory} /> : null}
       {/* Text and tool outputs, in the order they happened. A known tool output
           owns one stable slot from arguments → preview or skeleton → card:
           keying the wrapper by callId keeps a generated image or chart from
@@ -976,6 +981,11 @@ export type ThreadProps = {
   onFeedback?: (message: Message, value: MessageFeedback | null) => void;
   /** More controls in each answer's row (Share, Pin, Save…). Receives the answer's Markdown source. */
   actions?: (message: Message, source: string) => ReactNode;
+  /**
+   * Opens the host's memory screen (`MemoryPanel`) at a fact. A turn that called `remember` shows a
+   * small "Remembered" or "Forgot" note beside its answer; with this, the note is a button.
+   */
+  onOpenMemory?: (key: string) => void;
 };
 
 /**
@@ -989,7 +999,7 @@ export function Thread(props: ThreadProps) {
   return host ? body : <CardRefProvider host={builtinCardRefHost}>{body}</CardRefProvider>;
 }
 
-function ThreadBody({ empty, suggestions, formatError, onFeedback, actions }: ThreadProps) {
+function ThreadBody({ empty, suggestions, formatError, onFeedback, actions, onOpenMemory }: ThreadProps) {
   const labels = useLabels();
   const { messages, status, error, regenerate, isRunning } = useThread();
   const { respond } = useCardAction();
@@ -1073,11 +1083,12 @@ function ThreadBody({ empty, suggestions, formatError, onFeedback, actions }: Th
                 feedback={verdicts[m.id]}
                 onFeedback={onFeedback ? markFeedback : undefined}
                 actions={actions}
+                onOpenMemory={onOpenMemory}
               />
             </div>
           );
         })}
-        <LiveTurn />
+        <LiveTurn onOpenMemory={onOpenMemory} />
         {status === "error" ? <ErrorBlock error={error} onRetry={() => void regenerate()} format={formatError} /> : null}
         <div ref={bottomRef} />
       </div>

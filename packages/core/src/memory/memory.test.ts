@@ -153,3 +153,115 @@ describe("hostile or careless facts", () => {
     expect(built.system).not.toMatch(/\n- admin:/);
   });
 });
+
+describe("memory store change notification", () => {
+  const fakeStorage = () => {
+    const data = new Map<string, string>();
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+    };
+    return data;
+  };
+
+  for (const [name, make] of [
+    ["in-memory", () => createMemoryMemoryStore()],
+    ["localStorage", () => (fakeStorage(), createLocalMemoryStore("test:memory"))],
+  ] as const) {
+    it(`${name}: tells subscribers about set, remove and restore, and stops after unsubscribe`, async () => {
+      const store = make();
+      const listener = vi.fn();
+      const off = store.subscribe!(listener);
+      await store.set("lang", "Rust");
+      expect(listener).toHaveBeenCalledTimes(1);
+      await store.remove("lang");
+      expect(listener).toHaveBeenCalledTimes(2);
+      // Removing a key that is not there changed nothing, so nobody is told.
+      await store.remove("lang");
+      expect(listener).toHaveBeenCalledTimes(2);
+      await store.restore!([{ key: "lang", value: "Rust", updatedAt: 5 }]);
+      expect(listener).toHaveBeenCalledTimes(3);
+      off();
+      await store.set("tone", "terse");
+      expect(listener).toHaveBeenCalledTimes(3);
+    });
+
+    it(`${name}: restore keeps updatedAt, so an undone delete goes back to its place`, async () => {
+      vi.useFakeTimers();
+      try {
+        const store = make();
+        vi.setSystemTime(1_000);
+        await store.set("old", "a");
+        vi.setSystemTime(2_000);
+        await store.set("new", "b");
+        const before = await store.list();
+        await store.remove("old");
+        vi.setSystemTime(9_000);
+        await store.restore!(before.filter((e) => e.key === "old"));
+        expect(await store.list()).toEqual(before);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it(`${name}: a listener that throws does not stop the write or the other listeners`, async () => {
+      const store = make();
+      const other = vi.fn();
+      store.subscribe!(() => {
+        throw new Error("broken reader");
+      });
+      store.subscribe!(other);
+      await store.set("lang", "Rust");
+      expect(other).toHaveBeenCalledTimes(1);
+      expect((await store.list()).map((e) => e.key)).toEqual(["lang"]);
+    });
+  }
+
+  it("restore ignores malformed entries", async () => {
+    const store = createMemoryMemoryStore();
+    await store.restore!([{ key: "ok", value: "v", updatedAt: 1 }, { key: "bad" } as never, null as never]);
+    expect((await store.list()).map((e) => e.key)).toEqual(["ok"]);
+  });
+
+  it("localStorage: another tab's write to the same key notifies; other keys do not", async () => {
+    fakeStorage();
+    const handlers = new Set<(e: { key?: string | null }) => void>();
+    const g = globalThis as { addEventListener?: unknown; removeEventListener?: unknown };
+    const savedAdd = g.addEventListener;
+    const savedRemove = g.removeEventListener;
+    g.addEventListener = (_t: string, l: (e: { key?: string | null }) => void) => void handlers.add(l);
+    g.removeEventListener = (_t: string, l: (e: { key?: string | null }) => void) => void handlers.delete(l);
+    try {
+      const store = createLocalMemoryStore("test:memory");
+      const listener = vi.fn();
+      const off = store.subscribe!(listener);
+      for (const h of handlers) h({ key: "something-else" });
+      expect(listener).not.toHaveBeenCalled();
+      for (const h of handlers) h({ key: "test:memory" });
+      expect(listener).toHaveBeenCalledTimes(1);
+      off();
+      expect(handlers.size).toBe(0);
+    } finally {
+      g.addEventListener = savedAdd;
+      g.removeEventListener = savedRemove;
+    }
+  });
+
+  it("a host store without subscribe or restore still types and works with the tool and source", async () => {
+    const entries = new Map<string, string>();
+    const store: import("./memory.js").MemoryStore = {
+      async list() {
+        return [...entries].map(([key, value]) => ({ key, value, updatedAt: 0 }));
+      },
+      async set(key, value) {
+        entries.set(key, value);
+      },
+      async remove(key) {
+        entries.delete(key);
+      },
+    };
+    await createRememberTool(store).execute!({ key: "lang", value: "Rust" }, { vars: {} } as never);
+    expect(entries.get("lang")).toBe("Rust");
+  });
+});

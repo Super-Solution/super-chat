@@ -7,6 +7,9 @@ binding does not have to reimplement them:
   `renderMarkdownWithAnchors` (a source-span map for quoting).
 - `format.ts` — `formatValue`, `formatDelta`, `toneClass`, `deltaTone` for card values.
 - `export.ts` — `threadToMarkdown`, `downloadThread`.
+- `memory.ts` — `createMemoryManager`, the state behind a memory screen (list, edit, delete,
+  clear, undo) as a `get` / `subscribe` store, and `memoryNotesOf`, which reads the facts a
+  turn's `remember` calls saved or forgot.
 
 No React, no DOM framework. Part of the [superchat](../../README.md) monorepo. The React
 components live in [`@supersolutions/super-chat-ui`](../bindings/react-ui/README.md); the shared stylesheet still
