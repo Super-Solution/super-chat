@@ -1,6 +1,6 @@
 {
   "name": "@supersolutions/super-chat-react-native",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Native React bindings and conversation components for Super Chat on iOS and Android.",
   "license": "Apache-2.0",
   "author": "SUPER SOLUTION LABS INC",
