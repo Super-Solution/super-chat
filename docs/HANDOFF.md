@@ -367,10 +367,13 @@ markup, and Counsel, Milo and SupWallet each run a real `AgentClient`
   saves the assistant's reply when the run ends, so a page left mid-run has a
   saved turn with no reply. SupWallet says so ("interrupted before SupWallet
   answered") instead of showing an empty turn.
-- **The kit's `CardRenderer` draws its own generic expired line before a custom
-  renderer is reached.** A custom kind that wants its own expired look (as
-  SupWallet's does) has to check `card.expired` itself, outside the kit's
-  renderer.
+- **An expired card gets the kit's generic line unless its view asks otherwise.**
+  `CardRenderer` used to draw that line before any custom renderer was reached,
+  so SupWallet checks `card.expired` itself, outside the kit's renderer. A view
+  made with `defineCardView(kind, View, { expired })` and passed to
+  `CardRendererProvider`'s `cards` now draws its own expired state; the
+  component gets the card with only `{ kind }` left in its spec and
+  `card.action` intact. SupWallet has not been moved onto it yet.
 - **Two Playwright checks fail on Windows independently of this work**; both
   fail the same way on 0.7.1 (`345c9af`). `tests/thread.spec.ts:140` (table
   copy as TSV) reads the clipboard with CRLF line ends, so the first line keeps

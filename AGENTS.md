@@ -48,7 +48,8 @@ Run `pnpm verify` before you call work done. It runs, in order:
 - **Cards register validator and renderer together.** A built-in kind is added to `BUILTIN_CARDS` (core) and
   `BUILTIN_RENDERERS` (ui); `registry-sync.test.ts` fails if one is missing. Define kinds with `defineCardKind`
   so the validator enforces the schema's types. `CardRendererProvider` warns in development about a registered
-  kind with no renderer.
+  kind with no renderer. Renderers are drawn with the `Card.*` primitives (`cards/Card.tsx`); a custom kind pairs
+  its definition and view with `defineCardView` ([skill](skills/define-card/SKILL.md)).
 - **Built-in card summaries stay domain-neutral.** A kind's `summary` is what the model reads when choosing;
   an industry noun there skews every agent built on the kit.
 - **Presets are allowlists.** A new tool is invisible until a preset includes it; a skill grants relevance,
