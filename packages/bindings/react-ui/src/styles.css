@@ -3033,6 +3033,10 @@ button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text)
 .sc-composer--stacked .sc-composer__input { width: 100%; }
 .sc-composer__bar { display: flex; align-items: center; gap: var(--sc-sp-8); }
 .sc-composer__spacer { flex: 1; }
+/* Composer.RichInput: the input's box, drawn by a contenteditable so chips (.sc-ai__pill) sit in the text. */
+.sc-composer__rich { overflow-y: auto; line-height: 1.5; white-space: pre-wrap; word-break: break-word; min-width: 0; }
+.sc-composer__rich[data-empty]::before { content: attr(data-placeholder); color: var(--sc-text-muted); pointer-events: none; }
+.sc-composer--stacked .sc-composer__rich { width: auto; }
 .sc-composer__tokens { font-size: var(--sc-fs-micro); color: var(--sc-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .sc-composer__model {

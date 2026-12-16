@@ -116,6 +116,7 @@ React Server Component, where `Composer.Root` cannot be reached.
 | --- | --- |
 | `Root` | The `<form class="sc-composer">`: submits, takes dropped files, provides the composer. Takes the hook's options, a `className`, or a `composer` from your own `useComposer()` |
 | `Input` | The `<textarea>`: Enter sends, Shift+Enter breaks the line, `/` and `@` open the menu, pasted files attach |
+| `RichInput` | The same field as a contenteditable, where a picked `/skill` or `@tool` is a chip that deletes as one unit. Use it or `Input`, not both |
 | `Suggest` | The `/` skills and `@` tools menu |
 | `Clips`, `Quotes` | What the next message carries from a selection or a document |
 | `Attachments`, `Rejected` | The files waiting, and the ones refused with the reason (`role="alert"`) |
@@ -154,6 +155,50 @@ What it keeps for you, so a hand-written composer does not lose it:
 - **Files.** Held to `accept` and `maxFileBytes` with a reason for each refusal; the same file twice is one. With
   `onAttachFile` the host stages files on the client and the composer only lists them, so it never inlines them
   a second time.
+
+### Chips in the text: `Composer.RichInput`
+
+`RichInput` takes `Input`'s place when a picked skill or tool should stay visible as a chip rather than
+turn into `/legal` text. It keeps every rule above (it hands its keys to the composer's own), and adds what a
+contenteditable needs:
+
+```tsx
+<Composer.Root>
+  <Composer.Suggest />
+  <Composer.RichInput placeholder="Type / for a skill or @ for a tool" />
+  <Composer.Send />
+  <Composer.Stop />
+</Composer.Root>
+```
+
+- **What is sent is text.** `value` is the editor as plain text: a chip is its `text` (by default `/id`, the
+  same as `Input` would have inserted), a line break is `\n`. Clearing `value` (a send) or setting it (ArrowUp
+  recall, your own `value`) rewrites the editor.
+- **IME.** While a Bopomofo, Cangjie, pinyin or kana candidate window is open, no key is passed on, the menu
+  does not open and the editor is never rewritten. It checks `isComposing`, Safari's `keyCode` 229 and its own
+  `compositionstart`/`compositionend`, because not every browser sets the first two on every key.
+- **Paste and drop are plain text.** HTML from a page arrives as its text, never as markup or as a chip;
+  pasted or dropped files go to the composer's files, once. Ctrl/Cmd+B, I and U do nothing.
+- **Screen readers** get a `textbox` with `aria-multiline`, named by the placeholder (in the active language
+  when you give none), `aria-autocomplete="list"` while a trigger can open the menu, and `aria-disabled` when
+  `disabled`. Each chip's remove button is named.
+
+Props: `placeholder`, `className` (default `sc-composer__input sc-composer__rich`), `triggers` (default
+`["/", "@"]`, `[]` for none), `chip(item, trigger)` to choose a chip's `label` and `text`, `disabled`, and
+`handleRef` for `insertChip`, `setText`, `chips()` and `focus()` from outside.
+
+The primitives do not need a thread. `ComposerProvider value={state}` gives them a `ComposerState` you built
+yourself, sending through your own callback; the two optional members a rich field uses are `setTrigger` (it
+reports the trigger at its caret) and `attachField` (it inserts the pick itself).
+
+### `AgentInput` is deprecated
+
+`AgentInput` (`/agent`) is now `Composer.RichInput` inside its own layout (the `+` menu, the palette, the model
+picker, "improve"), fed through `ComposerProvider` from its props. Its props, markup and classes are
+unchanged and it stays exported until a major release. What changed is what the shared rules fixed: the Enter
+that confirms an IME candidate no longer submits, Esc stops a run when `onStop` is given, a Shift+Enter line
+break is kept in the submitted text, a paste is plain text, and a pasted file goes to `onAttach`. New code
+should use the primitives.
 
 ## Ratings, extra controls, error text
 

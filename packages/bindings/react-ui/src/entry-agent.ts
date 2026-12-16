@@ -39,3 +39,6 @@ export {
   type AgentSkill,
   type AgentAttachment,
 } from "./agent/index.js";
+// The pill editor AgentInput is built on, and the provider that drives it from your own state.
+export { ComposerProvider } from "./composer-context.js";
+export { ComposerRichInput, type ComposerRichInputProps, type RichInputHandle, type RichChip } from "./rich-input.js";

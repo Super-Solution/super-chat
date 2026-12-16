@@ -10,8 +10,6 @@
 // is a rule the next hand-written composer silently drops.
 
 import {
-  createContext,
-  useContext,
   useMemo,
   useRef,
   useState,
@@ -39,6 +37,10 @@ import {
   type TriggerState,
 } from "./Autocomplete.js";
 import { formatBytes, useLabels, type Labels } from "./labels.js";
+import { ComposerContext, useComposerContext } from "./composer-context.js";
+import { ComposerRichInput } from "./rich-input.js";
+
+export { useComposerContext };
 
 // ---------------------------------------------------------------------------------------------
 // Rules that need no React. Exported for the tests; the package exposes them through the hook.
@@ -174,6 +176,14 @@ export function composerKeyAction(
 /** The text field the composer drives: the kit's `<textarea>`, or a host's `<input>`. */
 export type ComposerField = HTMLTextAreaElement | HTMLInputElement;
 
+/**
+ * A field that is not a text control (`Composer.RichInput`'s contenteditable) and so inserts a
+ * picked suggestion itself, as a chip, over the trigger it found at its own caret.
+ */
+export type ComposerRichField = {
+  pick(item: SuggestItem, trigger: TriggerState): void;
+};
+
 export type UseComposerOptions = {
   /** Refuse to send past this. Omit for no limit — the kit does not guess. */
   maxInputTokens?: number;
@@ -240,6 +250,13 @@ export type ComposerState = {
   setActiveIndex(index: number): void;
   pick(item: SuggestItem): void;
   closeSuggestions(): void;
+  /**
+   * Report the open `/` or `@` trigger from a field the composer cannot read a caret from
+   * (`Composer.RichInput`). A `<textarea>` or `<input>` never needs it: `inputProps` reads their caret.
+   */
+  setTrigger?(trigger: TriggerState): void;
+  /** Hand `pick` to a field that inserts the choice itself, or `null` to take it back. */
+  attachField?(field: ComposerRichField | null): void;
   /** Spread on the text field (`<textarea>` or `<input>`). */
   inputProps: {
     ref: (el: ComposerField | null) => void;
@@ -295,6 +312,11 @@ export function useComposer(options: UseComposerOptions = {}): ComposerState {
   const [setInputEl] = useState(() => (el: ComposerField | null) => {
     inputRef.current = el;
   });
+  // A rich field (Composer.RichInput) that picks for itself. Stable, like setInputEl.
+  const fieldRef = useRef<ComposerRichField | null>(null);
+  const [attachField] = useState(() => (field: ComposerRichField | null) => {
+    fieldRef.current = field;
+  });
   const tokens = useMemo(() => (value ? estimateTokens(value) : 0), [value]);
   const overLimit = maxInputTokens != null && tokens > maxInputTokens;
   const [local, setLocal] = useState<ComposerAttachment[]>([]);
@@ -323,6 +345,12 @@ export function useComposer(options: UseComposerOptions = {}): ComposerState {
   const syncTrigger = (el: ComposerField) => setTrigger(findTrigger(el.value, el.selectionStart ?? 0, ["/", "@"]));
 
   const pick = (item: SuggestItem) => {
+    // A rich field knows where its trigger is (a text node and offset, not an index into `value`).
+    if (fieldRef.current) {
+      fieldRef.current.pick(item, trigger);
+      setTrigger(null);
+      return;
+    }
     const el = inputRef.current;
     if (!el || !trigger) return;
     const next = applyPick(el.value, trigger, el.selectionStart ?? el.value.length, item.id);
@@ -455,6 +483,8 @@ export function useComposer(options: UseComposerOptions = {}): ComposerState {
     setActiveIndex: setActiveIdx,
     pick,
     closeSuggestions: () => setTrigger(null),
+    setTrigger,
+    attachField,
     inputProps: {
       ref: setInputEl,
       value,
@@ -510,15 +540,6 @@ export function useComposer(options: UseComposerOptions = {}): ComposerState {
 // ---------------------------------------------------------------------------------------------
 // Primitives. Each reads the composer from context and draws nothing when it has nothing to show.
 // ---------------------------------------------------------------------------------------------
-
-const ComposerContext = /* @__PURE__ */ createContext<ComposerState | null>(null);
-
-/** The composer of the nearest `ComposerRoot`. Throws outside one: a primitive there would do nothing. */
-export function useComposerContext(): ComposerState {
-  const state = useContext(ComposerContext);
-  if (!state) throw new Error("Composer primitives must be rendered inside <ComposerRoot> (Composer.Root).");
-  return state;
-}
 
 export type ComposerRootProps = UseComposerOptions & {
   children?: ReactNode;
@@ -803,6 +824,7 @@ export const Composer = /* @__PURE__ */ Object.assign(
   {
     Root: ComposerRoot,
     Input: ComposerInput,
+    RichInput: ComposerRichInput,
     Suggest: ComposerSuggest,
     Clips: ComposerClips,
     Quotes: ComposerQuotes,

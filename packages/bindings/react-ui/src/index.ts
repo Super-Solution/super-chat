@@ -71,7 +71,10 @@ export {
   type ComposerField,
   type ComposerRootProps,
   type ComposerToolToggle,
+  type ComposerRichField,
 } from "./composer.js";
+export { ComposerProvider } from "./composer-context.js";
+export { ComposerRichInput, type ComposerRichInputProps, type RichInputHandle, type RichChip } from "./rich-input.js";
 export { Suggestions, EmptyThread, type Suggestion, type SuggestionsProps } from "./Suggestions.js";
 export {
   ChatPanel,

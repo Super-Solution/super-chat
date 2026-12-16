@@ -3,9 +3,12 @@
 // The agent composer: a rich prompt input with skill pills, a slash palette,
 // attachments, a model picker and an optional "improve this prompt" step.
 //
-// The editor is a contenteditable rather than a textarea because skill pills
-// have to sit inline with the text and delete as a unit. `value` mirrors the
-// editor's plain text so the empty/send logic never has to walk the DOM.
+// Deprecated in favour of the composer primitives, and built on them: the
+// editor is `Composer.RichInput` (a contenteditable, because skill pills have
+// to sit inline with the text and delete as a unit), fed by a composer state
+// made from this component's props through `ComposerProvider`, and the keys go
+// through the composer's own rules (`composerKeyAction`). What is left here is
+// the layout: the "+" menu, the palette, the model picker and "improve".
 
 import {
   useEffect,
@@ -15,6 +18,10 @@ import {
   type ReactNode,
 } from "react";
 import { useLabels } from "../labels.js";
+import type { SuggestItem, TriggerState } from "../Autocomplete.js";
+import { composerKeyAction, type ComposerField, type ComposerRichField, type ComposerState } from "../composer.js";
+import { ComposerProvider } from "../composer-context.js";
+import { ComposerRichInput, type RichInputHandle } from "../rich-input.js";
 
 /* ── icons ────────────────────────────────────────────────────────────────── */
 
@@ -128,13 +135,24 @@ export interface AgentInputProps {
   onEnhance?: (prompt: string, signal?: AbortSignal) => Promise<string>;
 }
 
-const SKILL_ATTR = "data-skill";
+const SLASH = ["/"];
+const NO_TRIGGERS: string[] = [];
+const noop = () => {};
 
-const escapeHtml = (str: string) =>
-  str.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
+/** A skill pill shows `/name` and puts `/name` in the submitted text, as this input always has. */
+const skillChip = (item: SuggestItem) => ({ label: item.label, text: `/${item.label}` });
 
 /* ── component ────────────────────────────────────────────────────────────── */
 
+/**
+ * The agent composer with skill pills, a "+" menu, a model picker and an "improve" step, driven by
+ * props rather than a thread.
+ *
+ * @deprecated Build the composer from the primitives instead: `Composer.Root` with
+ * `Composer.RichInput` (the same pill editor), `Composer.Suggest`, `Composer.Send` and
+ * `Composer.Stop`, or `ComposerProvider` to drive them from your own state. `AgentInput` is now those
+ * primitives in this layout and stays exported, unchanged, until a major release removes it.
+ */
 export function AgentInput({
   placeholder: givenPlaceholder,
   disabled = false,
@@ -158,25 +176,34 @@ export function AgentInput({
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
 
-  // Slash palette state.
-  const [slashOpen, setSlashOpen] = useState(false);
-  const [slashQuery, setSlashQuery] = useState("");
+  // Slash palette state: the editor reports the open "/" token, this input filters its skills.
+  const [trigger, setTrigger] = useState<TriggerState>(null);
   const [slashIndex, setSlashIndex] = useState(0);
 
-  const editorRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const editor = useRef<RichInputHandle>(null);
   const attachKind = useRef<"image" | "file">("file");
-  const savedRange = useRef<Range | null>(null);
   const preEnhance = useRef("");
   const abortRef = useRef<AbortController | null>(null);
-  const slashToken = useRef<{ node: Text; start: number; end: number } | null>(null);
+  // The editor's pick, handed over through the composer state. Stable, so the editor attaches once.
+  const field = useRef<ComposerRichField | null>(null);
+  const [attachField] = useState(() => (f: ComposerRichField | null) => {
+    field.current = f;
+  });
 
   const hasText = value.trim().length > 0;
   const enhancing = phase === "enhancing";
   const canSend = (hasText || attachments.length > 0) && !enhancing && !disabled;
-  const slashResults = skills.filter((sk) => sk.name.toLowerCase().includes(slashQuery.toLowerCase()));
+  const slashOpen = trigger !== null;
+  const slashQuery = trigger?.query ?? "";
+  const slashResults = slashOpen ? skills.filter((sk) => sk.name.toLowerCase().includes(slashQuery.toLowerCase())) : [];
   const activeModel = models?.find((m) => m.id === model) ?? models?.[0];
+
+  const closeSlash = () => {
+    setTrigger(null);
+    setSlashIndex(0);
+  };
 
   // One outside-click listener for every popover, so opening one closes the rest.
   useEffect(() => {
@@ -194,171 +221,28 @@ export function AgentInput({
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  /* ── editor plumbing ───────────────────────────────────────────────────── */
-
-  const syncFromEditor = () => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    setValue(editor.textContent ?? "");
-    // Mark pills with nothing but whitespace before them so CSS can drop their
-    // left margin — :first-child cannot see text nodes.
-    editor.querySelectorAll<HTMLElement>(".sc-ai__pill").forEach((pill) => {
-      let atStart = true;
-      for (let n = pill.previousSibling; n; n = n.previousSibling) {
-        if (n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim() === "") continue;
-        atStart = false;
-        break;
-      }
-      pill.toggleAttribute("data-start", atStart);
-    });
-  };
-
-  const saveSelection = () => {
-    const editor = editorRef.current;
-    const sel = window.getSelection();
-    if (sel && sel.rangeCount && editor && editor.contains(sel.anchorNode)) {
-      savedRange.current = sel.getRangeAt(0).cloneRange();
-    }
-  };
-
-  const focusEnd = () => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    editor.focus();
-    const range = document.createRange();
-    range.selectNodeContents(editor);
-    range.collapse(false);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
-    savedRange.current = range.cloneRange();
-  };
-
-  const setEditorText = (text: string) => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    editor.textContent = text;
-    syncFromEditor();
-    focusEnd();
-  };
-
-  const closeSlash = () => {
-    setSlashOpen(false);
-    setSlashQuery("");
-    setSlashIndex(0);
-    slashToken.current = null;
-  };
-
-  /** contenteditable=false so the pill deletes as one unit, not glyph by glyph. */
-  const buildPill = (skill: AgentSkill) => {
-    const el = document.createElement("span");
-    el.className = "sc-ai__pill";
-    el.setAttribute("contenteditable", "false");
-    el.setAttribute(SKILL_ATTR, skill.id);
-    el.innerHTML =
-      '<span class="sc-ai__pill-label">/' +
-      escapeHtml(skill.name) +
-      "</span>" +
-      '<button type="button" class="sc-ai__pill-x" data-remove="1" aria-label="' +
-      escapeHtml(labels.removeAttachment(skill.name)) +
-      '"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>';
-    return el;
-  };
-
-  const insertPillOverRange = (range: Range, skill: AgentSkill) => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    range.deleteContents();
-    const pill = buildPill(skill);
-    range.insertNode(pill);
-    const space = document.createTextNode(" ");
-    pill.after(space);
-    const after = document.createRange();
-    after.setStartAfter(space);
-    after.collapse(true);
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
-    sel?.addRange(after);
-    editor.focus();
-    savedRange.current = after.cloneRange();
-    syncFromEditor();
-  };
-
-  /** From the "+" menu: use the live caret, else the last one, else append. */
-  const addSkillFromMenu = (skill: AgentSkill) => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    const sel = window.getSelection();
-    let range: Range | null = null;
-    if (sel && sel.rangeCount && editor.contains(sel.anchorNode)) {
-      range = sel.getRangeAt(0).cloneRange();
-    } else if (savedRange.current && editor.contains(savedRange.current.startContainer)) {
-      range = savedRange.current.cloneRange();
-    }
-    if (!range) {
-      range = document.createRange();
-      range.selectNodeContents(editor);
-      range.collapse(false);
-    }
-    insertPillOverRange(range, skill);
-    setMenuOpen(false);
-    setSkillsOpen(false);
-  };
-
-  /** From a "/" command: swallow the typed "/query", then drop the pill in. */
-  const applySlash = (skill: AgentSkill) => {
-    const editor = editorRef.current;
-    if (!editor) return closeSlash();
-    let range: Range | null = null;
-    const token = slashToken.current;
-    if (token && token.node.isConnected && editor.contains(token.node) && token.end <= (token.node.textContent?.length ?? 0)) {
-      range = document.createRange();
-      range.setStart(token.node, token.start);
-      range.setEnd(token.node, token.end);
-    }
-    if (!range) return closeSlash();
-    insertPillOverRange(range, skill);
-    closeSlash();
-  };
-
-  /** Open the palette when the caret sits right after a "/" token. */
-  const detectSlash = () => {
-    const editor = editorRef.current;
-    const sel = window.getSelection();
-    if (!skills.length) return;
-    if (!editor || !sel || !sel.rangeCount || !sel.isCollapsed) return closeSlash();
-    const range = sel.getRangeAt(0);
-    const node = range.startContainer;
-    if (node.nodeType !== Node.TEXT_NODE || !editor.contains(node)) return closeSlash();
-    const before = (node.textContent ?? "").slice(0, range.startOffset);
-    const m = before.match(/(?:^|\s)\/([^\s/]*)$/);
-    if (!m) return closeSlash();
-    const query = m[1] ?? "";
-    slashToken.current = { node: node as Text, start: before.length - query.length - 1, end: range.startOffset };
-    // A changed query re-ranks the list, so the highlight goes back to the top.
-    if (query !== slashQuery) setSlashIndex(0);
-    setSlashQuery(query);
-    setSlashOpen(true);
-  };
-
-  const collectSkills = (): string[] => {
-    const editor = editorRef.current;
-    if (!editor) return [];
-    return Array.from(editor.querySelectorAll<HTMLElement>("[" + SKILL_ATTR + "]")).map(
-      (el) => el.getAttribute(SKILL_ATTR) ?? "",
-    );
-  };
-
   /* ── actions ───────────────────────────────────────────────────────────── */
 
   const submit = () => {
     if (!canSend) return;
-    const picked = collectSkills();
-    const text = (editorRef.current?.textContent ?? "").trim();
-    if (editorRef.current) editorRef.current.innerHTML = "";
+    const picked = (editor.current?.chips() ?? []).map((c) => c.id);
+    const text = value.trim();
+    // Clearing `value` clears the editor: it writes back any value it did not write itself.
     setValue("");
     setPhase("idle");
     onSubmit(text, { skills: picked, model });
+  };
+
+  const pickSkill = (sk: AgentSkill) => {
+    field.current?.pick({ id: sk.id, label: sk.name, hint: sk.desc }, trigger);
+    closeSlash();
+  };
+
+  /** From the "+" menu: use the live caret, else the last one, else append. */
+  const addSkillFromMenu = (skill: AgentSkill) => {
+    editor.current?.insertChip({ id: skill.id, trigger: "/", ...skillChip({ id: skill.id, label: skill.name }) });
+    setMenuOpen(false);
+    setSkillsOpen(false);
   };
 
   const runEnhance = () => {
@@ -366,18 +250,18 @@ export function AgentInput({
     if (phase === "enhanced") {
       // Second click reverts — an improved prompt the user dislikes must be
       // one click away from the words they actually wrote.
-      setEditorText(preEnhance.current);
+      editor.current?.setText(preEnhance.current);
       setPhase("idle");
       return;
     }
-    preEnhance.current = editorRef.current?.textContent ?? "";
+    preEnhance.current = value;
     const controller = new AbortController();
     abortRef.current = controller;
     setPhase("enhancing");
     void onEnhance(preEnhance.current, controller.signal)
       .then((next) => {
         if (controller.signal.aborted) return;
-        setEditorText(next);
+        editor.current?.setText(next);
         setPhase("enhanced");
       })
       .catch(() => {
@@ -399,288 +283,308 @@ export function AgentInput({
     setMenuOpen(false);
   };
 
-  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (slashOpen && slashResults.length) {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setSlashIndex((i) => (i + 1) % slashResults.length);
-        return;
-      }
-      if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setSlashIndex((i) => (i - 1 + slashResults.length) % slashResults.length);
-        return;
-      }
-      if (e.key === "Enter" || e.key === "Tab") {
-        e.preventDefault();
-        const picked = slashResults[slashIndex];
-        if (picked) applySlash(picked);
-        return;
-      }
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeSlash();
-        return;
-      }
-    }
-    if (e.key === "Enter" && !e.shiftKey) {
+  // The composer's key rules, applied to this input's state: the palette owns the arrows, Enter, Tab
+  // and Esc while it has matches; Enter sends; an IME's Enter or Esc does neither.
+  const onKeyDown = (e: ReactKeyboardEvent<ComposerField>) => {
+    const action = composerKeyAction(
+      { key: e.key, shiftKey: e.shiftKey, keyCode: e.keyCode, isComposing: e.nativeEvent?.isComposing },
+      { menuOpen: slashResults.length > 0, menuLength: slashResults.length, activeIndex: slashIndex, running, empty: !value },
+    );
+    // No history to recall from: ArrowUp stays a cursor key.
+    if (!action || action.type === "recall") return;
+    if (action.type === "stop") {
+      if (!onStop) return;
       e.preventDefault();
-      submit();
+      onStop();
+      return;
     }
+    e.preventDefault();
+    if (action.type === "menu-move") setSlashIndex(action.index);
+    else if (action.type === "menu-pick") {
+      const picked = slashResults[action.index];
+      if (picked) pickSkill(picked);
+    } else if (action.type === "menu-close") closeSlash();
+    else if (action.type === "submit") submit();
   };
 
-  // Clicking a pill's × removes the pill, not the character next to it.
-  const onEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    const btn = (e.target as HTMLElement).closest?.("[data-remove]");
-    if (!btn) return;
-    e.preventDefault();
-    btn.closest(".sc-ai__pill")?.remove();
-    syncFromEditor();
+  // What the primitives read. Only the parts the rich input uses are live; this input draws its own
+  // chips, palette and buttons, so attachments, quotes and files have no composer-side state.
+  const composer: ComposerState = {
+    value,
+    setValue: (next) => {
+      setValue(next);
+      // Editing an improved prompt makes it the user's own again.
+      if (phase === "enhanced") setPhase("idle");
+    },
+    tokens: 0,
+    overLimit: false,
+    hasContent: hasText || attachments.length > 0,
+    canSend,
+    submit,
+    running,
+    stopping: false,
+    stop: () => onStop?.(),
+    attachments: [],
+    hostStaged: true,
+    addFiles: async (files) => {
+      if (!onAttach) return;
+      for (const f of Array.from(files)) await onAttach(f, f.type.startsWith("image/") ? "image" : "file");
+    },
+    removeAttachment: noop,
+    rejected: [],
+    accept: "",
+    quotes: [],
+    removeQuote: noop,
+    clipBus: null,
+    trigger,
+    suggestions: slashResults.map((sk) => ({ id: sk.id, label: sk.name, hint: sk.desc })),
+    activeIndex: slashIndex,
+    setActiveIndex: setSlashIndex,
+    pick: (item) => {
+      const sk = skills.find((s) => s.id === item.id);
+      if (sk) pickSkill(sk);
+    },
+    closeSuggestions: closeSlash,
+    setTrigger: (next) => {
+      // A changed query re-ranks the list, so the highlight goes back to the top.
+      if ((next?.query ?? "") !== slashQuery) setSlashIndex(0);
+      setTrigger(next);
+    },
+    attachField,
+    inputProps: { ref: noop, value, onChange: noop, onKeyDown, onSelect: noop, onBlur: noop, onPaste: noop },
+    rootProps: { onSubmit: (e) => e.preventDefault(), onDragOver: noop, onDrop: noop },
+    fileInputProps: { type: "file", multiple: true, accept: "", disabled, onChange: noop },
   };
 
   /* ── render ────────────────────────────────────────────────────────────── */
 
   return (
-    <div className="sc-ai" ref={rootRef} data-disabled={disabled ? "" : undefined}>
-      {attachments.length ? (
-        <div className="sc-ai__attachments">
-          {attachments.map((a) => (
-            <span key={a.id} className="sc-ai__chip">
-              <span className="sc-ai__chip-icon">{a.kind === "image" ? <IconImage /> : <IconPaperclip />}</span>
-              <span className="sc-ai__chip-name">{a.name}</span>
-              {onRemoveAttachment ? (
-                <button
-                  type="button"
-                  className="sc-ai__chip-x"
-                  aria-label={labels.removeAttachment(a.name)}
-                  onClick={() => onRemoveAttachment(a.id)}
-                >
-                  <IconX />
-                </button>
-              ) : null}
-            </span>
-          ))}
-        </div>
-      ) : null}
-
-      <div className="sc-ai__frame">
-        <div
-          ref={editorRef}
-          className="sc-ai__editor"
-          contentEditable={!disabled}
-          suppressContentEditableWarning
-          role="textbox"
-          aria-multiline="true"
-          aria-label={placeholder}
-          data-placeholder={placeholder}
-          data-empty={value.length === 0 ? "" : undefined}
-          onInput={() => {
-            syncFromEditor();
-            if (phase === "enhanced") setPhase("idle");
-            detectSlash();
-          }}
-          onKeyUp={() => {
-            saveSelection();
-            detectSlash();
-          }}
-          onMouseUp={saveSelection}
-          onBlur={saveSelection}
-          onKeyDown={onKeyDown}
-          onClick={onEditorClick}
-        />
-
-        {slashOpen && slashResults.length ? (
-          <div className="sc-ai__palette" role="listbox" aria-label={labels.skills}>
-            {slashResults.map((sk, i) => (
-              <button
-                type="button"
-                key={sk.id}
-                role="option"
-                aria-selected={i === slashIndex}
-                className={"sc-ai__paletteitem" + (i === slashIndex ? " sc-ai__paletteitem--on" : "")}
-                onMouseEnter={() => setSlashIndex(i)}
-                // mousedown, not click: the editor must not lose its selection
-                // before we can replace the "/query" token.
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  applySlash(sk);
-                }}
-              >
-                <span className="sc-ai__palettename">/{sk.name}</span>
-                {sk.desc ? <span className="sc-ai__palettedesc">{sk.desc}</span> : null}
-              </button>
+    <ComposerProvider value={composer}>
+      <div className="sc-ai" ref={rootRef} data-disabled={disabled ? "" : undefined}>
+        {attachments.length ? (
+          <div className="sc-ai__attachments">
+            {attachments.map((a) => (
+              <span key={a.id} className="sc-ai__chip">
+                <span className="sc-ai__chip-icon">{a.kind === "image" ? <IconImage /> : <IconPaperclip />}</span>
+                <span className="sc-ai__chip-name">{a.name}</span>
+                {onRemoveAttachment ? (
+                  <button
+                    type="button"
+                    className="sc-ai__chip-x"
+                    aria-label={labels.removeAttachment(a.name)}
+                    onClick={() => onRemoveAttachment(a.id)}
+                  >
+                    <IconX />
+                  </button>
+                ) : null}
+              </span>
             ))}
           </div>
         ) : null}
 
-        <div className="sc-ai__bar">
-          <div className="sc-ai__left">
-            <div className="sc-ai__menuwrap">
-              <button
-                type="button"
-                className="sc-ai__icon"
-                aria-label={labels.add}
-                aria-expanded={menuOpen}
-                disabled={disabled}
-                onClick={() => {
-                  setMenuOpen((o) => !o);
-                  setSkillsOpen(false);
-                  setModelOpen(false);
-                }}
-              >
-                <IconPlus />
-              </button>
-              {menuOpen ? (
-                <div className="sc-ai__menu" role="menu">
-                  {onAttach ? (
-                    <>
-                      <button type="button" className="sc-ai__menuitem" role="menuitem" onClick={() => pickFile("file")}>
-                        <IconPaperclip />
-                        <span>{labels.attachFile}</span>
-                      </button>
-                      <button type="button" className="sc-ai__menuitem" role="menuitem" onClick={() => pickFile("image")}>
-                        <IconImage />
-                        <span>{labels.attachImage}</span>
-                      </button>
-                    </>
-                  ) : null}
-                  {skills.length ? (
-                    <div
-                      className="sc-ai__submenuwrap"
-                      onMouseEnter={() => setSkillsOpen(true)}
-                      onMouseLeave={() => setSkillsOpen(false)}
-                    >
-                      <button
-                        type="button"
-                        className="sc-ai__menuitem"
-                        role="menuitem"
-                        aria-expanded={skillsOpen}
-                        onClick={() => setSkillsOpen((o) => !o)}
+        <div className="sc-ai__frame">
+          <ComposerRichInput
+            className="sc-ai__editor"
+            placeholder={placeholder}
+            disabled={disabled}
+            triggers={skills.length ? SLASH : NO_TRIGGERS}
+            chip={skillChip}
+            handleRef={editor}
+          />
+
+          {slashOpen && slashResults.length ? (
+            <div className="sc-ai__palette" role="listbox" aria-label={labels.skills}>
+              {slashResults.map((sk, i) => (
+                <button
+                  type="button"
+                  key={sk.id}
+                  role="option"
+                  aria-selected={i === slashIndex}
+                  className={"sc-ai__paletteitem" + (i === slashIndex ? " sc-ai__paletteitem--on" : "")}
+                  onMouseEnter={() => setSlashIndex(i)}
+                  // mousedown, not click: the editor must not lose its selection
+                  // before we can replace the "/query" token.
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pickSkill(sk);
+                  }}
+                >
+                  <span className="sc-ai__palettename">/{sk.name}</span>
+                  {sk.desc ? <span className="sc-ai__palettedesc">{sk.desc}</span> : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="sc-ai__bar">
+            <div className="sc-ai__left">
+              <div className="sc-ai__menuwrap">
+                <button
+                  type="button"
+                  className="sc-ai__icon"
+                  aria-label={labels.add}
+                  aria-expanded={menuOpen}
+                  disabled={disabled}
+                  onClick={() => {
+                    setMenuOpen((o) => !o);
+                    setSkillsOpen(false);
+                    setModelOpen(false);
+                  }}
+                >
+                  <IconPlus />
+                </button>
+                {menuOpen ? (
+                  <div className="sc-ai__menu" role="menu">
+                    {onAttach ? (
+                      <>
+                        <button type="button" className="sc-ai__menuitem" role="menuitem" onClick={() => pickFile("file")}>
+                          <IconPaperclip />
+                          <span>{labels.attachFile}</span>
+                        </button>
+                        <button type="button" className="sc-ai__menuitem" role="menuitem" onClick={() => pickFile("image")}>
+                          <IconImage />
+                          <span>{labels.attachImage}</span>
+                        </button>
+                      </>
+                    ) : null}
+                    {skills.length ? (
+                      <div
+                        className="sc-ai__submenuwrap"
+                        onMouseEnter={() => setSkillsOpen(true)}
+                        onMouseLeave={() => setSkillsOpen(false)}
                       >
-                        <IconBook />
-                        <span>{labels.skills}</span>
-                        <span className="sc-ai__menuchevron">
-                          <IconChevronRight />
-                        </span>
-                      </button>
-                      {skillsOpen ? (
-                        <div className="sc-ai__submenu" role="menu">
-                          {skills.map((sk) => (
-                            <button
-                              type="button"
-                              key={sk.id}
-                              className="sc-ai__menuitem"
-                              role="menuitem"
-                              onClick={() => addSkillFromMenu(sk)}
-                            >
-                              <span>{sk.name}</span>
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
+                        <button
+                          type="button"
+                          className="sc-ai__menuitem"
+                          role="menuitem"
+                          aria-expanded={skillsOpen}
+                          onClick={() => setSkillsOpen((o) => !o)}
+                        >
+                          <IconBook />
+                          <span>{labels.skills}</span>
+                          <span className="sc-ai__menuchevron">
+                            <IconChevronRight />
+                          </span>
+                        </button>
+                        {skillsOpen ? (
+                          <div className="sc-ai__submenu" role="menu">
+                            {skills.map((sk) => (
+                              <button
+                                type="button"
+                                key={sk.id}
+                                className="sc-ai__menuitem"
+                                role="menuitem"
+                                onClick={() => addSkillFromMenu(sk)}
+                              >
+                                <span>{sk.name}</span>
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+
+              {models && models.length > 1 ? (
+                <div className="sc-ai__menuwrap">
+                  <button
+                    type="button"
+                    className="sc-ai__model"
+                    aria-expanded={modelOpen}
+                    disabled={disabled}
+                    onClick={() => {
+                      setModelOpen((o) => !o);
+                      setMenuOpen(false);
+                    }}
+                  >
+                    {activeModel?.icon}
+                    <span>{activeModel?.name ?? labels.model}</span>
+                  </button>
+                  {modelOpen ? (
+                    <div className="sc-ai__menu sc-ai__menu--wide" role="menu">
+                      {models.map((m) => (
+                        <button
+                          type="button"
+                          key={m.id}
+                          className="sc-ai__modelitem"
+                          role="menuitemradio"
+                          aria-checked={m.id === activeModel?.id}
+                          onClick={() => {
+                            onModelChange?.(m.id);
+                            setModelOpen(false);
+                          }}
+                        >
+                          <span className="sc-ai__modelhead">
+                            {m.icon}
+                            <span className="sc-ai__modelname">{m.name}</span>
+                            {m.id === activeModel?.id ? (
+                              <span className="sc-ai__modelcheck">
+                                <IconCheck />
+                              </span>
+                            ) : null}
+                          </span>
+                          {m.desc ? <span className="sc-ai__modeldesc">{m.desc}</span> : null}
+                          {m.context ? <span className="sc-ai__modelctx">{m.context}</span> : null}
+                        </button>
+                      ))}
                     </div>
                   ) : null}
                 </div>
               ) : null}
             </div>
 
-            {models && models.length > 1 ? (
-              <div className="sc-ai__menuwrap">
-                <button
-                  type="button"
-                  className="sc-ai__model"
-                  aria-expanded={modelOpen}
-                  disabled={disabled}
-                  onClick={() => {
-                    setModelOpen((o) => !o);
-                    setMenuOpen(false);
-                  }}
-                >
-                  {activeModel?.icon}
-                  <span>{activeModel?.name ?? labels.model}</span>
-                </button>
-                {modelOpen ? (
-                  <div className="sc-ai__menu sc-ai__menu--wide" role="menu">
-                    {models.map((m) => (
-                      <button
-                        type="button"
-                        key={m.id}
-                        className="sc-ai__modelitem"
-                        role="menuitemradio"
-                        aria-checked={m.id === activeModel?.id}
-                        onClick={() => {
-                          onModelChange?.(m.id);
-                          setModelOpen(false);
-                        }}
-                      >
-                        <span className="sc-ai__modelhead">
-                          {m.icon}
-                          <span className="sc-ai__modelname">{m.name}</span>
-                          {m.id === activeModel?.id ? (
-                            <span className="sc-ai__modelcheck">
-                              <IconCheck />
-                            </span>
-                          ) : null}
-                        </span>
-                        {m.desc ? <span className="sc-ai__modeldesc">{m.desc}</span> : null}
-                        {m.context ? <span className="sc-ai__modelctx">{m.context}</span> : null}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+            <div className="sc-ai__right">
+              {onEnhance && (hasText || enhancing) ? (
+                enhancing ? (
+                  <button type="button" className="sc-ai__enhance sc-ai__enhance--busy" onClick={cancelEnhance}>
+                    <span className="sc-spinner" aria-hidden />
+                    <span>{labels.cancel}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={"sc-ai__enhance" + (phase === "enhanced" ? " sc-ai__enhance--on" : "")}
+                    onClick={runEnhance}
+                    title={phase === "enhanced" ? labels.revertHint : labels.improveHint}
+                  >
+                    <IconSparkle />
+                    <span>{phase === "enhanced" ? labels.revert : labels.improve}</span>
+                  </button>
+                )
+              ) : null}
 
-          <div className="sc-ai__right">
-            {onEnhance && (hasText || enhancing) ? (
-              enhancing ? (
-                <button type="button" className="sc-ai__enhance sc-ai__enhance--busy" onClick={cancelEnhance}>
-                  <span className="sc-spinner" aria-hidden />
-                  <span>{labels.cancel}</span>
+              {running ? (
+                <button type="button" className="sc-ai__send sc-ai__send--stop" onClick={onStop} aria-label={labels.stop}>
+                  <IconStop />
                 </button>
               ) : (
                 <button
                   type="button"
-                  className={"sc-ai__enhance" + (phase === "enhanced" ? " sc-ai__enhance--on" : "")}
-                  onClick={runEnhance}
-                  title={phase === "enhanced" ? labels.revertHint : labels.improveHint}
+                  className="sc-ai__send"
+                  onClick={submit}
+                  disabled={!canSend}
+                  aria-label={labels.send}
                 >
-                  <IconSparkle />
-                  <span>{phase === "enhanced" ? labels.revert : labels.improve}</span>
+                  <IconArrowUp />
                 </button>
-              )
-            ) : null}
-
-            {running ? (
-              <button type="button" className="sc-ai__send sc-ai__send--stop" onClick={onStop} aria-label={labels.stop}>
-                <IconStop />
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="sc-ai__send"
-                onClick={submit}
-                disabled={!canSend}
-                aria-label={labels.send}
-              >
-                <IconArrowUp />
-              </button>
-            )}
+              )}
+            </div>
           </div>
         </div>
-      </div>
 
-      <input
-        ref={fileRef}
-        type="file"
-        style={{ display: "none" }}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) void onAttach?.(file, attachKind.current);
-        }}
-      />
-    </div>
+        <input
+          ref={fileRef}
+          type="file"
+          style={{ display: "none" }}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void onAttach?.(file, attachKind.current);
+          }}
+        />
+      </div>
+    </ComposerProvider>
   );
 }
