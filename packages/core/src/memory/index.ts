@@ -41,3 +41,22 @@ export {
   type EmbeddingRankOptions,
   type MemoryRanker,
 } from "./rank-embedding.js";
+export {
+  createPastChatIndex,
+  createPastChatsSource,
+  createPastChatSearchTool,
+  threadDigest,
+  fromSummarizer,
+  pastChatsEnabled,
+  DEFAULT_PAST_CHATS_HEADER,
+  type ThreadSummarizer,
+  type PastChatIndex,
+  type PastChatIndexOptions,
+  type PastChatRecord,
+  type PastChatHit,
+  type PastChatSearchOptions,
+  type PastChatSyncResult,
+  type PastChatReference,
+  type PastChatsSourceOptions,
+  type PastChatSearchToolOptions,
+} from "./past-chats.js";

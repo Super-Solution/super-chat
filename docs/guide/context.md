@@ -315,6 +315,58 @@ createRecallTool(store, { rank });
   `pgVectorSchema({ dimensions, table?, ann? })` returns the DDL to run once in a migration
   (a `(namespace, id)` primary key, a `jsonb` metadata column and an HNSW cosine index). Server-side only.
 
+### Referencing past chats
+
+Facts are what the person (or the model) chose to save. Past-chat reference is the other half, as
+in ChatGPT's "reference chat history": the model sees short summaries of earlier conversations that
+bear on what is asked now, with no one having saved anything.
+
+```ts
+import {
+  createPastChatIndex, createPastChatsSource, createPastChatSearchTool, fromSummarizer,
+} from "@supersolutions/super-chat-core";
+
+const pastChats = createPastChatIndex({
+  embedder,                                   // optional: without one the index is lexical
+  summarize: fromSummarizer(mySummarizer),    // optional: default is a no-model digest
+  scope: (vars) => vars.userId as string,     // one index per person
+});
+
+// Index when a thread settles, or catch up with the whole store on load / on switching threads.
+await pastChats.sync(threadStore, { vars: { userId }, exclude: [openThreadId] });
+
+sources: [
+  createPastChatsSource(pastChats, {
+    onReference: (refs) => showNote(`Referenced ${refs.length} past chats`, refs), // 參考了過去的對話
+  }),
+],
+tools: [createPastChatSearchTool(pastChats)], // "searchPastChats", a read
+```
+
+- `createPastChatIndex({ summarize?, embedder?, index?, scope?, shouldIndex?, maxSummaryChars?, minScore?, onError? })`
+  keeps one summary per thread. `summarize(thread, { signal, vars })` is yours: the default
+  summarizer, your own model call, or `fromSummarizer(summarizer)` to reuse the compaction
+  `Summarizer` over the thread's active branch. Without one, `threadDigest(thread)` is used: the
+  person's own messages, clipped, no model call. A thread is summarized once per `updatedAt`; with a
+  persistent `index` (pgvector), a new process reads what is already there instead of summarizing again.
+- `indexThread(thread, { vars })`, `removeThread(id, { vars })`, `sync(threadStore, { vars, exclude?, limit? })`
+  (new and changed threads, newest first, up to 50; threads the store no longer has are dropped),
+  `search(query, { vars, limit?, excludeThreadIds?, excludeFirstMessageId? })`, `list({ vars })`, `clear({ vars })`.
+- `createPastChatsSource(index, { limit?, maxTokens?, priority?, minQueryLength?, enabled?, currentThreadId?, header?, onReference? })`
+  adds a `past-chats` layer (priority 450, between memory and retrieval) with the most relevant
+  summaries (3) inside its own budget (600 tokens), each headed by its title, thread id and date so
+  the model and the trace can say where a fact came from. `onReference(refs, input)` gets
+  `{ threadId, title, updatedAt, score }` for each thread used, for a "referenced past chats" note
+  that links back to them. It is called before packing; the trace says whether the layer survived.
+- The thread in progress is never referenced: it is left out by `vars.threadId` and, when that is
+  not set, by its first message.
+- **Opting out.** Per turn or thread: `vars.pastChats = false` or `vars.temporaryChat = true` turns
+  the source and the tool off (override with `enabled`). Per thread, from the index: `shouldIndex`
+  returning false keeps a thread out (and removes it if it was in); `exclude` on `sync` skips it.
+  Per person: `clear({ vars })`.
+- An embedder failure falls back to lexical search over the summaries this process holds; a thread
+  whose vector could not be written is embedded again on the next `indexThread` or `sync`.
+
 ### Your own source
 
 Writing your own is the whole extension point:
