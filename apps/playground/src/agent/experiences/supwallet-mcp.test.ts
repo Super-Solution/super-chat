@@ -62,3 +62,20 @@ describe("SupWallet over HTTP", () => {
     expect(await ran.json()).toMatchObject({ ok: true, output: { status: "settled" }, card: { kind: "supwallet-action", status: "settled" } });
   }, 15_000);
 });
+
+describe("SupWallet's dev-only authorize", () => {
+  it("refuses a request that did not reach a loopback host, reads included", async () => {
+    const away = await actionsRoute.POST(
+      new Request("https://wallet.example.com/api/supwallet/actions/simulateAgentAction", { method: "POST", body: JSON.stringify({ action: "compose" }) }),
+    );
+    expect(away.status).toBe(403);
+    const confirmed = await actionsRoute.POST(
+      new Request("https://wallet.example.com/api/supwallet/actions/executeAgentAction", {
+        method: "POST",
+        headers: { "x-supwallet-confirmed": "yes" },
+        body: JSON.stringify({ action: "compose" }),
+      }),
+    );
+    expect(confirmed.status).toBe(403);
+  });
+});

@@ -72,6 +72,25 @@ export function exposedTools(source: ActionSource): ToolDefinition[] {
   return surfaceActionTools(registry, { presets: source.presets, ...(source.deny ? { deny: source.deny } : {}) }).filter((t) => typeof t.execute === "function");
 }
 
+/**
+ * A server that exposes anything but reads must say who may run it. Throws when
+ * `authorize` is missing and an exposed tool is `side: "write"` or `"confirm"`;
+ * read-only exposure may leave it out. `who` names the factory in the message.
+ */
+export function assertAuthorizeFor(tools: readonly ToolDefinition[], authorize: ActionAuthorize | undefined, who: string): void {
+  if (authorize) return;
+  const unguarded = tools.filter((t) => (t.side ?? "read") !== "read").map((t) => `"${t.name}" (${t.side})`);
+  if (!unguarded.length) return;
+  throw new Error(
+    `${who} needs \`authorize\`: it exposes ${unguarded.join(", ")}, which change something. ` +
+      "Pass `authorize(request, call)` with your session check (return `{ confirmed: true }` once your person has said yes to a confirm action), " +
+      'or expose only `side: "read"` actions.',
+  );
+}
+
+/** A call that reached a non-read tool with no `authorize` (a host registry gained one after construction). */
+export const needsAuthorize = (side: ToolSide, authorize: ActionAuthorize | undefined): boolean => !authorize && side !== "read";
+
 export type ActionOutcome = {
   ok: boolean;
   /** What the action returned, card payload removed. */
@@ -131,8 +150,10 @@ export type ActionHandlerConfig = ActionSource & {
   /**
    * Called for every call that passed validation. This is where the session check
    * goes, and the only way a `confirm` action runs over HTTP: return
-   * `{ confirmed: true }` once your person has said yes. Without `authorize`
-   * every caller who can reach the route may run every exposed action.
+   * `{ confirmed: true }` once your person has said yes. Required when any
+   * exposed action is not `side: "read"`: `createActionHandler` throws without
+   * it. Read-only exposure may leave it out, and then anyone who can reach the
+   * route may run those reads.
    */
   authorize?: ActionAuthorize;
   /** Default `ctx.vars`; `authorize`'s `vars` are merged over it. */
@@ -170,6 +191,7 @@ export function createActionHandler(config: ActionHandlerConfig): (request: Requ
   const maxBodyBytes = config.maxBodyBytes ?? DEFAULT_ACTION_BODY_BYTES;
   // Resolved per request: a host registry may gain tools after construction.
   const tools = () => exposedTools(config);
+  assertAuthorizeFor(tools(), config.authorize, "createActionHandler");
 
   return async function handle(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname.replace(/\/+$/, "");
@@ -208,6 +230,7 @@ export function createActionHandler(config: ActionHandlerConfig): (request: Requ
     if (problems.length) return json({ ok: false, error: "invalid_input", message: problems[0]!.message, problems }, 400);
 
     const side = tool.side ?? "read";
+    if (needsAuthorize(side, config.authorize)) return json({ ok: false, error: "forbidden", message: `"${name}" changes something and this server has no \`authorize\`.` }, 403);
     const raw = config.authorize ? await config.authorize(request, { name, input, side, via: "http" }) : true;
     if (raw instanceof Response) return raw;
     const verdict = readVerdict(raw);

@@ -28,7 +28,8 @@ const post = (path: string, body?: unknown, init: RequestInit = {}) =>
   new Request(`http://app.local${path}`, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body), ...init });
 
 describe("createActionHandler", () => {
-  const handler = createActionHandler({ actions: [quote, send, hidden, broken], presets: ["observer", "executor"] });
+  // Allows every caller, confirms nothing: what a session check that passed looks like.
+  const handler = createActionHandler({ actions: [quote, send, hidden, broken], presets: ["observer", "executor"], authorize: () => true });
 
   it("runs a read action and returns its output", async () => {
     const res = await handler(post("/actions/quote", { amount: 200 }));
@@ -105,6 +106,26 @@ describe("createActionHandler", () => {
     expect(await res.json()).toMatchObject({ ok: false, error: "Upstream is down.", failure: "execution-error" });
     const small = createActionHandler({ actions: [quote], presets: ["observer"], maxBodyBytes: 8 });
     expect((await small(post("/actions/quote", { amount: 123456789 }))).status).toBe(413);
+  });
+
+  it("requires authorize when anything exposed is not a read, and not for read-only exposure", async () => {
+    expect(() => createActionHandler({ actions: [quote, send], presets: ["observer", "executor"] })).toThrow(/createActionHandler needs `authorize`.*"send" \(confirm\)/);
+    const write = defineAction({ name: "note", description: "Write a note.", input: { type: "object" }, side: "write", presets: ["executor"], run: () => 1 });
+    expect(() => createActionHandler({ actions: [write], presets: ["executor"] })).toThrow(/"note" \(write\)/);
+    // Not exposed (no enabled preset grants it), so not a reason to throw.
+    expect(() => createActionHandler({ actions: [quote, send], presets: ["observer"] })).not.toThrow();
+    expect(() => createActionHandler({ actions: [send], presets: ["executor"], authorize: () => true })).not.toThrow();
+  });
+
+  it("refuses a non-read tool a registry gained after construction when there is no authorize", async () => {
+    const registry = new ToolRegistry();
+    const open = createActionHandler({ registry, presets: ["executor"] });
+    const run = vi.fn(() => "done");
+    registry.register({ name: "late", description: "Added later.", inputSchema: { type: "object" }, side: "write", execute: run }, ["executor"]);
+    const res = await open(post("/actions/late", {}));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "forbidden" });
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("honours a base path", async () => {

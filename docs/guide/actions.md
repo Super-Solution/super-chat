@@ -133,8 +133,11 @@ the approval card's spec (`title`, `description`, `summary`, `confirmLabel`), so
 it, get a yes, and call again with whatever your `authorize` reads as that yes. Any other question the
 action asks mid-run (`ctx.requestCard`) is declined: there is nobody to put it to over HTTP.
 
-**`authorize` is optional, and without it anyone who can reach the route can run every exposed
-action.** Give it a session check before you expose anything beyond reads.
+**`authorize` is required as soon as anything exposed is not a read.** `createActionHandler` throws
+when it is created without `authorize` and any action the presets grant is `side: "write"` or
+`"confirm"`; the message names those actions. Exposure that is all reads may leave it out, and then
+anyone who can reach the route can run those reads. A tool a host registry gains after the handler
+was made is checked again on each call: a non-read tool with no `authorize` answers 403.
 
 ## MCP
 
@@ -147,6 +150,7 @@ const mcp = createMcpServer({
   presets: ["observer", "executor"],
   instructions: "Look vendors up before requesting a purchase.",
   authenticate: (request) => request.headers.get("authorization") === `Bearer ${process.env.MCP_TOKEN}`,
+  authorize: async (request, call) => ({ vars: { userId: await userFor(request) } }),   // required: requestPurchase is not a read
 });
 
 // Streamable HTTP (Next.js: app/api/mcp/route.ts)
@@ -162,6 +166,9 @@ It speaks the slice of the protocol core's `McpClient` speaks (`initialize`,
 `notifications/initialized`, `ping`, `tools/list`, `tools/call`), protocol versions `2025-06-18`,
 `2025-03-26` and `2024-11-05`, with the same hand-rolled wire types and no SDK.
 
+- **`authorize`** is required, as for HTTP, whenever a listed tool is not `side: "read"`:
+  `createMcpServer` throws without it. Over stdio its `request` is `undefined`. A read-only server
+  may leave it out.
 - **`tools/list`** returns what the presets grant, minus `deny`, the conversation tools
   (`visualize`, surfaces, `loadSkill`) and host-executed tools. Each carries
   `annotations.readOnlyHint` and `_meta["superchat/side"]`.
@@ -208,6 +215,12 @@ than asking twice. The same definitions are served at:
 - `POST /api/supwallet/mcp`: the MCP server;
 - `GET|POST /api/supwallet/actions[/:name]`: the HTTP handler (the demo takes the header
   `x-supwallet-confirmed: yes` as the confirmation).
+
+Both routes expose `executeAgentAction`, so both need `authorize`. Theirs,
+`supWalletDemoAuthorize` in `apps/playground/src/agent/experiences/supwallet-authorize.ts`, is for
+local development only: it lets a request through when it reached a loopback host (`localhost`,
+`127.0.0.1`, `[::1]`, `*.localhost`) and refuses every other one, reads included. A deployed host
+checks its signed-in person there instead.
 
 Connect Claude Code to the running playground (`pnpm dev`):
 

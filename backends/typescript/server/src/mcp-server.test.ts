@@ -39,7 +39,7 @@ const hidden = defineAction({ name: "hidden", description: "Skill-gated.", input
 const echo = defineAction({ name: "echo", description: "Echo text.", input: { type: "object", properties: { text: { type: "string" } } }, side: "read", presets: ["observer"], run: (i) => (i as { text?: string }).text ?? "" });
 
 function connect(config: Partial<McpServerConfig> = {}, onElicit?: McpElicitHandler) {
-  const server = createMcpServer({ name: "wallet", actions: [simulate, buildTx, hidden, echo], presets: ["observer", "executor"], ...config });
+  const server = createMcpServer({ name: "wallet", actions: [simulate, buildTx, hidden, echo], presets: ["observer", "executor"], authorize: () => true, ...config });
   const handle = vi.fn((req: Request) => server.handle(req));
   const transport = createHttpTransport({
     baseUrl: "http://wallet.local/mcp",
@@ -165,9 +165,39 @@ describe("export, then import", () => {
   });
 });
 
+describe("createMcpServer's authorize requirement", () => {
+  it("throws without authorize when a non-read tool is exposed, and allows read-only exposure", async () => {
+    expect(() => createMcpServer({ actions: [simulate, buildTx], presets: ["observer", "executor"] })).toThrow(/createMcpServer needs `authorize`.*"buildTx" \(confirm\)/);
+    const readOnly = createMcpServer({ name: "wallet", actions: [simulate, buildTx], presets: ["observer"] });
+    const transport = createHttpTransport({
+      baseUrl: "http://wallet.local/mcp",
+      fetchImpl: (async (url: string, init: RequestInit) => readOnly.handle(new Request(url, init))) as typeof fetch,
+    });
+    const client = new McpClient({ transport });
+    await client.connect();
+    expect((await client.listTools()).map((t) => t.name)).toEqual(["simulateSupply"]);
+  });
+
+  it("refuses a non-read tool a registry gained later when there is no authorize", async () => {
+    const registry = new ToolRegistry();
+    const server = createMcpServer({ registry, presets: ["executor"] });
+    const run = vi.fn(() => "done");
+    registry.register({ name: "late", description: "Added later.", inputSchema: { type: "object" }, side: "write", execute: run }, ["executor"]);
+    const transport = createHttpTransport({
+      baseUrl: "http://wallet.local/mcp",
+      fetchImpl: (async (url: string, init: RequestInit) => server.handle(new Request(url, init))) as typeof fetch,
+    });
+    const client = new McpClient({ transport });
+    await client.connect();
+    const result = (await client.callTool("late", {})) as { isError?: boolean };
+    expect(result.isError).toBe(true);
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
 describe("createMcpServer over stdio", () => {
   it("serves newline-delimited JSON-RPC, elicitation included", async () => {
-    const server = createMcpServer({ actions: [simulate, buildTx], presets: ["observer", "executor"] });
+    const server = createMcpServer({ actions: [simulate, buildTx], presets: ["observer", "executor"], authorize: () => true });
     const lines: string[] = [];
     let push!: (line: string | null) => void;
     const queue: (string | null)[] = [];

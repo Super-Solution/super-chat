@@ -17,7 +17,7 @@
 // short text, so a client that ignores structure still reads something.
 
 import { USER_DECLINED, checkSchema, type CardSpec, type FormField, type ToolDefinition } from "@supersolutions/super-chat-core";
-import { exposedTools, readVerdict, runAction, type ActionAuthorize, type ActionOutcome, type ActionSource } from "./actions.js";
+import { assertAuthorizeFor, exposedTools, needsAuthorize, readVerdict, runAction, type ActionAuthorize, type ActionOutcome, type ActionSource } from "./actions.js";
 import { BodyTooLarge, readBounded } from "./handler.js";
 
 /** Newest first. A client asking for one of these gets it; anything else gets the newest. */
@@ -54,6 +54,8 @@ export type McpServerConfig = ActionSource & {
    * Called on every `tools/call` that passed validation. Return `false` to refuse,
    * `{ confirmed: true }` when your person already said yes (no elicitation then),
    * `{ vars }` for the action's `ctx.vars`. `request` is absent over stdio.
+   * Required when any exposed action is not `side: "read"`: `createMcpServer`
+   * throws without it. Read-only exposure may leave it out.
    */
   authorize?: ActionAuthorize;
   /**
@@ -204,7 +206,7 @@ function answerFrom(spec: CardSpec, reply: RpcMessage): unknown {
  * Expose actions (or a registry's tools) as an MCP server.
  *
  * ```ts
- * const mcp = createMcpServer({ actions: [simulate, execute], presets: ["observer", "executor"] });
+ * const mcp = createMcpServer({ actions: [simulate, execute], presets: ["observer", "executor"], authorize: checkSession });
  * export const POST = mcp.handle;   // Next.js route; `claude mcp add --transport http app http://localhost:3000/api/mcp`
  * ```
  */
@@ -216,6 +218,7 @@ export function createMcpServer(config: McpServerConfig): McpServer {
   const sessions = new Map<string, Session>();
 
   const tools = () => exposedTools(config);
+  assertAuthorizeFor(tools(), config.authorize, "createMcpServer");
 
   function openSession(params: unknown): Session {
     const p = isRecord(params) ? params : {};
@@ -292,6 +295,9 @@ export function createMcpServer(config: McpServerConfig): McpServer {
     }
 
     const side = tool.side ?? "read";
+    if (needsAuthorize(side, config.authorize)) {
+      return { result: toMcpResult({ ok: false, output: null, failure: "denied", error: `"${name}" changes something and this server has no \`authorize\`.` }) };
+    }
     const raw = config.authorize ? await config.authorize(ctx.request, { name, input: given, side, via: "mcp" }) : true;
     const verdict = readVerdict(raw);
     if (!verdict) return { result: toMcpResult({ ok: false, output: null, failure: "denied", error: `Not authorized to run "${name}".` }) };
