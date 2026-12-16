@@ -177,7 +177,7 @@ and the facts already kept and proposes facts worth keeping, as structured outpu
 ```ts
 import { createMemoryExtractor } from "@supersolutions/super-chat-core";
 
-const extractor = createMemoryExtractor({ provider, model: "gpt-4.1-mini", store, approval: "queue" });
+const extractor = createMemoryExtractor({ provider, model: "gpt-4.1-mini", store });   // approval: "queue" by default
 const client = new AgentClient({ ...config, onTurnComplete: extractor.afterTurn });
 
 <MemoryPanel store={store} suggestions={extractor.suggestions} />   // "Suggested": Remember / Dismiss
@@ -195,11 +195,14 @@ Every proposal is held to the `remember` tool's rules and merged against what is
   key, so the list never holds two versions of one preference. The overlap is lexical; pass
   `isSameFact(kept, proposed)` to decide with embeddings or a model instead.
 - **The person's own facts win**: a fact with `source: "user"` is never overwritten automatically
-  (with the queue it is offered, showing what it replaces); shared facts are never written.
+  (in the queue it is offered, showing what it replaces); shared facts are never written.
 - At most `maxFactsPerTurn` (3) per turn; `maxStoreEntries` stops new keys once a scope is full.
-- What survives is written with `source: "model"`, or with `approval: "queue"` held in
-  `extractor.suggestions` until the person accepts it (written then) or dismisses it (not proposed
-  again).
+- **Nothing is kept without the person, by default.** `approval` defaults to `"queue"`: what
+  survives is held in `extractor.suggestions`, listed under "Suggested" (「建議記住」) in
+  `MemoryPanel`, until the person accepts it (written then, with `source: "model"`) or dismisses
+  it (not proposed again). `approval: "auto"` is the opt-in for a host that wants facts written
+  straight away with `source: "model"`, without asking; a person's own facts are then skipped
+  rather than offered.
 
 `afterTurn` schedules and returns; extractions for one scope run one at a time and a turn that
 ends while one runs is read after it (the newest only). `extract(messages, { vars })` runs one

@@ -61,7 +61,7 @@ export function createDemoMemoryExtractor(store: MemoryStore) {
     provider: createOpenAIProvider({ transport: extractionTransport(), dialect: "responses", id: "demo-memory" }),
     model: "demo-memory",
     store,
-    approval: "queue",
+    // approval defaults to "queue": suggestions wait in the Memory sheet's "Suggested".
     onError: (e) => console.warn("[memory extractor]", e),
   });
 }

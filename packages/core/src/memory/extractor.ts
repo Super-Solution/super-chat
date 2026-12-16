@@ -12,8 +12,9 @@
 //   • a fact the person wrote or edited themselves (`source: "user"`) is never overwritten
 //     automatically, and shared facts are never written.
 //
-// What survives is written with `source: "model"`, or, with `approval: "queue"`, held as a
-// suggestion the person accepts or dismisses (`MemoryPanel` shows them under "Suggested").
+// What survives is held, by default (`approval: "queue"`), as a suggestion the person accepts or
+// dismisses (`MemoryPanel` shows them under "Suggested", 「建議記住」). With `approval: "auto"`, an
+// opt-in, it is written straight away with `source: "model"`.
 //
 // A temporary chat (`isTemporaryChat(vars)`) is never read. Nothing here throws into a turn:
 // `afterTurn` schedules and returns, and a failed extraction is reported to `onError` and dropped.
@@ -55,7 +56,10 @@ export type MemoryExtractorOptions = {
   /** The model that proposes facts; a cheap one is enough. */
   model: string;
   store: MemoryStore;
-  /** `"auto"` (default) writes what survives the merge; `"queue"` holds it for the person. */
+  /**
+   * `"queue"` (default) holds what survives the merge in `suggestions` until the person accepts it;
+   * `"auto"` (opt-in) writes it straight away, without asking.
+   */
   approval?: "auto" | "queue";
   /** As on the `remember` tool: a list of keys, or a function returning true, false or a refusal. */
   allowKeys?: readonly string[] | ((key: string) => boolean | string);
@@ -102,7 +106,7 @@ export type MemoryExtractor = {
   afterTurn(turn: { messages: readonly Message[]; vars?: Record<string, unknown>; temporary?: boolean }): void;
   /** Resolves when nothing is scheduled or running. For tests and for a server that must finish before it responds. */
   idle(): Promise<void>;
-  /** The approval queue (empty unless `approval: "queue"`). */
+  /** The approval queue (the default; always empty with `approval: "auto"`). */
   suggestions: MemorySuggestionQueue;
 };
 
@@ -182,7 +186,7 @@ let seq = 0;
 
 export function createMemoryExtractor(options: MemoryExtractorOptions): MemoryExtractor {
   const { provider, store } = options;
-  const approval = options.approval ?? "auto";
+  const approval = options.approval ?? "queue";
   const maxFacts = Math.max(1, Math.floor(options.maxFactsPerTurn ?? 3));
   const maxKey = Math.min(MEMORY_MAX_KEY_CHARS, options.maxKeyChars ?? MEMORY_MAX_KEY_CHARS);
   const maxValue = Math.min(MEMORY_MAX_VALUE_CHARS, options.maxValueChars ?? 500);
