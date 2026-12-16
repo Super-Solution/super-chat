@@ -4,7 +4,13 @@
 // answers) and what the loop must report. Here a scripted provider and scripted tools play the outside world and
 // the run's EVENTS are compared. `runAgent` exposes no effects (the history is private), so the `append` and
 // `run-tool` effects of the data are not checked; the order in which results reach the model is checked only as
-// far as the events show it.
+// far as the events show it. The `checkpoint` effect is checked: `RunCheckpoint.state` is the protocol's state.
+//
+// A checkpoint case is played as two processes. The first is fed the inputs before `snapshot`; whatever it would
+// wait on after that (a model call, a tool, the person) never answers. Once it has reported the events the data
+// expects so far, its latest checkpoint is compared with the data's, and the run is abandoned, as a crash would.
+// The second is a new `runAgent` with `resume`, fed the rest of the script; the two event streams together must
+// be the data's.
 //
 // The same data is run by the TypeScript reference machine and the Rust crate in Super Protocol. If this file
 // fails after a change to `runAgent`, either the change is a bug or the shared cases must change first.
@@ -16,6 +22,7 @@ import { AgentError } from "../errors.js";
 import type { Provider, StreamEvent } from "../providers/types.js";
 import { ToolRegistry } from "../tools/registry.js";
 import type { ToolDefinition } from "../tools/types.js";
+import type { RunCheckpoint } from "./checkpoint.js";
 import { runAgent } from "./run.js";
 import { afterTool, consecutiveFailures, stepCountIs, tokenBudgetExceeded, userDeclined, type StopCondition } from "./stop.js";
 
@@ -24,7 +31,7 @@ const dataUrl = new URL("../conformance/agent-loop.v0.json", import.meta.url);
 const file = JSON.parse(readFileSync(dataUrl, "utf8")) as { version: string; cases: Obj[] };
 
 /** Features of the data that `runAgent` has. Everything else a case `requires` is skipped, by name. */
-const FEATURES = new Set<string>([]);
+const FEATURES = new Set<string>(["repeat-guard", "checkpoint"]);
 
 const stopFrom = (c: Obj): StopCondition => {
   switch (c.kind) {
@@ -38,9 +45,42 @@ const stopFrom = (c: Obj): StopCondition => {
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** What a process that dies never gets: an answer. */
+const never = () => new Promise<never>(() => {});
+
+type Process = { events: Obj[]; checkpoints: RunCheckpoint[]; done: Promise<void> };
 
 async function replay(c: Obj): Promise<Obj[]> {
-  const inputs: Obj[] = c.steps.map((s: Obj) => s.in);
+  const at = c.steps.findIndex((s: Obj) => s.in.kind === "snapshot");
+  if (at === -1) {
+    const p = start(c, c.steps.map((s: Obj) => s.in));
+    await p.done;
+    return normalize(p.events);
+  }
+
+  // Process one: everything before the snapshot. Wait until it has said what the data says it said by then.
+  const before = c.steps.slice(0, at);
+  const first = start(c, before.map((s: Obj) => s.in), undefined, true);
+  const expectedSoFar = before.flatMap((s: Obj) => s.events).filter((e: Obj) => !HOST_ONLY.has(e.type)).length;
+  for (let i = 0; i < 200 && normalize(first.events).length < expectedSoFar; i++) await sleep(5);
+  await sleep(40); // and nothing more arrives
+  const saved = first.checkpoints.at(-1);
+  if (!saved) throw new Error("no checkpoint was taken");
+  const want = c.steps[at].effects.find((e: Obj) => e.kind === "checkpoint").state;
+  const got = JSON.parse(JSON.stringify(saved.state));
+  got.runId = "run_1";
+  for (const r of got.results ?? []) r.ms = 0;
+  expect(got).toEqual(want);
+
+  // Process two: a new runAgent resumed from that checkpoint, fed the rest.
+  const rest = c.steps.slice(at + 2).map((s: Obj) => s.in);
+  const second = start(c, rest, saved);
+  await second.done;
+  return normalize([...first.events, ...second.events]);
+}
+
+/** `dies`: this process is killed at the snapshot, so what the script does not answer is never answered. */
+function start(c: Obj, inputs: Obj[], resume?: RunCheckpoint, dies = false): Process {
   const models = inputs.filter((i) => i.kind === "model-result" || i.kind === "model-error");
   const controller = new AbortController();
 
@@ -53,6 +93,7 @@ async function replay(c: Obj): Promise<Obj[]> {
 
   const exec = async (_input: unknown, ctx: { callId: string }) => {
     const o = outcomes.get(ctx.callId);
+    if (!o && dies) return never();
     if (!o) throw new Error(`script has no outcome for ${ctx.callId}`);
     await sleep(o.rank * 15);
     const { output, failure } = o.input;
@@ -79,6 +120,7 @@ async function replay(c: Obj): Promise<Obj[]> {
     generate: async () => { throw new Error("sync not used"); },
     async *stream(): AsyncGenerator<StreamEvent> {
       const m = models[modelCall++];
+      if (!m && dies) await never();
       if (!m) throw new Error("script ran out of model results");
       if (m.kind === "model-error") throw new AgentError(m.error.kind, m.error.message);
       yield { type: "start", modelId: "script-1" };
@@ -96,7 +138,8 @@ async function replay(c: Obj): Promise<Obj[]> {
 
   const registry = new ToolRegistry().registerAll(defs, ["observer"]);
   const events: Obj[] = [];
-  for await (const e of runAgent([], {
+  const checkpoints: RunCheckpoint[] = [];
+  const run = runAgent([], {
     provider,
     model: "script-1",
     contextBuilder: new ContextBuilder({ identity: "test", contextWindow: 32_000 }),
@@ -106,12 +149,27 @@ async function replay(c: Obj): Promise<Obj[]> {
     ...(c.config.maxSteps ? { maxSteps: c.config.maxSteps } : {}),
     ...(c.config.stopWhen ? { stopWhen: c.config.stopWhen.map(stopFrom) } : {}),
     ...(c.config.interactive
-      ? { onUserDecision: async (callId: string) => ({ cardId: `approval:${callId}`, callId, kind: "confirm", at: 0, ...actions.get(callId) }) as never }
+      ? {
+          onUserDecision: async (callId: string) => {
+            const action = actions.get(callId);
+            if (!action && dies) await never();
+            return { cardId: `approval:${callId}`, callId, kind: "confirm", at: 0, ...action } as never;
+          },
+        }
       : {}),
+    ...(c.config.repeatGuard ? { repeatGuard: true } : {}),
+    onCheckpoint: (cp) => checkpoints.push(cp),
+    ...(resume ? { resume } : {}),
     signal: controller.signal,
-  })) events.push(e as Obj);
-  return normalize(events);
+  });
+  const done = (async () => {
+    for await (const e of run) events.push(e as Obj);
+  })();
+  return { events, checkpoints, done };
 }
+
+/** Super Chat's own events, which the shared data leaves to the host. */
+const HOST_ONLY = new Set(["context-built", "metering", "tool-call-input-delta", "run-resumed", "repeat-blocked"]);
 
 /** Drop what the data leaves to the host, and put the rest in the data's shape. */
 function normalize(events: Obj[]): Obj[] {
@@ -119,7 +177,7 @@ function normalize(events: Obj[]): Obj[] {
   const out: Obj[] = [];
   for (const raw of events) {
     const e = JSON.parse(JSON.stringify(raw)) as Obj; // the wire view: undefined keys gone, AgentError flattened
-    if (e.type === "context-built" || e.type === "metering" || e.type === "tool-call-input-delta") continue;
+    if (HOST_ONLY.has(e.type)) continue;
     if (e.type === "run-start" || e.type === "run-finish") e.runId = "run_1";
     if (e.type === "tool-call") calls.set(e.callId, e);
     if (e.type === "tool-result") e.ms = 0;

@@ -1,6 +1,7 @@
 {
   "name": "@superchat/example-full-stack",
   "version": "0.0.0",
+  "engines": { "node": ">=20" },
   "private": true,
   "description": "Reference integration: Super Chat, Super Router, Super Chart and Super Editor in one app.",
   "license": "GPL-3.0-or-later",

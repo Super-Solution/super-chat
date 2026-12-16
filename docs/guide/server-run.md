@@ -155,6 +155,58 @@ Yielding nothing means there was nothing to follow, and the thread is left as it
 reads as running until the runner returns, so call `resume()` when you have reason to think a turn
 is live rather than on every mount. On a client without a `runner` it does nothing.
 
+## Survive a restart
+
+A turn on a server can outlive the process running it: a deploy, a crash, a worker that is recycled
+while the person is still deciding on an approval card. `runAgent` can say what a new process needs
+and pick the run up again.
+
+```ts
+let saved: RunCheckpoint | undefined;
+for await (const event of runAgent(messages, { ...config, onCheckpoint: (cp) => (saved = cp) })) {
+  await store.appendEvent(turnId, event);
+  if (saved) await store.saveCheckpoint(turnId, saved); // plain JSON
+}
+
+// In the next process, for a turn that never reached run-finish:
+const checkpoint = await store.loadCheckpoint(turnId);
+for await (const event of runAgent(messages, { ...config, resume: checkpoint })) {
+  // run-resumed, then only what the checkpoint was waiting for
+}
+```
+
+`onCheckpoint` is called after every change of state: a step starts, tools are dispatched, a result
+or an approval comes back, a card starts waiting. Keep the latest one. `resume` takes the **same**
+`messages` and config the run started with; the checkpoint carries the messages the run itself has
+written since (`checkpoint.messages`, card payloads kept), the usage so far, what the stop conditions
+and the repeat guard remember, and the step in progress. The resumed run starts with `run-resumed`
+instead of `run-start` and repeats no event, except `awaiting-user` for a card still waiting. It:
+
+- asks the model again for the unfinished step, when the model had not answered (it costs a second
+  call; the step counts once);
+- runs again only the tools with no recorded result, with the **same `callId`**, so a tool that
+  writes can use it as an idempotency key. Tools are at-least-once: one may have finished just
+  before the crash;
+- runs a confirm tool the person already approved without asking again, and announces a card the
+  person had not answered yet with `awaiting-user`, then waits on `onUserDecision`.
+
+A checkpoint this version cannot continue (another `state.v`, an unknown `phase`) is refused: the
+generator throws before it emits anything. `checkpoint.state` is Super Protocol's agent-loop state
+(`docs/AGENT-LOOP.md` there), so another implementation of the loop can read it. A background job
+(`mode: "background"`) is resumed by its own job handle (`onJobHandle`), not by the checkpoint.
+
+## Models that go round in circles
+
+A model that calls the same tool with the same arguments again usually learns nothing new from the
+second answer. `repeatGuard: true` blocks it: the call is not run and not asked about, the model
+reads a `denied` result telling it to use the earlier one or change the arguments, and a
+`repeat-blocked` event (kept in `RunState.repeats`) goes out for the inspector and your logs. Inputs
+are compared as JSON values (key order does not matter), across the whole run, and a call counts as
+made whatever came of it: a failure or a person's "no" included. `{ maxIdentical: 3 }` lets three
+identical calls through before blocking. With `consecutiveFailures(n)` in `stopWhen`, a run that
+keeps repeating itself ends instead of using up `maxSteps`. It is off by default; `AgentClient` takes
+the same option.
+
 ## History
 
 The server owns the conversation, so load threads from it. Pass a `threadStore` whose `load` reads

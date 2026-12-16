@@ -36,6 +36,13 @@ import type { ToolLoadingHint } from "../tools/types.js";
 export type RunEvent =
   | { type: "run-start"; runId: string; mode: RunMode }
   /**
+   * In place of `run-start` when `runAgent` continues a checkpoint (`RunConfig.resume`): the same run, picked up
+   * at `step` while it was waiting on `phase`. Nothing reported before the checkpoint is sent again, except an
+   * approval card still waiting on the person (`awaiting-user`). A Super Chat event; followers that do not know
+   * it skip it.
+   */
+  | { type: "run-resumed"; runId: string; mode: RunMode; step: number; phase: "model" | "tools" | "ask" }
+  /**
    * Everything the run has produced so far, replacing what the consumer holds.
    *
    * For a consumer that joins a run part-way, or lost part of its stream: a
@@ -73,6 +80,12 @@ export type RunEvent =
   | { type: "awaiting-user"; callId: string; card: Card }
   | { type: "user-responded"; callId: string; action: CardAction }
   | { type: "tool-result"; callId: string; name: string; output: unknown; failure?: string; ms: number }
+  /**
+   * The repeat guard (`RunConfig.repeatGuard`) stopped a call: the model asked for the same tool with the same
+   * input `count` times already this run. Sent just before the call's `tool-result` (`failure: "denied"`); the
+   * tool never ran. A Super Chat event, for inspectors and logs; followers that do not know it skip it.
+   */
+  | { type: "repeat-blocked"; callId: string; name: string; input: unknown; count: number }
   /** A card was produced — by a tool result, or mid-execution by a long tool. */
   | { type: "card"; card: Card }
   | { type: "card-updated"; cardId: string; spec: CardSpec }
@@ -116,6 +129,8 @@ export type RunState = {
    */
   toolNames?: string[];
   job?: { handle: JobHandle; status: JobStatus };
+  /** Calls the repeat guard blocked this run: the trace of a model going round in circles. */
+  repeats?: { callId: string; name: string; count: number }[];
   pendingCard?: Card;
   error?: unknown;
   finishReason?: FinishReason;
@@ -153,6 +168,10 @@ export function reduceRunEvent(state: RunState, event: RunEvent): RunState {
   switch (event.type) {
     case "run-start":
       return { ...state, runId: event.runId, mode: event.mode, status: "running" };
+    case "run-resumed":
+      return { ...state, runId: event.runId, mode: event.mode, status: "running", steps: Math.max(state.steps, event.step + 1) };
+    case "repeat-blocked":
+      return { ...state, repeats: [...(state.repeats ?? []), { callId: event.callId, name: event.name, count: event.count }] };
     case "run-snapshot":
       // REPLACE, not merge: the sender cannot know what this consumer missed,
       // so anything kept from before could be shown twice. What is live-only

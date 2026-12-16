@@ -170,6 +170,8 @@ export type AgentClientConfig = {
   // Full RunConfig surface — a React host must not get LESS control than a
   // direct runAgent caller.
   stopWhen?: RunConfig["stopWhen"];
+  /** Block a tool call the model already made with the same input this run (see `RunConfig.repeatGuard`). */
+  repeatGuard?: RunConfig["repeatGuard"];
   toolTimeoutMs?: number;
   useServerHistory?: boolean;
   toolChoice?: RunConfig["toolChoice"];
@@ -486,6 +488,7 @@ export class AgentClient {
       maxOutputTokens: this.config.maxOutputTokens,
       reasoning: this.config.reasoning,
       stopWhen: this.config.stopWhen,
+      repeatGuard: this.config.repeatGuard,
       toolTimeoutMs: this.config.toolTimeoutMs,
       useServerHistory: this.config.useServerHistory,
       toolChoice: this.config.toolChoice,

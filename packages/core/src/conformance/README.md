@@ -17,5 +17,8 @@ a copy has drifted). If `runAgent` changes behaviour on purpose, change the case
 `tool-repair.v0.json` is generated *from* `../tools/repair.ts` (`SUPER_CHAT_DIR=... node scripts/export-tool-repair.mjs`
 in Super Protocol); the test here fails when `repair.ts` and the file disagree.
 
-Cases that need a feature `runAgent` does not have (`requires: ["repeat-guard"]`, `["checkpoint"]`) are listed as
-skipped, not dropped: they are what a second implementation has to do on top.
+`runAgent` has both optional features of the data, `repeat-guard` (`RunConfig.repeatGuard`) and `checkpoint`
+(`RunConfig.onCheckpoint` / `resume`), so every case runs. A checkpoint case is played as two processes: the first
+stops answering at `snapshot`, its latest `RunCheckpoint.state` must equal the data's `checkpoint` effect, and a
+second `runAgent` resumes from it. Cases that refuse an input out of turn (`reject: true`) are a property of the
+protocol's machine API and stay skipped.

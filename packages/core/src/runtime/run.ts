@@ -22,7 +22,18 @@ import type { ToolRegistry } from "../tools/registry.js";
 import { resolvePartialCard, resolveToolLoading, type ToolDefinition, type ToolResolution } from "../tools/types.js";
 import { PartialJsonParser } from "../tools/partial-json.js";
 import { awaitJob } from "./jobs.js";
-import { executeToolCalls, USER_DECLINED, type ToolCallRequest } from "./execute-tools.js";
+import { executeToolCalls, USER_DECLINED, type ToolCallOutcome, type ToolCallRequest } from "./execute-tools.js";
+import {
+  assertResumable,
+  providerView,
+  RepeatGuard,
+  repeatGuardLimit,
+  repeatMessage,
+  type AgentLoopState,
+  type CheckpointResult,
+  type RepeatGuardOptions,
+  type RunCheckpoint,
+} from "./checkpoint.js";
 import { EventChannel } from "./channel.js";
 import type { RunEvent, RunMode } from "./events.js";
 import {
@@ -92,20 +103,56 @@ export type RunConfig = {
    * run derives its own from `messages`.
    */
   surfaces?: SurfaceLedger;
+  /**
+   * Block a call the model already made: same tool, same input (key order ignored), earlier in this run. The
+   * blocked call never runs and is never asked about; the model reads a `denied` result telling it to use the
+   * earlier result or change the arguments, and a `repeat-blocked` event goes out for inspectors. A call counts as
+   * made whatever came of it, a failure or a person's "no" included. Off by default. `true` blocks the second
+   * identical call; `{ maxIdentical: n }` lets `n` through first. Pair it with `consecutiveFailures` to end a run
+   * that keeps going round.
+   */
+  repeatGuard?: boolean | RepeatGuardOptions;
+  /**
+   * Receives the run's state after every change (a step starts, tools are dispatched, a result or an approval
+   * arrives, a card starts waiting on the person). Plain JSON: keep the latest, and pass it back as `resume` to
+   * continue the run in a new process. Called synchronously; an error it throws is ignored.
+   */
+  onCheckpoint?: (checkpoint: RunCheckpoint) => void;
+  /**
+   * Continue a run from a checkpoint instead of starting one. Pass the SAME `messages` and config the run started
+   * with. The run emits `run-resumed` (not `run-start`) and re-issues only what the checkpoint was waiting for:
+   * the model call of the unfinished step, the tools with no recorded result (same `callId`; tools are
+   * at-least-once), or the approval card still waiting on the person. A checkpoint this version cannot continue
+   * is refused: the generator throws before emitting anything.
+   */
+  resume?: RunCheckpoint;
+};
+
+/** The tool phase of the step in progress, as a checkpoint records it. */
+type StepTools = {
+  stepFinish: FinishReason;
+  calls: ToolCallRequest[];
+  results: (ToolCallOutcome | CheckpointResult)[];
+  approved: Set<string>;
+  asking?: string;
 };
 
 export async function* runAgent(
   messages: readonly Message[],
   config: RunConfig,
 ): AsyncGenerator<RunEvent, void, unknown> {
-  const runId = nextId("run");
-  const mode = config.mode ?? "stream";
+  const resume = config.resume;
+  if (resume) assertResumable(resume);
+  const runId = resume ? resume.state.runId : nextId("run");
+  const mode = resume ? resume.state.mode : (config.mode ?? "stream");
   const maxSteps = config.maxSteps ?? 8;
   const vars = config.vars ?? {};
   const runStartedAt = Date.now();
-  const surfaces = config.surfaces ?? new SurfaceLedger(foldSurfaces(messages));
+  const surfaces = config.surfaces ?? new SurfaceLedger(foldSurfaces(resume ? [...messages, ...resume.messages] : messages));
 
-  yield { type: "run-start", runId, mode };
+  yield resume
+    ? { type: "run-resumed", runId, mode, step: resume.state.step, phase: resume.state.phase }
+    : { type: "run-start", runId, mode };
 
   // Mutable accumulators: `.push()`, not `[...arr, x]` — this loop runs once
   // per step of a potentially long tool-calling turn, and re-copying the
@@ -113,11 +160,11 @@ export async function* runAgent(
   // returned or exposed outside this generator (see the yields below), so
   // there is no reference-equality contract to preserve.
   const history: Message[] = [...messages];
-  let totalUsage: Usage = {};
+  let totalUsage: Usage = resume ? { ...resume.state.usage } : {};
   let finishReason: FinishReason = "unknown";
-  let step = 0;
-  let attemptedSteps = 0;
-  let previousResponseId: string | undefined;
+  let step = resume?.state.step ?? 0;
+  let attemptedSteps = resume?.state.attempted ?? 0;
+  let previousResponseId: string | undefined = resume?.previousResponseId;
   const meteringSources: MeteringSource[] = [];
   const reportedModels = new Set<string>();
 
@@ -126,6 +173,9 @@ export async function* runAgent(
     if (!Number.isFinite(maxSteps) || maxSteps < 1) {
       throw new AgentError("invalid-request", `maxSteps must be a number of at least 1, not ${String(config.maxSteps)}.`, { provider: config.provider.id });
     }
+    const guardLimit = repeatGuardLimit(config.repeatGuard);
+    const guard = guardLimit ? new RepeatGuard(guardLimit, resume?.state.seen) : undefined;
+    if (resume) config.stopWhen?.forEach((c, i) => c.memory?.set(resume.state.streaks[i] ?? 0));
     // ── context, built once per run ────────────────────────────────────────
     // Rebuilding per step would let skills flap in and out mid-turn and would
     // break the cacheable prompt prefix. Tool RESULTS extend history within the
@@ -143,146 +193,242 @@ export async function* runAgent(
 
     // Skills may have unlocked tools beyond the base presets. `let`, not
     // `const`: a loadSkill outcome can unlock more mid-run (see below).
-    let unlockedNames = [...context.toolNames];
+    let unlockedNames = resume?.toolNames ? [...resume.toolNames] : [...context.toolNames];
     let activeTools = config.tools.resolve({ ...config.toolResolution, allow: unlockedNames });
     let specs = config.tools.toSpecs(activeTools);
 
     const working: Message[] = [...context.messages];
+    if (resume) {
+      // History grows only after the context is built: a resumed run's instruction block is the original one.
+      history.push(...resume.messages);
+      working.push(...providerView(resume.messages));
+    }
+
+    // ── checkpoints ──────────────────────────────────────────────────────────
+    let current: StepTools | undefined;
+    const checkpoint = (phase: AgentLoopState["phase"]) => {
+      if (!config.onCheckpoint) return;
+      const tools = phase === "model" ? undefined : current;
+      const state: AgentLoopState = {
+        v: 0,
+        runId,
+        mode,
+        step,
+        attempted: attemptedSteps,
+        usage: totalUsage,
+        streaks: (config.stopWhen ?? []).map((c) => c.memory?.get() ?? 0),
+        seen: guard?.seen ?? [],
+        phase,
+        ...(tools
+          ? {
+              stepFinish: tools.stepFinish,
+              calls: tools.calls,
+              results: tools.results.map(({ callId, name, output, failure, ms, unlockTools }) => ({
+                callId, name, output, ...(failure ? { failure } : {}), ms, ...(unlockTools?.length ? { unlockTools } : {}),
+              })),
+              approved: [...tools.approved],
+              ...(phase === "ask" && tools.asking ? { asking: tools.asking } : {}),
+            }
+          : {}),
+      };
+      try {
+        // A JSON copy: the host stores it as it is, and later changes to the run never reach it.
+        config.onCheckpoint(JSON.parse(JSON.stringify({
+          state,
+          messages: history.slice(messages.length),
+          toolNames: unlockedNames,
+          ...(previousResponseId ? { previousResponseId } : {}),
+        })) as RunCheckpoint);
+      } catch {
+        // A checkpoint is the host's copy; failing to take one must not end the person's turn.
+      }
+    };
+
+    // Resumed while tools ran or a card waited: that step's model call is done, start at its tools.
+    let resumeTools = resume && resume.state.phase !== "model" ? resume.state : undefined;
+    // Resumed while the model was asked: the step was announced and counted before the checkpoint.
+    let announced = resume?.state.phase === "model";
 
     while (step < maxSteps) {
       if (config.signal?.aborted) throw new AgentError("cancelled", "Run was cancelled.");
-      yield { type: "step-start", step };
-      attemptedSteps += 1;
-      const stepStartedAt = Date.now();
-
-      const request: NormalizedRequest = {
-        model: config.model,
-        system: context.system,
-        messages: working,
-        ...(specs.length ? { tools: specs } : {}),
-        ...(config.providerTools ? { providerTools: config.providerTools } : {}),
-        ...(config.toolChoice ? { toolChoice: config.toolChoice } : {}),
-        ...(config.temperature != null ? { temperature: config.temperature } : {}),
-        ...(config.topP != null ? { topP: config.topP } : {}),
-        ...(config.maxOutputTokens != null ? { maxOutputTokens: config.maxOutputTokens } : {}),
-        ...(config.stopSequences?.length ? { stopSequences: config.stopSequences } : {}),
-        ...(config.responseFormat ? { responseFormat: config.responseFormat } : {}),
-        ...(config.store != null ? { store: config.store } : {}),
-        ...(config.metadata ? { metadata: config.metadata } : {}),
-        ...(config.providerOptions ? { providerOptions: config.providerOptions } : {}),
-        ...(config.reasoning ? { reasoning: config.reasoning } : {}),
-        ...(config.useServerHistory && previousResponseId && config.provider.capabilities.serverSideHistory
-          ? { previousResponseId }
-          : {}),
-      };
-
-      // ── obtain this step's result ────────────────────────────────────────
-      let parts: ContentPart[] = [];
+      let calls: ToolCallRequest[];
       let stepFinish: FinishReason = "unknown";
-      let stepUsage: Usage | undefined;
-      let responseId: string | undefined;
-      let reportedModel: string | undefined;
-      let streamSnapshot: (() => GenerateResult) | undefined;
-
-      try {
-        if (mode === "stream" && config.provider.capabilities.streaming) {
-          const collected = collectStream(config.provider.stream(request, { signal: config.signal }));
-          streamSnapshot = collected.result;
-          // Arguments still being written, per call. Parsed incrementally, and
-          // forwarded only when the parse visibly changed: whitespace, a key's
-          // characters or an unfinished number are not worth a re-render.
-          const writing = new Map<string, { name: string; tool?: ToolDefinition; parser: PartialJsonParser; seen: number }>();
-          for await (const event of collected.events()) {
-            const signed = "signature" in event && event.signature ? { signature: event.signature } : {};
-            if (event.type === "text-delta") yield { type: "text-delta", delta: event.delta, ...signed };
-            else if (event.type === "reasoning-delta") yield { type: "reasoning-delta", delta: event.delta, ...signed };
-            else if (event.type === "tool-call-start") {
-              const tool = activeTools.find((t) => t.name === event.name);
-              writing.set(event.callId, { name: event.name, tool, parser: new PartialJsonParser(), seen: 0 });
-            } else if (event.type === "tool-call-delta") {
-              const call = writing.get(event.callId);
-              if (!call) continue;
-              call.parser.push(event.argsDelta);
-              if (call.parser.version === call.seen) continue;
-              call.seen = call.parser.version;
-              const partialInput = call.parser.snapshot();
-              if (partialInput === undefined) continue;
-              const partialCard = resolvePartialCard(call.tool, partialInput);
-              const loading = resolveToolLoading(call.tool?.loading, partialInput);
-              yield {
-                type: "tool-call-input-delta",
-                callId: event.callId,
-                name: call.name,
-                partialInput,
-                ...(partialCard ? { partialCard } : {}),
-                ...(loading ? { loading } : {}),
-              };
-            } else if (event.type === "error") throw toAgentError(event.error, config.provider.id);
-          }
-          const done = collected.result();
-          parts = done.parts;
-          stepFinish = done.finishReason;
-          stepUsage = done.usage;
-          responseId = done.responseId;
-          reportedModel = done.modelId || undefined;
-        } else if (mode === "background") {
-          if (!config.provider.startJob || !config.provider.capabilities.backgroundJobs) {
-            throw new AgentError(
-              "not-supported",
-              `Provider "${config.provider.id}" has no background mode. Use mode "stream" or "sync".`,
-            );
-          }
-          const handle = await config.provider.startJob({ ...request, background: true }, { signal: config.signal });
-          reportedModel = handle.model || undefined;
-          responseId = handle.id;
-          yield { type: "job-started", handle };
-
-          // Polling, not streaming: the entire value of background mode is that it
-          // survives a dropped connection, and a stream does not.
-          const snapshot = await awaitJob(config.provider, handle, { signal: config.signal });
-          yield { type: "job-status", handle, status: snapshot.status };
-
-          if (snapshot.status === "cancelled") {
-            throw new AgentError("cancelled", snapshot.error?.message ?? "Background job was cancelled.", {
-              provider: config.provider.id,
-            });
-          }
-          if (snapshot.status === "failed" || !snapshot.result) {
-            throw new AgentError("unknown", snapshot.error?.message ?? `Background job ended as ${snapshot.status}.`, {
-              provider: config.provider.id,
-            });
-          }
-          parts = snapshot.result.parts;
-          stepFinish = snapshot.result.finishReason;
-          stepUsage = snapshot.result.usage;
-          responseId = snapshot.result.responseId ?? responseId;
-          reportedModel = snapshot.result.modelId || reportedModel;
-          // Deltas never streamed, so surface the text as one block.
-          const textParts = parts.filter((p) => p.type === "text");
-          if (textParts.length) yield { type: "message", parts: textParts };
-        } else {
-          const result = await config.provider.generate(request, { signal: config.signal });
-          parts = result.parts;
-          stepFinish = result.finishReason;
-          stepUsage = result.usage;
-          responseId = result.responseId;
-          reportedModel = result.modelId || undefined;
-          const textParts = parts.filter((p) => p.type === "text");
-          if (textParts.length) yield { type: "message", parts: textParts };
+      let run: StepTools;
+      if (resumeTools) {
+        stepFinish = resumeTools.stepFinish ?? "tool-calls";
+        calls = resumeTools.calls ?? [];
+        run = { stepFinish, calls, results: [...(resumeTools.results ?? [])], approved: new Set(resumeTools.approved ?? []) };
+        resumeTools = undefined;
+      } else {
+        if (!announced) {
+          yield { type: "step-start", step };
+          attemptedSteps += 1;
         }
-      } catch (cause) {
-        const error = toAgentError(cause, config.provider.id);
-        const partial = streamSnapshot?.();
-        stepUsage = partial?.usage ?? stepUsage ?? {};
-        responseId = partial?.responseId ?? responseId;
-        reportedModel = partial?.modelId || reportedModel;
-        const source = usageSource(stepUsage);
-        meteringSources.push(source);
-        if (reportedModel) reportedModels.add(reportedModel);
-        if (source !== "unavailable") {
+        announced = false;
+        current = undefined;
+        checkpoint("model");
+        const stepStartedAt = Date.now();
+
+        const request: NormalizedRequest = {
+          model: config.model,
+          system: context.system,
+          messages: working,
+          ...(specs.length ? { tools: specs } : {}),
+          ...(config.providerTools ? { providerTools: config.providerTools } : {}),
+          ...(config.toolChoice ? { toolChoice: config.toolChoice } : {}),
+          ...(config.temperature != null ? { temperature: config.temperature } : {}),
+          ...(config.topP != null ? { topP: config.topP } : {}),
+          ...(config.maxOutputTokens != null ? { maxOutputTokens: config.maxOutputTokens } : {}),
+          ...(config.stopSequences?.length ? { stopSequences: config.stopSequences } : {}),
+          ...(config.responseFormat ? { responseFormat: config.responseFormat } : {}),
+          ...(config.store != null ? { store: config.store } : {}),
+          ...(config.metadata ? { metadata: config.metadata } : {}),
+          ...(config.providerOptions ? { providerOptions: config.providerOptions } : {}),
+          ...(config.reasoning ? { reasoning: config.reasoning } : {}),
+          ...(config.useServerHistory && previousResponseId && config.provider.capabilities.serverSideHistory
+            ? { previousResponseId }
+            : {}),
+        };
+
+        // ── obtain this step's result ────────────────────────────────────────
+        let parts: ContentPart[] = [];
+        let stepUsage: Usage | undefined;
+        let responseId: string | undefined;
+        let reportedModel: string | undefined;
+        let streamSnapshot: (() => GenerateResult) | undefined;
+
+        try {
+          if (mode === "stream" && config.provider.capabilities.streaming) {
+            const collected = collectStream(config.provider.stream(request, { signal: config.signal }));
+            streamSnapshot = collected.result;
+            // Arguments still being written, per call. Parsed incrementally, and
+            // forwarded only when the parse visibly changed: whitespace, a key's
+            // characters or an unfinished number are not worth a re-render.
+            const writing = new Map<string, { name: string; tool?: ToolDefinition; parser: PartialJsonParser; seen: number }>();
+            for await (const event of collected.events()) {
+              const signed = "signature" in event && event.signature ? { signature: event.signature } : {};
+              if (event.type === "text-delta") yield { type: "text-delta", delta: event.delta, ...signed };
+              else if (event.type === "reasoning-delta") yield { type: "reasoning-delta", delta: event.delta, ...signed };
+              else if (event.type === "tool-call-start") {
+                const tool = activeTools.find((t) => t.name === event.name);
+                writing.set(event.callId, { name: event.name, tool, parser: new PartialJsonParser(), seen: 0 });
+              } else if (event.type === "tool-call-delta") {
+                const call = writing.get(event.callId);
+                if (!call) continue;
+                call.parser.push(event.argsDelta);
+                if (call.parser.version === call.seen) continue;
+                call.seen = call.parser.version;
+                const partialInput = call.parser.snapshot();
+                if (partialInput === undefined) continue;
+                const partialCard = resolvePartialCard(call.tool, partialInput);
+                const loading = resolveToolLoading(call.tool?.loading, partialInput);
+                yield {
+                  type: "tool-call-input-delta",
+                  callId: event.callId,
+                  name: call.name,
+                  partialInput,
+                  ...(partialCard ? { partialCard } : {}),
+                  ...(loading ? { loading } : {}),
+                };
+              } else if (event.type === "error") throw toAgentError(event.error, config.provider.id);
+            }
+            const done = collected.result();
+            parts = done.parts;
+            stepFinish = done.finishReason;
+            stepUsage = done.usage;
+            responseId = done.responseId;
+            reportedModel = done.modelId || undefined;
+          } else if (mode === "background") {
+            if (!config.provider.startJob || !config.provider.capabilities.backgroundJobs) {
+              throw new AgentError(
+                "not-supported",
+                `Provider "${config.provider.id}" has no background mode. Use mode "stream" or "sync".`,
+              );
+            }
+            const handle = await config.provider.startJob({ ...request, background: true }, { signal: config.signal });
+            reportedModel = handle.model || undefined;
+            responseId = handle.id;
+            yield { type: "job-started", handle };
+
+            // Polling, not streaming: the entire value of background mode is that it
+            // survives a dropped connection, and a stream does not.
+            const snapshot = await awaitJob(config.provider, handle, { signal: config.signal });
+            yield { type: "job-status", handle, status: snapshot.status };
+
+            if (snapshot.status === "cancelled") {
+              throw new AgentError("cancelled", snapshot.error?.message ?? "Background job was cancelled.", {
+                provider: config.provider.id,
+              });
+            }
+            if (snapshot.status === "failed" || !snapshot.result) {
+              throw new AgentError("unknown", snapshot.error?.message ?? `Background job ended as ${snapshot.status}.`, {
+                provider: config.provider.id,
+              });
+            }
+            parts = snapshot.result.parts;
+            stepFinish = snapshot.result.finishReason;
+            stepUsage = snapshot.result.usage;
+            responseId = snapshot.result.responseId ?? responseId;
+            reportedModel = snapshot.result.modelId || reportedModel;
+            // Deltas never streamed, so surface the text as one block.
+            const textParts = parts.filter((p) => p.type === "text");
+            if (textParts.length) yield { type: "message", parts: textParts };
+          } else {
+            const result = await config.provider.generate(request, { signal: config.signal });
+            parts = result.parts;
+            stepFinish = result.finishReason;
+            stepUsage = result.usage;
+            responseId = result.responseId;
+            reportedModel = result.modelId || undefined;
+            const textParts = parts.filter((p) => p.type === "text");
+            if (textParts.length) yield { type: "message", parts: textParts };
+          }
+        } catch (cause) {
+          const error = toAgentError(cause, config.provider.id);
+          const partial = streamSnapshot?.();
+          stepUsage = partial?.usage ?? stepUsage ?? {};
+          responseId = partial?.responseId ?? responseId;
+          reportedModel = partial?.modelId || reportedModel;
+          const source = usageSource(stepUsage);
+          meteringSources.push(source);
+          if (reportedModel) reportedModels.add(reportedModel);
+          if (source !== "unavailable") {
+            totalUsage = addUsage(totalUsage, stepUsage);
+            yield { type: "usage", usage: stepUsage };
+          }
+          const finishedAt = Date.now();
+          const record: MeteringRecord = {
+            scope: "step",
+            id: `${runId}:step:${step}`,
+            runId,
+            step,
+            provider: config.provider.id,
+            requestedModel: config.model,
+            ...(reportedModel ? { reportedModel } : {}),
+            mode,
+            status: error.kind === "cancelled" ? "cancelled" : "failed",
+            usage: stepUsage,
+            source,
+            startedAt: stepStartedAt,
+            finishedAt,
+            durationMs: finishedAt - stepStartedAt,
+            ...(responseId ? { responseId } : {}),
+            ...(config.meteringMetadata ? { metadata: config.meteringMetadata } : {}),
+            error: { kind: error.kind, message: error.message },
+          };
+          await deliverMetering(config.meter, record);
+          yield { type: "metering", record };
+          throw error;
+        }
+
+        previousResponseId = responseId;
+        if (stepUsage) {
           totalUsage = addUsage(totalUsage, stepUsage);
           yield { type: "usage", usage: stepUsage };
         }
+        const source = usageSource(stepUsage ?? {});
+        meteringSources.push(source);
+        if (reportedModel) reportedModels.add(reportedModel);
         const finishedAt = Date.now();
         const record: MeteringRecord = {
           scope: "step",
@@ -293,81 +439,69 @@ export async function* runAgent(
           requestedModel: config.model,
           ...(reportedModel ? { reportedModel } : {}),
           mode,
-          status: error.kind === "cancelled" ? "cancelled" : "failed",
-          usage: stepUsage,
+          status: meteringStatus(stepFinish),
+          usage: stepUsage ?? {},
           source,
           startedAt: stepStartedAt,
           finishedAt,
           durationMs: finishedAt - stepStartedAt,
           ...(responseId ? { responseId } : {}),
+          finishReason: stepFinish,
           ...(config.meteringMetadata ? { metadata: config.meteringMetadata } : {}),
-          error: { kind: error.kind, message: error.message },
         };
         await deliverMetering(config.meter, record);
         yield { type: "metering", record };
-        throw error;
+        yield { type: "step-finish", step, finishReason: stepFinish, ...(stepUsage ? { usage: stepUsage } : {}) };
+
+        const assistant = assistantMessage(parts);
+        working.push(assistant);
+        history.push(assistant);
+
+        calls = parts
+          .filter((p): p is Extract<ContentPart, { type: "tool-call" }> => p.type === "tool-call")
+          .map((p) => ({ callId: p.callId, name: p.name, input: p.input }));
+
+        if (!calls.length) {
+          finishReason = stepFinish;
+          break;
+        }
+
+        for (const call of calls) {
+          const source = parts.find((p) => p.type === "tool-call" && p.callId === call.callId) as
+            | Extract<ContentPart, { type: "tool-call" }>
+            | undefined;
+          const loading = resolveToolLoading(config.tools.get(call.name)?.loading, call.input);
+          yield {
+            type: "tool-call",
+            callId: call.callId,
+            name: call.name,
+            input: call.input,
+            ...(source?.repaired ? { repaired: true } : {}),
+            ...(loading ? { loading } : {}),
+            ...(source?.signature ? { signature: source.signature } : {}),
+          };
+        }
+
+        run = { stepFinish, calls, results: [], approved: new Set() };
+        // ── repeat guard ─────────────────────────────────────────────────────
+        // In call order, before anything runs: a repeat is answered at once, like an unknown tool, and never asked
+        // about. Unknown tools are not compared; they already get their own answer.
+        if (guard) {
+          for (const call of calls) {
+            if (!activeTools.some((t) => t.name === call.name)) continue;
+            const count = guard.check(call.name, call.input);
+            if (!count) continue;
+            const output = { error: repeatMessage(call.name) };
+            run.results.push({ callId: call.callId, name: call.name, output, failure: "denied", ms: 0 });
+            yield { type: "repeat-blocked", callId: call.callId, name: call.name, input: call.input, count };
+            yield { type: "tool-result", callId: call.callId, name: call.name, output, failure: "denied", ms: 0 };
+          }
+        }
       }
-
-      previousResponseId = responseId;
-      if (stepUsage) {
-        totalUsage = addUsage(totalUsage, stepUsage);
-        yield { type: "usage", usage: stepUsage };
-      }
-      const source = usageSource(stepUsage ?? {});
-      meteringSources.push(source);
-      if (reportedModel) reportedModels.add(reportedModel);
-      const finishedAt = Date.now();
-      const record: MeteringRecord = {
-        scope: "step",
-        id: `${runId}:step:${step}`,
-        runId,
-        step,
-        provider: config.provider.id,
-        requestedModel: config.model,
-        ...(reportedModel ? { reportedModel } : {}),
-        mode,
-        status: meteringStatus(stepFinish),
-        usage: stepUsage ?? {},
-        source,
-        startedAt: stepStartedAt,
-        finishedAt,
-        durationMs: finishedAt - stepStartedAt,
-        ...(responseId ? { responseId } : {}),
-        finishReason: stepFinish,
-        ...(config.meteringMetadata ? { metadata: config.meteringMetadata } : {}),
-      };
-      await deliverMetering(config.meter, record);
-      yield { type: "metering", record };
-      yield { type: "step-finish", step, finishReason: stepFinish, ...(stepUsage ? { usage: stepUsage } : {}) };
-
-      const assistant = assistantMessage(parts);
-      working.push(assistant);
-      history.push(assistant);
-
-      const calls: ToolCallRequest[] = parts
-        .filter((p): p is Extract<ContentPart, { type: "tool-call" }> => p.type === "tool-call")
-        .map((p) => ({ callId: p.callId, name: p.name, input: p.input }));
-
-      if (!calls.length) {
-        finishReason = stepFinish;
-        break;
-      }
-
-      for (const call of calls) {
-        const source = parts.find((p) => p.type === "tool-call" && p.callId === call.callId) as
-          | Extract<ContentPart, { type: "tool-call" }>
-          | undefined;
-        const loading = resolveToolLoading(config.tools.get(call.name)?.loading, call.input);
-        yield {
-          type: "tool-call",
-          callId: call.callId,
-          name: call.name,
-          input: call.input,
-          ...(source?.repaired ? { repaired: true } : {}),
-          ...(loading ? { loading } : {}),
-          ...(source?.signature ? { signature: source.signature } : {}),
-        };
-      }
+      current = run;
+      const settled = new Set(run.results.map((r) => r.callId));
+      const pending = calls.filter((c) => !settled.has(c.callId));
+      checkpoint("tools");
 
       // ── run tools ────────────────────────────────────────────────────────
       // Tool execution is a plain async call and cannot yield into this loop, so
@@ -379,7 +513,7 @@ export async function* runAgent(
       // after `await running` made every result in a step land together, when
       // the slowest tool finished. History below stays in CALL order.
       const channel = new EventChannel<RunEvent>();
-      const running = executeToolCalls(calls, {
+      const running = executeToolCalls(pending, {
         tools: activeTools,
         vars,
         signal: config.signal,
@@ -387,7 +521,15 @@ export async function* runAgent(
         surfaces,
         surfaceActionTools: surfaceActionTools(config.tools, config.toolResolution).map((t) => t.name),
         onCard: (card) => channel.push({ type: "card", card }),
-        onOutcome: (outcome) =>
+        approved: run.approved,
+        onApproved: (callId) => {
+          run.approved.add(callId);
+          checkpoint("tools");
+        },
+        onOutcome: (outcome) => {
+          run.results.push(outcome);
+          run.approved.delete(outcome.callId);
+          checkpoint("tools");
           channel.push({
             type: "tool-result",
             callId: outcome.callId,
@@ -395,13 +537,18 @@ export async function* runAgent(
             output: outcome.output,
             ...(outcome.failure ? { failure: outcome.failure } : {}),
             ms: outcome.ms,
-          }),
+          });
+        },
         onHostTool: config.onHostTool,
         requestCard: config.onUserDecision
           ? async (callId, spec: CardSpec) => {
               const card = makeCard(spec, callId);
+              run.asking = callId;
+              checkpoint("ask");
               channel.push({ type: "awaiting-user", callId, card });
               const action = await config.onUserDecision!(callId, card);
+              run.asking = undefined;
+              checkpoint("tools");
               channel.push({ type: "user-responded", callId, action });
               return action.type === "cancel" || action.type === "dismiss"
                 ? { cancelled: true, reason: USER_DECLINED }
@@ -411,7 +558,11 @@ export async function* runAgent(
       }).finally(() => channel.close());
 
       for await (const event of channel) yield event;
-      const outcomes = await running;
+      await running;
+      // Call order, whatever settled when: results recorded before a checkpoint, blocked repeats and this run's.
+      const byId = new Map(run.results.map((r) => [r.callId, r] as const));
+      const outcomes: ToolCallOutcome[] = calls.flatMap((c) => byId.get(c.callId) ?? []);
+      current = undefined;
 
       // Two versions of each tool result, deliberately:
       //   • the EVENT (already sent via `onOutcome`) carries the full output,
