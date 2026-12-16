@@ -34,7 +34,13 @@ const CASES = [
     budget: 9,
     note: "review proposed 8, before the built-in highlighter, task lists, maths and image handling (+2.9 KB measured)",
   },
-  { name: "ui: Thread + Composer", dir: UI, code: `export { Thread, Composer } from "@supersolutions/super-chat-ui";`, budget: 45 },
+  {
+    name: "ui: Thread + Composer",
+    dir: UI,
+    code: `export { Thread, Composer } from "@supersolutions/super-chat-ui";`,
+    budget: 47,
+    note: "45 until Composer.RichInput (#64) and cards v0.5 (#71) landed together: 43.1 -> 46.4 KB measured. The Thread validates with every built-in kind (layout and the source schema, +1.1 KB, as on native) and CardRenderer carries the card source binding (foot line, timed refresh). Moving the binding behind CardSourceProvider would win some of it back",
+  },
   {
     name: "native: Thread + Composer",
     dir: "packages/bindings/react-native",
