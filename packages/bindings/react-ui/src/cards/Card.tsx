@@ -2,7 +2,7 @@
 
 // Card primitives: the parts every card renderer is built from.
 //
-// The 23 built-in renderers are assembled from these, so a host's own card drawn with them sits in
+// The 24 built-in renderers are assembled from these, so a host's own card drawn with them sits in
 // the same frame, spacing and type as a built-in one, and picks up whatever a theme does to cards.
 // Each part renders exactly the markup the built-ins always had (`sc-card`, `sc-card__title`,
 // `sc-card__actions`, …): moving a renderer onto the primitives changes nothing on screen.
@@ -17,7 +17,8 @@
 //     <Card.Provenance … />         which tool made it, how long it took, what it costs in context
 //   </Card.Root>
 
-import { createElement, forwardRef, type FormEventHandler, type HTMLAttributes, type ReactNode } from "react";
+import { createElement, forwardRef, useContext, type FormEventHandler, type HTMLAttributes, type ReactNode } from "react";
+import { CardSourceSlotContext } from "../card-source-slot.js";
 import type { CardSpec, CardTone } from "@supersolutions/super-chat-core";
 import { formatValue } from "@supersolutions/super-chat-ui-core";
 import { useLabels } from "../labels.js";
@@ -53,7 +54,11 @@ const CardRoot = /* @__PURE__ */ forwardRef<HTMLElement, CardRootProps>(function
   if (interactive) props["data-waiting"] = waiting ? "" : undefined;
   Object.assign(props, rest);
   props["ref"] = ref;
-  return createElement(as, props, children);
+  // A card bound to a tool (`source`) gets its refresh line last in the frame, whichever view drew it.
+  const slot = useContext(CardSourceSlotContext);
+  if (!slot) return createElement(as, props, children);
+  props["data-refreshing"] = slot.refreshing ? "" : undefined;
+  return createElement(as, props, children, slot.bar);
 });
 
 export type CardHeaderProps = {
@@ -156,7 +161,7 @@ function CardProvenance({ tool, callId, ms, tokens, spec }: CardProvenanceProps)
   const registry = useCardRegistry();
   const formatOptions = useFormatOptions();
   const kind = spec && typeof (spec as { kind?: unknown }).kind === "string" ? (spec as { kind: string }).kind : undefined;
-  const estimate = tokens ?? (kind && spec ? registry.get(kind)?.estimateTokens?.(spec) : undefined);
+  const estimate = tokens ?? (kind && spec ? registry.estimateTokens(spec) : undefined);
   const parts: ReactNode[] = [];
   if (tool) parts.push(<span key="tool" className="sc-mono" title={callId}>{tool}</span>);
   if (typeof ms === "number" && Number.isFinite(ms)) parts.push(<span key="ms">{formatValue(ms, "duration", formatOptions)}</span>);

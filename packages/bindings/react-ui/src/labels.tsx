@@ -139,6 +139,21 @@ export type Labels = {
   cardProvenance: string;
   /** `Card.Provenance`'s estimate of what a card costs in context. */
   cardTokens: (count: number) => string;
+  /** The refresh button on a card bound to a tool (`source`). */
+  cardRefresh: string;
+  /** A bound card still showing the data the reply came with. */
+  cardFromReply: string;
+  /** A bound card that refreshes on a timer, before its first refresh. */
+  cardRefreshesEvery: (seconds: number) => string;
+  cardRefreshing: string;
+  /** A bound card refreshed after the reply; `at` is when (epoch ms). */
+  cardUpdated: (at: number) => string;
+  /** The last refresh failed; `at` is when the data shown was fetched, or undefined for the reply's own data. */
+  cardRefreshFailed: (at: number | undefined) => string;
+  /** A timed card that has not refreshed for longer than it should have. */
+  cardMaybeStale: string;
+  /** The card's source may not run here (not granted, or not a read tool). */
+  cardRefreshNotAllowed: string;
   showAll: (count: number) => string;
   showLess: string;
   download: (name: string) => string;
@@ -317,6 +332,14 @@ export const enLabels: Labels = {
   source: (n) => `Source ${n}`,
   cardProvenance: "How this card was made",
   cardTokens: (count) => `~${count} tokens`,
+  cardRefresh: "Refresh",
+  cardFromReply: "As of the reply",
+  cardRefreshesEvery: (s) => `Refreshes every ${s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s} s`}`,
+  cardRefreshing: "Refreshing…",
+  cardUpdated: (at) => `Updated ${clockTime(at, "en-US")}, after the reply`,
+  cardRefreshFailed: (at) => (at !== undefined ? `Couldn’t refresh. Showing data from ${clockTime(at, "en-US")}.` : "Couldn’t refresh. Showing the reply’s data."),
+  cardMaybeStale: "May be out of date",
+  cardRefreshNotAllowed: "Can’t refresh here",
   showAll: (count) => `Show all ${count}`,
   showLess: "Show less",
   download: (name) => `Download ${name}`,
@@ -490,6 +513,14 @@ export const zhTW: Labels = {
   source: (n) => `來源 ${n}`,
   cardProvenance: "這張卡片的來源",
   cardTokens: (count) => `約 ${count} tokens`,
+  cardRefresh: "重新整理",
+  cardFromReply: "回覆當時的資料",
+  cardRefreshesEvery: (s) => `每 ${s >= 60 && s % 60 === 0 ? `${s / 60} 分鐘` : `${s} 秒`}自動更新`,
+  cardRefreshing: "更新中…",
+  cardUpdated: (at) => `已於${clockTime(at, "zh-TW")}更新（回覆之後）`,
+  cardRefreshFailed: (at) => (at !== undefined ? `無法更新，目前顯示${clockTime(at, "zh-TW")}的資料。` : "無法更新，目前顯示回覆當時的資料。"),
+  cardMaybeStale: "資料可能不是最新的",
+  cardRefreshNotAllowed: "這裡無法更新",
   showAll: (count) => `顯示全部 ${count} 筆`,
   showLess: "收合",
   download: (name) => `下載 ${name}`,
@@ -595,6 +626,11 @@ export function LabelsProvider({ labels, children }: { labels: LabelsOverride; c
     [parent, labels],
   );
   return <Context.Provider value={merged}>{children}</Context.Provider>;
+}
+
+/** A time of day in the labels' own language, so an English line never carries another locale's clock. */
+function clockTime(at: number, locale: string): string {
+  return new Date(at).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
 }
 
 /** Fill the template-free words of a file size: `1.5 MB`. */

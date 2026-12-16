@@ -34,6 +34,7 @@ import {
 } from "./General.js";
 import { ChoiceCardView, ConfirmCardView, FormCardView } from "./Interactive.js";
 import { SurfaceCardView } from "../surfaces/AgentSurface.js";
+import { LayoutCardView } from "./Layout.js";
 
 // Each renderer is checked against its kind (passing ChartCardView for "table" is a type error,
 // because it does not accept a TableCard), and a kind with no renderer is one too. The map is a
@@ -65,6 +66,7 @@ const RENDERERS: Renderers = {
   code: CodeCardView,
   diff: DiffCardView,
   media: MediaCardView,
+  layout: LayoutCardView,
   choice: ChoiceCardView,
   form: FormCardView,
   confirm: ConfirmCardView,

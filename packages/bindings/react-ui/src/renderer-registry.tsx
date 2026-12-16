@@ -22,6 +22,8 @@ import {
 import { BUILTIN_CARDS, CardRegistry, SURFACE_CARD_KIND, type Card, type CardAction, type CardKindDefinition, type CardPlacement, type CardSpec, type ToolLoadingHint } from "@supersolutions/super-chat-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { PanelCardLine, useOptionalChatPanel } from "./panel.js";
+import { CardSourceBar, useCardSourceBinding, useTimedRefresh } from "./card-source.js";
+import { CardSourceSlotContext, type CardSourceSlot } from "./card-source-slot.js";
 
 export type CardRendererProps<S extends CardSpec = CardSpec> = {
   spec: S;
@@ -421,17 +423,56 @@ export function CardRenderer({
   }
 
   if (partial) {
-    // No `respond`: nothing on a card that is still arriving may be acted on.
+    // No `respond`: nothing on a card that is still arriving may be acted on, and it is never refreshed.
     return (
       <CardBoundary kind={kind} spec={card.spec}>
-        <Renderer spec={card.spec as never} card={card} partial placement={placement} />
+        <CardSourceSlotContext.Provider value={null}>
+          <Renderer spec={card.spec as never} card={card} partial placement={placement} />
+        </CardSourceSlotContext.Provider>
       </CardBoundary>
     );
   }
 
+  return <DrawnCard Renderer={Renderer} card={card} kind={kind} respond={respond} answered={answered} placement={placement} />;
+}
+
+/**
+ * A finished card, and its binding when it has a `source`: the refreshed spec in place of the reply's, the refresh
+ * line `Card.Root` draws at its foot, and the timer of a source that refreshes itself.
+ */
+function DrawnCard({
+  Renderer,
+  card,
+  kind,
+  respond,
+  answered,
+  placement,
+}: {
+  Renderer: ComponentType<CardRendererProps<never>>;
+  card: Card;
+  kind: string;
+  respond?: CardRendererProps["respond"];
+  answered?: boolean;
+  placement: CardPlacement;
+}) {
+  const registry = useCardRegistry();
+  const binding = useCardSourceBinding(card, registry);
+  const target = useRef<HTMLDivElement>(null);
+  useTimedRefresh(binding, target);
+  const shown = binding && binding.spec !== card.spec ? { ...card, spec: binding.spec } : card;
+  const slot: CardSourceSlot | null = binding ? { bar: <CardSourceBar binding={binding} />, refreshing: binding.state.status === "loading" } : null;
+  const view = <Renderer spec={shown.spec as never} card={shown} respond={respond} answered={answered} placement={placement} />;
   return (
-    <CardBoundary kind={kind} spec={card.spec}>
-      <Renderer spec={card.spec as never} card={card} respond={respond} answered={answered} placement={placement} />
+    <CardBoundary kind={kind} spec={shown.spec}>
+      <CardSourceSlotContext.Provider value={slot}>
+        {binding ? (
+          <div ref={target} className="sc-bound">
+            {view}
+          </div>
+        ) : (
+          view
+        )}
+      </CardSourceSlotContext.Provider>
     </CardBoundary>
   );
 }
