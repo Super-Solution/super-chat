@@ -405,9 +405,39 @@ When history exceeds its share of the budget, older turns are summarized with a
 cheap model and recent ones (`keepRecent`) are kept verbatim.
 
 ```ts
+import { ContextBuilder, createModelSummarizer } from "@supersolutions/super-chat-core";
+
+new ContextBuilder({
+  summarizer: createModelSummarizer(provider, { model: "gpt-4.1-mini" }),
+  keepRecent: 8,
+});
+```
+
+`createModelSummarizer(provider, options)` calls the provider adapter you already configured,
+through the same transport. It is **rolling**: the summary of a span is cached against the ids of
+the messages it covers, so a turn whose dropped span was already summarized costs no request, and
+a turn that drops two more messages sends only those two plus the summary so far ("update it with
+what follows"). A branch that leaves the cached path starts from the longest prefix it shares.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `model` | (required) | The model that writes the summary; usually a cheaper one than the agent's. |
+| `maxInputTokens` | 12000 | Most transcript tokens in one request. A longer first span is folded in chunks, each rolling the summary forward; one huge message is clipped. |
+| `maxSummaryTokens` | 800 | Sent as `maxOutputTokens`. |
+| `instructions` | `DEFAULT_SUMMARY_INSTRUCTIONS` | What to keep and drop. The transcript is appended after it. |
+| `toolOutputChars` | 300 | Tool outputs are quoted in the transcript up to this many characters (ids live there); `0` leaves them out. |
+| `cacheSize` | 16 | Summaries kept, one per covered span. |
+| `onSummary(info)` | | `{ summary, covered, reused, calls }` after each summary, for a trace pane or metering. |
+
+`summarizer.clear()` forgets the cache. `buildRollingSummaryPrompt` and `summaryTranscriptLine`
+are exported for a host that wants the same framing with its own call. The summary itself is never
+persisted: context is derived, and the thread store keeps the full history.
+
+A summarizer of your own is any `(messages, signal) => Promise<string>`:
+
+```ts
 new ContextBuilder({
   summarizer: async (messages) => callCheapModel(buildSummaryPrompt(messages)),
-  keepRecent: 8,
 });
 ```
 

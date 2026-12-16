@@ -92,6 +92,15 @@ export { matchSkills, scoreSkill, tokenize } from "./skills/match.js";
 export * from "./context/types.js";
 export { ContextBuilder, type ContextBuilderOptions } from "./context/builder.js";
 export { compactHistory, trimHistory, safeCutIndex, buildSummaryPrompt, type CompactionResult, type Summarizer } from "./context/compaction.js";
+export {
+  createModelSummarizer,
+  buildRollingSummaryPrompt,
+  summaryTranscriptLine,
+  DEFAULT_SUMMARY_INSTRUCTIONS,
+  type ModelSummarizer,
+  type ModelSummarizerOptions,
+  type SummaryInfo,
+} from "./context/summarizer.js";
 
 // documents
 export * from "./documents/index.js";
