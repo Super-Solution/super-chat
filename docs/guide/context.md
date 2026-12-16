@@ -246,6 +246,68 @@ The snapshot is plain JSON. `importMemory` takes the object or its JSON text and
 - Malformed facts, keys over 100 or values over 2,000 characters, and shared facts are skipped and
   counted. Shared facts are never exported.
 
+### Memory on your server
+
+In production the facts live on your server, scoped to the signed-in person. The browser gets a
+`MemoryStore` that is only requests; the server decides whose facts they are from its own session.
+
+```ts
+// Browser
+import { createRestMemoryStore } from "@supersolutions/super-chat-core";
+const store = createRestMemoryStore({ baseUrl: "/api/memory" });   // also takes fetch, headers, credentials
+
+// Server: app/api/memory/[[...key]]/route.ts
+import { createMemoryHandler, createSqlMemoryStore } from "@supersolutions/super-chat-server";
+const memory = createSqlMemoryStore({ query: (text, params) => pool.query(text, params), scope: (vars) => vars.userId as string });
+const handler = createMemoryHandler(memory, {
+  scope: async (req) => {
+    const session = await getSession(req);
+    return session ? { userId: session.user.id } : false;   // false → 401; a Response is sent as is
+  },
+});
+export { handler as GET, handler as PUT, handler as DELETE, handler as POST };
+```
+
+The wire contract, four calls (the handler is mounted at `basePath`, default `/api/memory`):
+
+| Call | Body | Answer |
+| --- | --- | --- |
+| `GET {base}` | | `MemoryEntry[]`, newest first |
+| `PUT {base}/{key}` | `{ value, source? }` | 204 |
+| `DELETE {base}/{key}` | | 204 |
+| `POST {base}` | `{ entries }` (restore: undo, import) | 204 |
+
+- **Scope comes from the session.** `scope(req)` is required and its `vars` are what every store
+  call gets. Whatever the browser sends (`vars`, a header from `headers(vars)`) is at most a hint
+  your `scope` checks.
+- The handler validates what the `remember` tool does (keys up to 100 characters, values up to
+  2,000), bounds the body (`maxBodyBytes`, 1 MiB) and a restore (`maxRestoreEntries`, 500), and
+  only lets the browser name `model` or `user` as a fact's writer (`seed` too on restore; `shared`
+  never). A store that throws is a plain 500; `onError` gets the error.
+- The client store **throws** on a failed call, unlike the REST thread store: the memory screen
+  shows what failed, the context builder records a failed source and the turn goes on without
+  memory. It notifies its own subscribers after its own writes; call `store.invalidate()` when
+  your server tells you something else changed.
+
+`createSqlMemoryStore({ query, scope, table?, maxEntries? })` is a reference store over one table,
+a row per fact, written for Postgres through your driver's query function (no dependency).
+`memorySqlSchema(table?)` (also `MEMORY_SQL_SCHEMA`) is its `CREATE TABLE`:
+
+```sql
+CREATE TABLE IF NOT EXISTS superchat_memory (
+  scope      text   NOT NULL,
+  key        text   NOT NULL,
+  value      text   NOT NULL,
+  source     text,
+  updated_at bigint NOT NULL,
+  PRIMARY KEY (scope, key)
+);
+CREATE INDEX IF NOT EXISTS superchat_memory_recent ON superchat_memory (scope, updated_at DESC);
+```
+
+Every value goes in as a parameter; the table name is checked against a plain identifier pattern.
+Past `maxEntries` (500) per scope the oldest facts are evicted on write, like the built-in stores.
+
 ### Source and tool options
 
 All optional; without them each behaves as before.

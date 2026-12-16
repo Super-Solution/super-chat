@@ -60,3 +60,4 @@ export {
   type PastChatsSourceOptions,
   type PastChatSearchToolOptions,
 } from "./past-chats.js";
+export { createRestMemoryStore, type RestMemoryStore, type RestMemoryStoreOptions } from "./rest.js";

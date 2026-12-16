@@ -19,3 +19,12 @@ export {
   type McpStdio,
   type McpToolListing,
 } from "./mcp-server.js";
+export {
+  createMemoryHandler,
+  createSqlMemoryStore,
+  memorySqlSchema,
+  MEMORY_SQL_SCHEMA,
+  type MemoryHandlerOptions,
+  type SqlMemoryStoreOptions,
+  type SqlQuery,
+} from "./memory.js";

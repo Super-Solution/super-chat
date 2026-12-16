@@ -34,6 +34,15 @@ it runs before anything is forwarded, so return a `Response` from it to refuse a
 example `new Response(JSON.stringify({ error: { message: "Slow down." } }), { status: 429, headers: { "retry-after": "10" } })`.
 Use `onRequest` to record what each call cost.
 
+## Memory API
+
+`createMemoryHandler(store, { scope })` is the server half of core's `createRestMemoryStore`: the
+same `Request → Response` shape, serving `GET`/`POST {basePath}` and `PUT`/`DELETE {basePath}/{key}`.
+`scope(req)` is required and reads whose memory it is from your session, never from the browser.
+`createSqlMemoryStore({ query, scope })` is a Postgres-ready store over one table (pass your
+driver's query function; `memorySqlSchema()` is the table). See
+[Memory on your server](../../../docs/guide/context.md#memory-on-your-server).
+
 Part of the [superchat](../../../README.md) monorepo.
 
 ## Actions over HTTP and MCP
