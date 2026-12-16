@@ -257,7 +257,7 @@ All optional; without them each behaves as before.
 | `id`, `priority`, `maxEntries` | Layer id (default `memory`), budget priority (500), facts injected (50). |
 | `header`, `footer` | Replace the line above or below the facts; `""` leaves it out. |
 | `format(entries, input)` | Draw the whole layer. Return `""` to contribute nothing. `memoryLine(entry)` is the default's one-line, length-bounded rendering; keep its guarantees, since a raw newline in a value reads as more facts. |
-| `rank(entries, input)` | Reorder or filter before the cap, for relevance to `input.query`. `rankMemoryByQuery(entries, query)` is a small lexical one (CJK by two-character pieces); swap in embeddings if you have them. |
+| `rank(entries, input)` | Reorder or filter before the cap, for relevance to `input.query`. `rankMemoryByQuery(entries, query)` is a small lexical one (CJK by two-character pieces); `rankMemoryByEmbedding(embedder)` ranks by meaning (below). |
 
 `createRememberTool(store, options)`:
 
@@ -273,6 +273,47 @@ All optional; without them each behaves as before.
 what it remembers rather than (or as well as) have it all in context. Input `{ about?, key? }`,
 output `{ memories: [{ key, value }] }`, `side: "read"`. Options: `name` (default `recallMemory`),
 `description`, `limit` (5), `rank(entries, about)`, `loading`, `display`.
+
+### Memory and retrieval by meaning (embeddings)
+
+`rankMemoryByQuery` matches words. With an embeddings endpoint, rank by meaning instead, so "what
+should I cook tonight" brings up "vegetarian, allergic to peanuts":
+
+```ts
+import {
+  createOpenAICompatibleEmbedder, rankMemoryByEmbedding,
+  createMemorySource, createRecallTool,
+} from "@supersolutions/super-chat-core";
+
+// Any server that speaks OpenAI's POST /v1/embeddings: OpenAI, vLLM, Ollama, LM Studio.
+const embedder = createOpenAICompatibleEmbedder({
+  baseUrl: "https://api.openai.com", apiKey: process.env.OPENAI_API_KEY, model: "text-embedding-3-small",
+});
+// Super Router: createSuperRouterEmbedder({ baseUrl, apiKey, service }) from the router package.
+
+const rank = rankMemoryByEmbedding(embedder);
+createMemorySource(store, { rank, maxEntries: 12 });
+createRecallTool(store, { rank });
+```
+
+- `Embedder` is one method, `embed(texts, { signal, vars }) => number[][]`, plus an optional `id`
+  naming the vector space. `withEmbeddingCache(embedder)` remembers vectors by text.
+- `rankMemoryByEmbedding(embedder, { minScore?, cacheSize?, fallback?, onError? })` embeds each fact
+  once per version (cached by key and `updatedAt`; an edit re-embeds) and the query once. When the
+  embedder fails, `rankMemoryByQuery` answers instead and `onError` is told: an outage costs
+  relevance, never the memory layer. Nothing is dropped unless you set `minScore`.
+- `createVectorRetriever({ embedder, index?, scope?, minScore?, chunk?, fallback?, onError? })`
+  answers the `Retriever` seam, so it drops into `createRetrievalSource` where
+  `createKeywordRetriever` was. `add(docs, { vars })` chunks (by paragraph), embeds and indexes;
+  `remove(ids, { vars })` takes doc ids or chunk ids. `scope: vars => vars.userId` keeps each
+  person's rows in their own namespace: a read with no scope finds nothing and a write throws.
+  `fallback` (say, a keyword retriever over the same docs) answers when the embedder fails.
+- `VectorIndex` is the storage seam: `upsert`, `query`, `remove`, optional `get` and `clear`, each
+  within a `namespace`. `createMemoryVectorIndex()` is an exact cosine scan in process memory, for a
+  few thousand rows. `createPgVectorIndex({ query, table? })` is the same over Postgres with
+  pgvector, with no driver dependency: pass `(sql, params) => pool.query(sql, params)`.
+  `pgVectorSchema({ dimensions, table?, ann? })` returns the DDL to run once in a migration
+  (a `(namespace, id)` primary key, a `jsonb` metadata column and an HNSW cosine index). Server-side only.
 
 ### Your own source
 
