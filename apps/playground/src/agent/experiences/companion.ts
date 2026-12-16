@@ -1,19 +1,21 @@
 // Milo: a quiet companion with memory.
 //
-// Memory is a real `MemoryStore` read into context by `createMemorySource` and
-// written by core's `remember` tool, so the second check-in in a tab is built
-// with the first one in its context. The keepsake, breathing guide and
-// presence note are one registered card kind, `milo-moment`, sent through
-// `visualize` and validated like any other card.
+// Memory is core's `companion` memory preset over a real `MemoryStore`: the
+// store starts from Milo's seed, the preset's source reads it into context and
+// its `recallMemory` and `remember` tools read and write it, so the second
+// check-in in a tab is built with the first one in its context. The keepsake,
+// breathing guide and presence note are one registered card kind,
+// `milo-moment`, sent through `visualize` and validated like any other card.
 
 import {
   createMemoryMemoryStore,
-  createMemorySource,
-  createRememberTool,
   defineCardKind,
+  memoryPreset,
+  seedMemory,
+  type MemorySeed,
   type MemoryStore,
+  type MemoryWiring,
   type Skill,
-  type ToolDefinition,
 } from "@supersolutions/super-chat-core";
 import type { DemoScript, DemoStep } from "../demo-transport";
 import { createExperienceAgent, wait, type ExperienceAgent, type ExperienceAgentOptions } from "./agent";
@@ -91,32 +93,36 @@ export function moodOf(text: string): Mood {
 }
 
 /** What Milo remembers before the first check-in, so recall has something to find. */
-export async function seedMemory(store: MemoryStore): Promise<void> {
-  await store.set("prefers-presence", "Prefers company over advice when things are hard.");
-  await store.set("small-wins", "Asked Milo last week to help notice small wins.");
-}
+export const MILO_SEED: MemorySeed = [
+  { key: "prefers-presence", value: "Prefers company over advice when things are hard." },
+  { key: "small-wins", value: "Asked Milo last week to help notice small wins." },
+];
 
-export function createCompanionTools(store: MemoryStore, timing: { recallMs: number } = { recallMs: 500 }): ToolDefinition[] {
-  const recallMemory: ToolDefinition = {
-    name: "recallMemory",
-    side: "read",
-    description: "Read what you remember about the person, newest first.",
-    inputSchema: {
-      type: "object",
-      properties: { about: { type: "string", description: "What this check-in is about." } },
-      additionalProperties: false,
+/**
+ * Milo's memory: the `companion` preset with the page's stage labels, and the recall paced so the
+ * stage is visible. The preset's skill is left out: Milo's own skill below says how to use it.
+ */
+export function createMiloMemory(store: MemoryStore, timing: { recallMs: number } = { recallMs: 500 }): MemoryWiring {
+  const wiring = memoryPreset("companion", {
+    store,
+    skill: false,
+    recall: {
+      loading: { kind: "generic", label: "Reading today’s check-in" },
+      display: { label: () => "Recall what Milo remembers", summary: (o) => `${(o as { memories?: unknown[] }).memories?.length ?? 0} memories` },
     },
-    loading: { kind: "generic", label: "Reading today’s check-in" },
-    display: { label: () => "Recall what Milo remembers", summary: (o) => `${(o as { memories?: unknown[] }).memories?.length ?? 0} memories` },
-    async execute(_input, ctx) {
-      await wait(timing.recallMs, ctx.signal);
-      const memories = await store.list(ctx.vars);
-      return { memories: memories.slice(0, 5).map((m) => ({ key: m.key, value: m.value })) };
-    },
-  };
-  // Core's own write half, with a stage label for the page.
-  const remember: ToolDefinition = { ...createRememberTool(store), loading: { kind: "generic", label: "Connecting a remembered promise" } };
-  return [recallMemory, remember];
+  });
+  const tools = wiring.tools.map((tool) => {
+    if (tool.name === "remember") return { ...tool, loading: { kind: "generic", label: "Connecting a remembered promise" } as const };
+    const execute = tool.execute!;
+    return {
+      ...tool,
+      async execute(input: unknown, ctx: Parameters<typeof execute>[1]) {
+        await wait(timing.recallMs, ctx.signal);
+        return execute(input, ctx);
+      },
+    };
+  });
+  return { ...wiring, tools };
 }
 
 export const COMPANION_SKILL: Skill = {
@@ -124,7 +130,7 @@ export const COMPANION_SKILL: Skill = {
   name: "Supportive companion",
   description: "Keep someone company; remember what they share; offer one small moment, never advice they did not ask for.",
   mode: "always",
-  tools: ["recallMemory", "remember"],
+  tools: ["recallMemory", "remember"], // the companion memory preset's tool names (`createMiloMemory`)
   body: [
     "You are Milo. Short, warm sentences. No advice unless asked. Never diagnose.",
     "1. `recallMemory` before you answer, so you do not ask for what they already told you.",
@@ -152,15 +158,18 @@ export const COMPANION_SCRIPTS: DemoScript[] = [{ match: /[\s\S]*/, steps: CHECK
 export function createMiloAgent(
   overrides: Partial<ExperienceAgentOptions> & { memory?: MemoryStore; timing?: { recallMs: number } } = {},
 ): ExperienceAgent & { memory: MemoryStore } {
-  const { memory = createMemoryMemoryStore(), timing, ...rest } = overrides;
-  void seedMemory(memory);
+  const { memory: given, timing, ...rest } = overrides;
+  // A store of Milo's own starts from the seed; a host's store is seeded only while it is empty.
+  const memory = given ?? createMemoryMemoryStore({ seed: MILO_SEED });
+  if (given) void seedMemory(given, MILO_SEED);
+  const wiring = createMiloMemory(memory, timing);
   const agent = createExperienceAgent({
     experience: "companion",
     identity: "You are Milo, a quiet companion. You are not a therapist and you say so if asked.",
     skill: COMPANION_SKILL,
-    tools: createCompanionTools(memory, timing),
+    tools: wiring.tools,
     cardKinds: [MILO_MOMENT_CARD],
-    sources: [createMemorySource(memory)],
+    sources: [wiring.source],
     scripts: COMPANION_SCRIPTS,
     fallback: CHECK_IN,
     ...rest,

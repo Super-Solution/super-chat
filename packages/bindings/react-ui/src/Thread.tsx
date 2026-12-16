@@ -867,7 +867,7 @@ export function LiveTurn({ onOpenMemory }: { onOpenMemory?: (key: string) => voi
       ) : null}
       {providerTools.length ? <ProviderToolChips items={providerTools} /> : null}
       {calls.length ? <ToolActivity calls={calls} results={results} /> : null}
-      {results.length ? <MemoryNotes parts={results} onOpen={onOpenMemory} /> : null}
+      {results.length ? <MemoryNotes parts={results} onOpen={onOpenMemory} live /> : null}
       {/* Text and tool outputs, in the order they happened. A known tool output
           owns one stable slot from arguments → preview or skeleton → card:
           keying the wrapper by callId keeps a generated image or chart from

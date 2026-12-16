@@ -18,12 +18,10 @@ import {
   createLocalJobStore,
   createLocalMemoryStore,
   createLocalThreadStore,
-  createMemorySource,
   createOpenAICompatibleProfile,
   createOpenAIProvider,
   createProviderFromProfile,
   createProxyTransport,
-  createRememberTool,
   createRestThreadStore,
   createRetrievalSource,
   type Provider,
@@ -32,6 +30,7 @@ import {
   createDocumentTools,
   createEmailDraftTool,
   createLocalDocumentStore,
+  memoryPreset,
 } from "@supersolutions/super-chat-core";
 import { createDemoTransport } from "./demo-transport";
 import { DOMAIN_TOOLS } from "./tools";
@@ -61,6 +60,12 @@ export const cards = new CardRegistry(BUILTIN_CARDS);
 export const skills = new SkillRegistry(SKILLS, { maxMatched: 3 });
 // Declared before the tool registry singleton below — populate references it.
 export const memoryStore = createLocalMemoryStore("superchat:playground:memory");
+/**
+ * Memory in one call: the `preferences` preset gives the context layer (standing preferences,
+ * newest first, at most 20), the `remember` write tool and the `recallMemory` read tool, named
+ * consistently. Where they go, and under which tool tier, is still decided below.
+ */
+export const memory = memoryPreset("preferences", { store: memoryStore });
 export const documentStore = createLocalDocumentStore("superchat:playground:documents");
 
 /**
@@ -79,9 +84,10 @@ function populateToolRegistry(registry: ToolRegistry): void {
   // Built-ins (visualize, updateCard, loadSkill) are always-available reads.
   registry.registerAll(createBuiltinTools({ cards, skills }), ["observer"]);
 
-  // Memory's write half. `observer`, because remembering a stated preference
-  // is a read-tier act — it changes nothing outside the conversation's memory.
-  registry.register(createRememberTool(memoryStore), ["observer"]);
+  // Memory's tools (`remember`, `recallMemory`). `observer`, because remembering a
+  // stated preference is a read-tier act — it changes nothing outside the
+  // conversation's memory.
+  registry.registerAll(memory.tools, ["observer"]);
 
   // Documents. Listing and reading are observer acts; creating and editing
   // change something the user keeps, so they sit behind `executor` — and
@@ -211,8 +217,8 @@ export function buildContextBuilder(contextWindow = 128_000): ContextBuilder {
     maxOutputTokens: 4_000,
     keepRecent: 8,
     sources: [
-      // Cross-thread memory (read half; the `remember` tool is the write half).
-      createMemorySource(memoryStore),
+      // Cross-thread memory (read half; the preset's `remember` tool is the write half).
+      memory.source,
       // Retrieval: lexical reference impl over the docs above — ask about
       // presets or context assembly and watch the layer appear in the trace.
       createRetrievalSource(createKeywordRetriever(RETRIEVAL_DOCS), { limit: 3 }),

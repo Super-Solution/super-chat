@@ -514,8 +514,9 @@ x-goog-api-key auth), file upload to
 branching (`ThreadStore` v2 — parentId tree, fork-on-edit/regenerate, branch
 switcher), MCP tool import (hand-rolled Streamable HTTP client, elicitation via
 interactive form cards, `createMcpSkill` for the relevance half), memory seam
-(`MemoryStore` + context source + `remember` tool, and a memory screen with
-edit, delete, clear and undo), retrieval seam (`Retriever`
+(`MemoryStore` + context source + `remember` and recall tools, presets that
+wire them in one call, seeds, per-user scopes, JSON export/import, and a memory
+screen with edit, delete, clear and undo), retrieval seam (`Retriever`
 + cited-evidence context source + lexical reference impl), skills, context
 assembly, tools + presets, 23 card kinds, React bindings, UI kit, dev panels.
 

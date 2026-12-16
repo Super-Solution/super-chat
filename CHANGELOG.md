@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Memory presets, seeds, scopes and export/import** (`@supersolutions/super-chat-core`, `-ui-core`, `-ui`). `memoryPreset("preferences" | "companion" | "readonly", { store, source?, remember?, recall?, skill? })` returns `{ source, tools, toolNames, skills }`, named consistently, for the host to put in its `ContextBuilder`, `ToolRegistry` (under the tier it chooses) and `SkillRegistry`; memory is not an `AgentClient` option because the client takes those registries already built. `createMemoryMemoryStore` and `createLocalMemoryStore` take `seed`, written once into a store that has never been written, so an edit or a clear is never undone; `seedMemory(store, seed, vars?)` does the same for any store while it is empty. `scopedMemoryStore({ scope, create, shared? })` gives `vars` a meaning: one store per scope (user, workspace, agent), writes without a scope throw, and an optional `shared` store is a read-only layer listed under each scope's facts. `exportMemory(store, vars?)` returns `{ format: "superchat.memory", version: 1, exportedAt, entries }`; `importMemory(store, snapshot, { mode: "merge" | "replace", vars })` validates it, keeps the newer fact on merge, and keeps timestamps through `restore`. `createMemorySource` takes `header`, `footer`, `format(entries, input)` and `rank(entries, input)` (`rankMemoryByQuery` is a small lexical one; `memoryLine` is the default line). `createRememberTool` takes `name`, `description`, `maxKeyChars`, `maxValueChars`, `allowKeys` (a list, sent as the key's `enum`, or a validator), `forget: false` and `requireApproval` (`side: "confirm"`). New `createRecallTool` (`recallMemory`, a read). `MemoryEntry` gains an optional `source` (`"model" | "user" | "seed" | "shared"`), written through an optional fourth `set` argument and kept by `restore`; `MemoryPanel` shows it as a quiet word beside the time (new label `memorySource`, with zh-TW), draws shared facts without buttons, and "clear all" leaves them. Without the new options everything behaves as before; a host store whose `set` takes three arguments still type-checks. The playground's run page uses the `preferences` preset and Milo uses `companion` with a seeded store. See `docs/guide/context.md`.
+
 ## 0.8.0
 
 ### Added

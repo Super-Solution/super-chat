@@ -31,10 +31,10 @@ export type MemoryManager = {
   /** Listening starts the first list and the store subscription; the last unsubscribe stops them. */
   subscribe(listener: () => void): () => void;
   refresh(): Promise<void>;
-  /** Replace a fact's words. An empty value is refused: forgetting is `remove`. */
+  /** Replace a fact's words (it becomes `source: "user"`). An empty value is refused: forgetting is `remove`. A shared fact is read-only. */
   update(key: string, value: string): Promise<void>;
   remove(key: string): Promise<void>;
-  /** Forget everything in scope. Undoable until the next change. */
+  /** Forget everything in scope (shared facts stay: they are not this scope's). Undoable until the next change. */
   clear(): Promise<void>;
   /** Put back what the last delete or clear took away. */
   undo(): Promise<void>;
@@ -86,8 +86,9 @@ export function createMemoryManager(store: MemoryStore, options: MemoryManagerOp
   const putBack = async (entries: readonly MemoryEntry[]) => {
     if (store.restore) return store.restore(entries, vars);
     // `set` stamps the time, so the oldest goes first and the order among them survives.
-    for (const e of [...entries].sort((a, b) => a.updatedAt - b.updatedAt)) await store.set(e.key, e.value, vars);
+    for (const e of [...entries].sort((a, b) => a.updatedAt - b.updatedAt)) await store.set(e.key, e.value, vars, e.source ? { source: e.source } : undefined);
   };
+  const isShared = (key: string) => snapshot.entries.some((e) => e.key === key && e.source === "shared");
 
   return {
     get: () => snapshot,
@@ -108,11 +109,12 @@ export function createMemoryManager(store: MemoryStore, options: MemoryManagerOp
     refresh,
     async update(key, value) {
       const words = value.trim();
-      if (!words) return;
-      await act("save", () => store.set(key, words, vars), { removed: null });
+      if (!words || isShared(key)) return;
+      await act("save", () => store.set(key, words, vars, { source: "user" }), { removed: null });
     },
     async remove(key) {
       const entry = snapshot.entries.find((e) => e.key === key);
+      if (entry?.source === "shared") return;
       await act("delete", () => store.remove(key, vars), { removed: entry ? { kind: "one", entries: [entry] } : null });
     },
     async clear() {
@@ -123,6 +125,7 @@ export function createMemoryManager(store: MemoryStore, options: MemoryManagerOp
       } catch {
         // Fall back to what is on screen.
       }
+      entries = entries.filter((e) => e.source !== "shared");
       if (!entries.length) return;
       await act(
         "delete",

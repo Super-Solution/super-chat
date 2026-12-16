@@ -513,12 +513,29 @@
 .sc-memory__failure { display: flex; align-items: center; gap: var(--sc-sp-8); margin: var(--sc-sp-12) var(--sc-sp-12) 0; color: var(--sc-negative); font-size: var(--sc-fs-meta); flex: none; }
 .sc-memory__empty { margin: 0; padding: var(--sc-sp-24) var(--sc-sp-12); text-align: center; }
 .sc-memory__list { list-style: none; margin: 0; padding: var(--sc-sp-4) 0; overflow-y: auto; flex: 1; min-height: 0; }
-.sc-memory__item { display: flex; align-items: flex-start; gap: var(--sc-sp-8); padding: var(--sc-sp-10) var(--sc-sp-12); border-bottom: 1px solid var(--sc-border); }
+/* A row and the undo bar fold open and shut on their height (a grid row going 0fr <-> 1fr, the
+   only way to reach auto) with a fade; the leaving pass is the shorter one. memory.tsx keeps a
+   leaving element mounted for its fold, and drops it at once under reduced motion. */
+.sc-memory__item, .sc-memory__fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--sc-dur-2) var(--sc-ease-out), opacity var(--sc-dur-2) var(--sc-ease-out); }
+.sc-memory__item--enter { transition-delay: calc(var(--sc-i, 0) * 30ms); }
+@starting-style { .sc-memory__item--enter, .sc-memory__fold { grid-template-rows: 0fr; opacity: 0; } }
+.sc-memory__item--leaving, .sc-memory__fold--leaving { grid-template-rows: 0fr; opacity: 0; transition-duration: var(--sc-dur-1); transition-delay: 0s; pointer-events: none; }
+.sc-memory__fold { flex: none; }
+.sc-memory__clip { min-height: 0; overflow: hidden; }
+.sc-memory__item { position: relative; isolation: isolate; background: var(--sc-bg); border-bottom: 1px solid var(--sc-border); }
+.sc-memory__row { display: flex; align-items: flex-start; gap: var(--sc-sp-8); padding: var(--sc-sp-10) var(--sc-sp-12); }
 .sc-memory__item:last-child { border-bottom: 0; }
 .sc-memory__item--focus { background: var(--sc-surface-2); box-shadow: inset 2px 0 0 var(--sc-line-strong); }
+/* "This one": the accent tint over the fact a note opened, or the one just saved, held briefly and
+   faded out. Opacity only, so it reads the same under reduced motion. */
+.sc-memory__mark { position: absolute; inset: 0; z-index: -1; background: var(--sc-live-accent-tint); opacity: 0; pointer-events: none; animation: sc-memory-mark 1.6s var(--sc-ease-out); }
+@keyframes sc-memory-mark { 0%, 30% { opacity: 1; } }
+.sc-memory__edit, .sc-memory__failure, .sc-memory__empty { animation: sc-fade-in var(--sc-dur-2) var(--sc-ease-out) backwards; }
 .sc-memory__text { flex: 1; min-width: 0; display: grid; gap: var(--sc-sp-2); }
 .sc-memory__value { margin: 0; line-height: var(--sc-lh-ui); overflow-wrap: anywhere; white-space: pre-wrap; }
+.sc-memory__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sc-sp-6); font-size: var(--sc-fs-micro); }
 .sc-memory__time { font-size: var(--sc-fs-micro); font-variant-numeric: tabular-nums; }
+.sc-memory__source::before { content: "·"; margin-right: var(--sc-sp-6); }
 .sc-memory__actions { display: flex; gap: var(--sc-sp-2); flex: none; }
 .sc-memory__icon { padding: var(--sc-sp-6); color: var(--sc-text-muted); border-color: transparent; }
 .sc-memory__icon:hover:not(:disabled) { color: var(--sc-text); }
@@ -528,9 +545,34 @@
 
 /* What a turn did to memory, beside its answer. Quiet: it is a receipt, not news. */
 .sc-memnotes { display: flex; flex-wrap: wrap; gap: var(--sc-sp-6); margin: var(--sc-sp-4) 0 var(--sc-sp-8); }
-.sc-memnote { display: inline-flex; align-items: center; gap: var(--sc-sp-4); padding: var(--sc-sp-2) var(--sc-sp-8); border-radius: var(--sc-radius-pill); border: 1px solid var(--sc-border); background: var(--sc-surface); color: var(--sc-text-muted); font-family: inherit; font-size: var(--sc-fs-meta); line-height: var(--sc-lh-ui); white-space: nowrap; }
+.sc-memnote { display: inline-flex; align-items: center; padding: var(--sc-sp-2) 5px; border-radius: var(--sc-radius-pill); border: 1px solid var(--sc-border); background: var(--sc-surface); color: var(--sc-text-muted); font-family: inherit; font-size: var(--sc-fs-meta); line-height: var(--sc-lh-ui); white-space: nowrap; }
 button.sc-memnote { cursor: pointer; transition: background-color var(--sc-dur-1) var(--sc-ease-out), color var(--sc-dur-1) var(--sc-ease-out); }
 button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text); }
+.sc-memnote__mark { flex: none; }
+.sc-memnote--remembered .sc-memnote__mark { color: var(--sc-positive); }
+.sc-memnote__mark path { stroke-dasharray: 1; }
+/* The words sit in a grid column so the capsule can widen from just its mark: 0fr -> 1fr. The gap and
+   the extra right inset are the words' own padding, so the closed capsule is a circle round its mark
+   (5px each side; the glyph's own inset makes the open note read as 8px either side). */
+.sc-memnote__label { display: grid; grid-template-columns: 1fr; }
+.sc-memnote__label > span { min-width: 0; overflow: hidden; }
+.sc-memnote__label > span > span { display: block; padding: 0 3px 0 var(--sc-sp-4); }
+/* A note arriving in the live turn, in three overlapping beats on the motion tokens: the mark draws
+   itself (40-200ms), the capsule widens to its words (160-320ms), the words fade in from the left
+   (280-440ms). Fill is
+   backwards only, so hover works the moment it ends; --sc-age is the negative start memory.tsx sets
+   when the saved answer redraws a note mid-way. Heights never change, so nothing below moves. */
+.sc-memnote--new { animation: sc-fade-in var(--sc-dur-1) var(--sc-ease-out) var(--sc-age, 0ms) backwards; }
+.sc-memnote--new path { animation: sc-memnote-draw var(--sc-dur-2) var(--sc-ease-out) calc(var(--sc-age, 0ms) + 40ms) backwards; }
+.sc-memnote--new .sc-memnote__label { animation: sc-memnote-grow var(--sc-dur-2) var(--sc-ease-out) calc(var(--sc-age, 0ms) + var(--sc-dur-2)) backwards; }
+.sc-memnote--new .sc-memnote__label > span { animation: sc-memnote-words var(--sc-dur-2) var(--sc-ease-out) calc(var(--sc-age, 0ms) + var(--sc-dur-2) * 1.75) backwards; }
+@keyframes sc-memnote-draw { from { stroke-dashoffset: 1; } }
+@keyframes sc-memnote-grow { from { grid-template-columns: 0fr; } }
+@keyframes sc-memnote-words { from { opacity: 0; transform: translateX(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .sc-memnote--new path, .sc-memnote--new .sc-memnote__label, .sc-memnote--new .sc-memnote__label > span { animation: none; }
+  .sc-memory__item, .sc-memory__fold { transition-property: opacity; }
+}
 
 .sc-card__title { font-weight: 600; font-size: var(--sc-fs-ui); margin-bottom: var(--sc-sp-10); }
 .sc-card__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sc-sp-10); margin-bottom: var(--sc-sp-8); }
