@@ -62,7 +62,8 @@ test.describe("cards", () => {
   for (const kind of ["table", "stats", "chart", "callout", "checklist", "confirm"]) {
     test(kind, async ({ page }) => {
       await open(page, "/cards");
-      const section = page.locator(`section#${kind}`);
+      // The page is CardCatalog: one entry per kind, `#card-<kind>` (its default idPrefix).
+      const section = page.locator(`#card-${kind}`);
       await section.scrollIntoViewIfNeeded();
       await settle(page);
       await expect(section).toHaveScreenshot(`cards-${kind}.png`);
