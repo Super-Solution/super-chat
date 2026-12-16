@@ -19,6 +19,7 @@ This guide is the other axis: one page per subsystem, in the order you meet them
 | 6 | [Cards beside the chat](panel.md) | An agent that opens a chart or a document in a side panel |
 | 7 | [Selecting words](selection.md) | "Add to chat" and "Ask in side chat" on selected text, and the clips that ride with a message |
 | 8 | [Make the transcript yours](ui.md) | Your language, highlighter, starting prompts, ratings, citations and reading width |
+| 9 | [Actions](actions.md) | One action definition used by the agent, your buttons, an HTTP route and an MCP server |
 
 Still being written: requests & transports, skills, tools, cards, React. Until
 they land, the package READMEs ([core](../../packages/core/README.md),

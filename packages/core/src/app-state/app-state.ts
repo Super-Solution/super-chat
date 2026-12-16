@@ -24,6 +24,7 @@
 // reads a snapshot and calls a handler. Anything more would be a state
 // manager competing with the one the host already uses.
 
+import { defineAction } from "../actions/define.js";
 import { estimateTokens } from "../tokens/estimate.js";
 import type { ContextSource } from "../context/types.js";
 import type { JSONSchema } from "../providers/types.js";
@@ -141,15 +142,21 @@ export function createAppStateSource(
  * must get its authority explicitly, never by virtue of being wired up.
  */
 export function createAppActionTools(actions: readonly AppAction<any>[]): ToolDefinition[] {
-  return actions.map((action) => ({
-    name: action.name,
-    description: action.description,
-    inputSchema: action.inputSchema,
-    side: action.side ?? "write",
-    execute: async (input) => {
-      const result = await action.run((input ?? {}) as Record<string, unknown>);
-      // A bare undefined reads as failure to a model; say it worked.
-      return { output: result === undefined ? { ok: true } : result };
-    },
-  }));
+  // Built on `defineAction`, so an app action is the same object the HTTP and MCP
+  // paths take. No schema check: app actions never had one, and adding it here
+  // would change what an existing host's tools accept.
+  return actions.map((action) =>
+    defineAction({
+      name: action.name,
+      description: action.description,
+      input: action.inputSchema,
+      side: action.side ?? "write",
+      validate: false,
+      run: async (input) => {
+        const result = await action.run((input ?? {}) as Record<string, unknown>);
+        // A bare undefined reads as failure to a model; say it worked.
+        return { output: result === undefined ? { ok: true } : result };
+      },
+    }).toTool(),
+  );
 }

@@ -36,6 +36,14 @@ Use `onRequest` to record what each call cost.
 
 Part of the [superchat](../../../README.md) monorepo.
 
+## Actions over HTTP and MCP
+
+`createActionHandler` serves actions made with core's `defineAction` at `POST /actions/:name`, and
+`createMcpServer` exposes them as an MCP server (Streamable HTTP or stdio). Both apply the same
+preset allowlist, schema check and `side: "confirm"` rule as the agent, and both require
+`authorize` (they throw without it) whenever an exposed action is not `side: "read"`. See
+[docs/guide/actions.md](../../../docs/guide/actions.md).
+
 ## Install
 
 ```bash

@@ -78,10 +78,10 @@ function linkSignals(client: AbortSignal, controller: AbortController): AbortSig
   return controller.signal;
 }
 
-class BodyTooLarge extends Error {}
+export class BodyTooLarge extends Error {}
 
 /** Read the body as text, stopping (and cancelling the stream) as soon as it passes `limit` bytes. */
-async function readBounded(request: Request, limit: number): Promise<string> {
+export async function readBounded(request: Request, limit: number): Promise<string> {
   const declared = request.headers.get("content-length");
   if (declared !== null && /^[0-9]+$/.test(declared) && Number(declared) > limit) throw new BodyTooLarge();
   if (request.body === null) return "";

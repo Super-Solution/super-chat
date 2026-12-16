@@ -21,3 +21,4 @@ export {
   useBranches,
   useAppState,
 } from "./hooks.js";
+export { useAction, type ActionState, type UseActionResult } from "./action.js";

@@ -47,8 +47,11 @@ export function authorizeSurfaceTool(name: string, args: unknown, tools: ToolReg
 export type SurfaceToolRunConfig = {
   tool: ToolDefinition;
   args: Record<string, unknown>;
-  surfaceId: string;
-  componentId: string;
+  /** The surface and control pressed. Absent for a `"ui-action"` (an app's own button via `invokeTool`). */
+  surfaceId?: string;
+  componentId?: string;
+  /** What started it, recorded on the metering record. Default `"surface-action"`. */
+  trigger?: "surface-action" | "ui-action";
   provider: string;
   model: string;
   vars?: Record<string, unknown>;
@@ -62,7 +65,7 @@ export type SurfaceToolRunConfig = {
 
 export async function* runSurfaceToolAction(config: SurfaceToolRunConfig): AsyncGenerator<RunEvent, void, unknown> {
   const runId = nextId("run");
-  const callId = nextId("call_surface");
+  const callId = nextId(config.trigger === "ui-action" ? "call_ui" : "call_surface");
   const startedAt = Date.now();
   yield { type: "run-start", runId, mode: "sync" };
   yield { type: "step-start", step: 0 };
@@ -125,7 +128,13 @@ export async function* runSurfaceToolAction(config: SurfaceToolRunConfig): Async
     durationMs: finishedAt - startedAt,
     steps: 0,
     finishReason,
-    metadata: { ...config.meteringMetadata, trigger: "surface-action", surfaceId: config.surfaceId, componentId: config.componentId, tool: config.tool.name },
+    metadata: {
+      ...config.meteringMetadata,
+      trigger: config.trigger ?? "surface-action",
+      ...(config.surfaceId !== undefined ? { surfaceId: config.surfaceId } : {}),
+      ...(config.componentId !== undefined ? { componentId: config.componentId } : {}),
+      tool: config.tool.name,
+    },
   };
   await deliverMetering(config.meter, record);
   yield { type: "metering", record };

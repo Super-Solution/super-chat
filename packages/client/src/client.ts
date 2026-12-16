@@ -55,6 +55,8 @@ import {
   type SurfaceSpec,
   SURFACE_EVENT_METADATA_KEY,
   SURFACE_LIMITS,
+  UI_ACTION_METADATA_KEY,
+  type UiActionRecord,
   SurfaceLedger,
   authorizeSurfaceTool,
   evaluateSurfaceCondition,
@@ -68,6 +70,16 @@ import {
   surfaceCardId,
 } from "@supersolutions/super-chat-core";
 import { Store } from "./store.js";
+
+/** What became of `AgentClient.invokeTool`. `output` is what the tool returned, card payload stripped. */
+export type ToolInvocation = {
+  state: "done" | "failed" | "cancelled" | "refused";
+  output?: unknown;
+  /** The tool's failure kind, when it ran and failed (`"denied"` when the person said no). */
+  failure?: string;
+  /** A sentence for the person: why it was refused or failed. */
+  message?: string;
+};
 
 export type ThreadState = {
   id: string;
@@ -114,8 +126,8 @@ export type TurnMeta = {
   steps?: number;
   /** Server run that produced this saved partial reply before the stream was interrupted. */
   interruptedRunId?: string;
-  /** Set when a person's button press produced this turn rather than a model. */
-  origin?: "surface-action";
+  /** Set when a person's button press produced this turn rather than a model: on a surface, or the app's own (`invokeTool`). */
+  origin?: "surface-action" | "ui";
 };
 
 /** What started a turn. */
@@ -934,6 +946,71 @@ export class AgentClient {
       return this.noteSurfaceActivity(surfaceId, componentId, "queued", "Waiting for the agent to finish.");
     }
     return this.startSurfaceAction(queued);
+  }
+
+  /**
+   * Run a tool because a person pressed one of the app's own buttons (`useAction`).
+   *
+   * The same gate as a model's call: the tool must be granted by an enabled
+   * preset (a skill's `allow` does not count, as for surface actions), its input
+   * must match its schema, and a `confirm` tool shows the same approval card.
+   * The press and its result land in the transcript, so the next model turn
+   * knows what happened. Refused while a turn is running: a person's action
+   * must not interleave with the model's.
+   */
+  async invokeTool(name: string, input: Record<string, unknown> = {}, opts: { label?: string } = {}): Promise<ToolInvocation> {
+    if (this.isRunning) return { state: "refused", message: "The agent is busy. Try again when it has finished." };
+    const verdict = authorizeSurfaceTool(name, input, this.config.tools, this.config.toolResolution);
+    if (!verdict.ok) return { state: "refused", message: verdict.reason };
+
+    const record: UiActionRecord = { name, ...(opts.label ? { label: opts.label } : {}) };
+    this.appendMessage({
+      ...userMessage(`[UI action] The person ran "${name}" from the app's interface${opts.label ? ` (the ${JSON.stringify(opts.label)} control)` : ""}.`),
+      metadata: { [UI_ACTION_METADATA_KEY]: record },
+    });
+    this.persist();
+
+    const gen = this.generation;
+    this.flushSurfaceWrites();
+    this.controller = new AbortController();
+    this.turnStartedAt = Date.now();
+    this.store.set((s) => ({ ...s, run: initialRunState(nextId("run"), "sync"), cards: [], status: "running", error: undefined, stopping: false }));
+
+    let result: Extract<RunEvent, { type: "tool-result" }> | undefined;
+    try {
+      const events = runSurfaceToolAction({
+        tool: verdict.tool,
+        args: input,
+        trigger: "ui-action",
+        provider: this.config.provider.id,
+        model: this.config.model,
+        vars: this.config.vars,
+        signal: this.controller.signal,
+        toolTimeoutMs: this.config.toolTimeoutMs,
+        meter: this.config.meter,
+        meteringMetadata: this.config.meteringMetadata,
+        onUserDecision: this.awaitDecision,
+        onHostTool: this.config.onHostTool,
+      });
+      for await (const event of events) {
+        if (gen !== this.generation) return { state: "cancelled", message: "Cancelled." };
+        if (event.type === "tool-result") result = event;
+        this.apply(event);
+      }
+    } catch (e) {
+      if (gen === this.generation) this.store.set((s) => ({ ...s, status: "error", error: e }));
+    } finally {
+      this.controller = null;
+    }
+    if (gen !== this.generation) return { state: "cancelled", message: "Cancelled." };
+    this.commitRun("ui");
+    this.drainSurfaceQueue();
+
+    if (!result) return { state: "failed", message: `${name} failed.` };
+    const output = stripCardPayload(result.output);
+    if (result.failure === "denied") return { state: "cancelled", output, failure: "denied", message: "Cancelled." };
+    if (result.failure) return { state: "failed", output, failure: result.failure, message: failureMessage(result.output) ?? `${name} failed.` };
+    return { state: "done", output };
   }
 
   /** Record the answer to an interactive card inside a surface, then run its action if it has one. */
