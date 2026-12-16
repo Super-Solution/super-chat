@@ -245,8 +245,8 @@ generic, but each kind's one-line `summary` said things like "portfolio totals",
 schemas. Industry vocabulary there skews every agent built on the kit toward that
 industry. If you add a card kind, write its summary with no domain nouns in it.
 
-The 23 kinds are grouped in `cards/builtin.ts` by what they *do*: structured data,
-quantitative shape, sequence and state, prose and evidence, interactive. The
+The 24 kinds are grouped in `cards/builtin.ts` by what they *do*: structured data,
+quantitative shape, sequence and state, prose and evidence, composition (`layout`), interactive. The
 demo agent covers contract review, marketing analytics and market data through
 one registry — keep it that way; it is the proof that the machinery is neutral.
 

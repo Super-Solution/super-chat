@@ -68,10 +68,16 @@ import {
   setAt,
   stripCardPayload,
   surfaceCardId,
+  createCardSourceRunner,
+  type CardSourceRunner,
 } from "@supersolutions/super-chat-core";
 import { Store } from "./store.js";
 
-/** What became of `AgentClient.invokeTool`. `output` is what the tool returned, card payload stripped. */
+/**
+ * What became of `AgentClient.invokeTool`. `output` is what the tool returned: card payload stripped for
+ * `origin: "ui"`, as returned (a card included) for `origin: "card"`, so a refresh can take a same-kind card's fields.
+ * The same shape as core's `CardSourceInvocation`.
+ */
 export type ToolInvocation = {
   state: "done" | "failed" | "cancelled" | "refused";
   output?: unknown;
@@ -79,6 +85,23 @@ export type ToolInvocation = {
   failure?: string;
   /** A sentence for the person: why it was refused or failed. */
   message?: string;
+};
+
+/** Options for `AgentClient.invokeTool`. */
+export type InvokeToolOptions = {
+  /** The control's words, recorded with the press (`origin: "ui"` only). */
+  label?: string;
+  /**
+   * Who is asking. `"ui"` (default): a person pressed one of the app's own buttons; the press and its result land in
+   * the transcript and the turn is committed. `"card"`: a card refreshing its data from its `source`; only
+   * `side: "read"` tools the presets grant may run, nothing is written to the conversation, no turn is committed, the
+   * model is not told, and it may run while a turn is in progress. Rate-limited per `cardId` (`CARD_SOURCE_LIMITS`).
+   */
+  origin?: "ui" | "card";
+  /** The card being refreshed (`origin: "card"`): one refresh in flight per card, and the rate limit is per card. */
+  cardId?: string;
+  /** Cancels a card refresh (`origin: "card"`). */
+  signal?: AbortSignal;
 };
 
 export type ThreadState = {
@@ -958,7 +981,10 @@ export class AgentClient {
    * knows what happened. Refused while a turn is running: a person's action
    * must not interleave with the model's.
    */
-  async invokeTool(name: string, input: Record<string, unknown> = {}, opts: { label?: string } = {}): Promise<ToolInvocation> {
+  async invokeTool(name: string, input: Record<string, unknown> = {}, opts: InvokeToolOptions = {}): Promise<ToolInvocation> {
+    if (opts.origin === "card") {
+      return this.cardSourceRunner()({ tool: name, input }, { cardId: opts.cardId ?? `tool:${name}`, ...(opts.signal ? { signal: opts.signal } : {}) });
+    }
     if (this.isRunning) return { state: "refused", message: "The agent is busy. Try again when it has finished." };
     const verdict = authorizeSurfaceTool(name, input, this.config.tools, this.config.toolResolution);
     if (!verdict.ok) return { state: "refused", message: verdict.reason };
@@ -1011,6 +1037,29 @@ export class AgentClient {
     if (result.failure === "denied") return { state: "cancelled", output, failure: "denied", message: "Cancelled." };
     if (result.failure) return { state: "failed", output, failure: result.failure, message: failureMessage(result.output) ?? `${name} failed.` };
     return { state: "done", output };
+  }
+
+  /** Card refreshes share one runner per tool registry, so the per-card rate limit holds across every caller. */
+  private cardRunner: { tools: ToolRegistry; run: CardSourceRunner } | undefined;
+
+  /** Core's card source gate, reading this client's presets, deny and vars at each refresh. */
+  private cardSourceRunner(): CardSourceRunner {
+    const { tools } = this.config;
+    if (this.cardRunner?.tools !== tools) {
+      const run = createCardSourceRunner({
+        tools,
+        resolution: () => this.config.toolResolution,
+        vars: () => this.config.vars ?? {},
+        ...(this.config.toolTimeoutMs !== undefined ? { timeoutMs: this.config.toolTimeoutMs } : {}),
+        onHostTool: (call) => {
+          const host = this.config.onHostTool;
+          if (!host) throw new Error(`"${call.name}" is run by the host, and this client has no onHostTool.`);
+          return host(call);
+        },
+      });
+      this.cardRunner = { tools, run };
+    }
+    return this.cardRunner.run;
   }
 
   /** Record the answer to an interactive card inside a surface, then run its action if it has one. */

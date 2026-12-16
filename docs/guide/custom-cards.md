@@ -1,6 +1,6 @@
 # Custom cards
 
-A card is how the agent answers with something other than prose. superchat ships 23 kinds; this page is about
+A card is how the agent answers with something other than prose. superchat ships 24 kinds; this page is about
 adding your own: a kind the model can choose, validated where it is accepted, drawn so it sits in the thread like
 a built-in one.
 
@@ -163,3 +163,135 @@ expect(html).toContain("You accepted this quote");
 ```
 
 [`define-card-view.test.tsx`](../../packages/bindings/react-ui/src/cards/define-card-view.test.tsx) has more.
+
+## 5. Compose: the `layout` kind
+
+`layout` is a built-in kind that places other cards together: a stack, or a grid of 2 or 3 columns.
+
+```ts
+{ kind: "layout", title: "Launch week", arrange: "grid", columns: 2, children: [statsSpec, gaugeSpec, checklistSpec] }
+```
+
+- Every child goes through `registry.validate`, one level deeper, so a custom kind is checked inside a layout exactly
+  as it is on its own, and an error names the child: `layout.children[1]: vendorQuote.price must be a number (got
+  string).`
+- No interactive children. A card that asks the user something stays at the top level of the conversation and is
+  never folded inside another (the registry rejects it with a sentence the model can act on). This is why a layout
+  holding your interactive kind is refused.
+- At most 6 children, and layouts nest at most 2 deep (`LAYOUT_LIMITS`).
+- While it streams, the children that have fully arrived are drawn whole and the last one as its own kind's
+  preview, so the first finished card shows first.
+- `estimateTokens` is the children's estimates added up (`registry.estimateTokens(spec)`).
+- The view (`LayoutCardView`) draws no frame of its own and renders each child through `CardRenderer`, so your
+  view draws your child. A grid becomes one column when the layout is 600px wide or less (a container query: it
+  measures the layout, not the window), and each child compacts on its own column's width.
+
+A layout has no state and no buttons. An interface the agent builds and updates, with controls on it, is a surface
+([surfaces.md](surfaces.md)); keep the two apart.
+
+A kind of your own that holds other cards can do the same: `validate`, `partial` and `estimateTokens` receive a
+second argument, `{ registry, depth }`, when the registry calls them. Check each child with
+`ctx.registry.validate(child, ctx.depth + 1)`.
+
+## 6. Refresh: `source` and `bindable`
+
+A card can carry where its data came from, so the person can refresh it without asking the model again.
+
+```ts
+{
+  kind: "stats",
+  title: "Support, right now",
+  items: [/* … */],
+  source: { tool: "getSupportStats", input: { team: "billing" }, refresh: { everyMs: 60_000 } },
+}
+```
+
+`refresh` is `"manual"` (the default: a Refresh button) or `{ everyMs }` (also on a timer while the card is on screen
+and the page is visible; at least 5000). The built-in `table`, `stats` and `chart` accept a `source`; any other kind
+with one is rejected, so the model hears about it.
+
+**Your kind opts in with `bindable`:** `true` lets a refresh replace any field but `kind` and `source`; a list names
+the only fields it may replace (`table` is `["columns", "rows", "caption"]`). Add `source: cardSourceSchema` to the
+kind's schema so the model is told it may send one.
+
+```ts
+import { cardSourceSchema, defineCardKind } from "@supersolutions/super-chat-core";
+
+export const queueKind = defineCardKind({
+  kind: "queue",
+  summary: "…",
+  bindable: ["items"],
+  schema: { type: "object", required: ["items"], properties: { items: { type: "array" }, source: cardSourceSchema } },
+});
+```
+
+**What a refresh may call.** Only a tool that says `side: "read"` (a tool that leaves `side` out does not count),
+granted by the run's presets with deny applied last. A skill's `allow` does not count: it grants relevance for a turn,
+not authority that outlives it on a card. The input is checked against the tool's schema at each refresh, and one
+card refreshes at most once a second whatever it asks. Core's `authorizeCardSource` and `createCardSourceRunner` are
+that gate.
+
+**What the tool returns.** Either the fields themselves (`{ items: [...] }`) or a card of the same kind
+(`withCard(data, spec)` or `{ output, card }`), whose bindable fields are taken. The result must pass the kind's
+`validate`; when it does not, the card keeps its data and says the refresh failed.
+
+**Turning it on.** Nothing refreshes until the host says so:
+
+```tsx
+import { CardSourceProvider } from "@supersolutions/super-chat-ui";
+
+<AgentProvider client={client}>
+  <CardSourceProvider>                 {/* the client's tools and presets run the source */}
+    <CardRendererProvider renderers={BUILTIN_RENDERERS}>
+      <Thread />
+    </CardRendererProvider>
+  </CardSourceProvider>
+</AgentProvider>
+```
+
+A bound card then gets a line at its foot, drawn by `Card.Root` inside its own frame: "As of the reply", "Updated
+14:03, after the reply", "Couldn't refresh…", or "Can't refresh here" for a source that may not run, and a Refresh
+button. The refreshed data is kept by the provider, by card id. It is not written to the conversation and the model is
+not told. A view not drawn with `Card.Root` can call `useCardSourceBinding(card, registry)` and draw
+`<CardSourceBar binding={…} />` itself.
+
+`<CardSourceProvider run={myRunner} check={myCheck}>` runs sources your own way (a server route, for instance);
+`run={null}` turns refreshing off below it. A runner of your own must keep the rule: tools that read, nothing else.
+Without `check`, such a card refreshes only when the person asks, never on a timer.
+
+**`AgentClient.invokeTool` with `origin: "card"`.** The provider's own runner is
+`client.invokeTool(source.tool, source.input, { origin: "card", cardId, signal })`. For that origin `invokeTool`
+applies `authorizeCardSource` (read tools the presets grant, deny last, input checked) and the per-card rate limit,
+runs the tool directly, and returns `{ state, output?, failure?, message? }` with the output as the tool gave it, a
+same-kind card included. Nothing is written to the conversation, no turn is committed, the model is not told, and it
+may run while a turn is in progress. A host with its own `CardSourceProvider` can wire the same call:
+
+```tsx
+<CardSourceProvider
+  run={(source, { cardId, signal }) => client.invokeTool(source.tool, source.input ?? {}, { origin: "card", cardId, signal })}
+  check={myCheck}
+>
+```
+
+The default origin, `"ui"`, is for the app's own buttons (`useAction`): it records the press in the conversation and
+accepts write and confirm tools behind the approval card, which a card refresh must never do. The playground's
+`/cards` page runs its refresh demo through `origin: "card"` (`apps/playground/src/agent/card-sources.ts`).
+
+## 7. A catalog page: `CardCatalog`
+
+`CardCatalog` lists every kind the registry in force knows, your own included, each drawn live from a sample beside
+its spec, with a replay of the spec streaming in the way a `visualize` call arrives. Interactive kinds replay as a
+placeholder until whole, as they are drawn in a conversation.
+
+```tsx
+import { CardCatalog, catalogLabelsZhTW } from "@supersolutions/super-chat-ui";
+
+<CardRendererProvider renderers={BUILTIN_RENDERERS} cards={CUSTOM_CARDS}>
+  <CardCatalog samples={{ vendorQuote: VENDOR_QUOTE_SAMPLE, table: TABLE_SAMPLE }} respond={log} />
+</CardRendererProvider>
+```
+
+`samples` takes one spec or a list per kind; a kind without one is listed with its summary. `kinds` picks and
+orders the kinds, `showSpec` and `replay` turn those parts off, and `labels={catalogLabelsZhTW}` switches its
+words to Traditional Chinese. The playground's `/cards` page is this component.
+

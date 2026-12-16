@@ -15,10 +15,13 @@ playground's `/cards` page, Custom section). Tests to copy from:
 
 ## Before you write code
 
-1. Check the 23 built-in kinds first (`packages/core/src/cards/builtin.ts`, or `/cards` in the playground):
+1. Check the 24 built-in kinds first (`packages/core/src/cards/builtin.ts`, or `/cards` in the playground):
    `table`, `stats`, `chart`, `timeline`, `keyvalue`, `progress`, `media`, `markdown`, `document`, `editreview`,
-   `email`, `code`, `diff`, `comparison`, `checklist`, `callout`, `citations`, `funnel`, `gauge`, `tree`, `choice`,
-   `form`, `confirm`. If one fits, use it. A custom kind is for a shape none of them has.
+   `email`, `code`, `diff`, `comparison`, `checklist`, `callout`, `citations`, `funnel`, `gauge`, `tree`, `layout`,
+   `choice`, `form`, `confirm`. If one fits, use it. A custom kind is for a shape none of them has. Several cards
+   shown together is a `layout` of built-ins, not a new kind.
+   If the card's data should refresh from a read tool without the model, give the kind `bindable` and
+   `source: cardSourceSchema` in its schema (guide, section 6).
 2. Decide whether the card **asks the user something** (accept, pick, fill). If yes it is `interactive: true`: the
    run waits for the answer, and the answer becomes the tool result the model reads next.
 3. Find where the host builds its `CardRegistry` (core) and mounts `CardRendererProvider` (ui). Both registrations go

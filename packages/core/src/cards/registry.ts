@@ -15,19 +15,37 @@
 
 import type { Card, CardPlacement, CardSpec } from "./types.js";
 import type { JSONSchema } from "../providers/types.js";
+import { cardSourceProblem } from "./source-shape.js";
 
 export type CardValidation = { ok: true } | { ok: false; error: string; expected?: string };
+
+/**
+ * What a kind's hooks are told about where the spec sits, when the registry calls them. A kind that holds other
+ * cards (`layout`) checks each child with `registry`, one level deeper; a leaf kind ignores it. Absent when a
+ * definition is called on its own, outside a registry.
+ */
+export type CardValidationContext = {
+  registry: CardRegistry;
+  /** How many container cards this spec sits inside. A top-level card is 0. */
+  depth: number;
+};
 
 export type CardKindDefinition = {
   kind: string;
   /** One line for the `visualize` tool description — this is what steers model choice. */
   summary: string;
   schema: JSONSchema;
-  validate: (spec: unknown) => CardValidation;
+  validate: (spec: unknown, ctx?: CardValidationContext) => CardValidation;
   /** Interactive cards must render at top level and never collapse. */
   interactive?: boolean;
+  /**
+   * The card can be refreshed from a tool without asking the model (`source`). `true` lets a refresh replace any
+   * field but `kind` and `source`; a list names the only fields it may replace. A kind that is not bindable has a
+   * `source` rejected by the registry, so the model hears about it instead of drawing a refresh button that fails.
+   */
+  bindable?: boolean | readonly string[];
   /** Approximate token cost of the spec, for context budgeting of replayed cards. */
-  estimateTokens?: (spec: CardSpec) => number;
+  estimateTokens?: (spec: CardSpec, ctx?: CardValidationContext) => number;
   /**
    * Derive a renderable spec from one that is still streaming in — keep what
    * has fully arrived, drop the entry still being written when the renderer
@@ -40,7 +58,7 @@ export type CardKindDefinition = {
    * on interactive kinds: a control the user can act on must never be shown
    * before the spec behind it is complete and validated.
    */
-  partial?: (spec: Record<string, unknown>) => CardSpec | undefined;
+  partial?: (spec: Record<string, unknown>, ctx?: CardValidationContext) => CardSpec | undefined;
 };
 
 export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -134,8 +152,8 @@ export function defineCardKind(def: CardKindInput): CardKindDefinition {
   const own = def.validate;
   const typed: CardKindDefinition = {
     ...def,
-    validate(spec) {
-      const result: CardValidation = own ? own(spec) : { ok: true };
+    validate(spec, ctx) {
+      const result: CardValidation = own ? own(spec, ctx) : { ok: true };
       if (!result.ok) return result;
       const wrong = shapeError(spec, def.schema, def.kind);
       return wrong ? { ok: false, error: wrong, expected: "the types in the card's schema" } : result;
@@ -179,7 +197,7 @@ export class CardRegistry {
    * are: chart, table, …" fixes itself on the next step, whereas one that
    * receives a silently-dropped card repeats the mistake forever.
    */
-  validate(spec: unknown): CardValidation {
+  validate(spec: unknown, depth = 0): CardValidation {
     if (!isObj(spec)) return { ok: false, error: "Card spec must be an object with a `kind` field." };
     const kind = spec["kind"];
     if (typeof kind !== "string") return { ok: false, error: "Card spec is missing a string `kind`." };
@@ -191,7 +209,20 @@ export class CardRegistry {
         expected: `One of: ${this.list().map((k) => k.kind).join(", ")}`,
       };
     }
-    return def.validate(spec);
+    const source = cardSourceProblem(spec, kind, Boolean(def.bindable));
+    if (source) return source;
+    return def.validate(spec, { registry: this, depth });
+  }
+
+  /** What a spec costs in context, by its kind's `estimateTokens`; `undefined` for a kind with none or not registered. */
+  estimateTokens(spec: CardSpec, depth = 0): number | undefined {
+    const kind = isObj(spec) ? spec["kind"] : undefined;
+    const def = typeof kind === "string" ? this.kinds.get(kind) : undefined;
+    try {
+      return def?.estimateTokens?.(spec, { registry: this, depth });
+    } catch {
+      return undefined;
+    }
   }
 
   /**
@@ -200,18 +231,23 @@ export class CardRegistry {
    * `partial`, or a derived spec its own validator rejects. The one place that
    * decides whether a partial spec may reach a renderer.
    */
-  partial(spec: unknown): CardSpec | undefined {
+  partial(spec: unknown, depth = 0): CardSpec | undefined {
     if (!isObj(spec) || typeof spec["kind"] !== "string") return undefined;
     const def = this.kinds.get(spec["kind"]);
     if (!def?.partial || def.interactive) return undefined;
     let preview: CardSpec | undefined;
     try {
-      preview = def.partial(spec);
+      preview = def.partial(spec, { registry: this, depth });
     } catch {
       return undefined; // a preview must never be able to fail the call it previews
     }
     if (!isObj(preview) || preview["kind"] !== def.kind) return undefined;
-    return def.validate(preview).ok ? preview : undefined;
+    // A card still arriving is never refreshed, and a half-written `source` would hold back the rest of the preview.
+    if ("source" in preview) {
+      const { source: _source, ...rest } = preview as Record<string, unknown>;
+      preview = rest as CardSpec;
+    }
+    return this.validate(preview, depth).ok ? preview : undefined;
   }
 
   /** The catalogue text embedded in the `visualize` tool description. */
