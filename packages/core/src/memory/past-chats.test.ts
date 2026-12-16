@@ -132,6 +132,12 @@ describe("createPastChatIndex", () => {
     expect((await again.list())[0]).toMatchObject({ threadId: "t-dinner", summary: "Vegetarian dinner plan with no peanuts.", updatedAt: 3_000 });
   });
 
+  it("never indexes a thread saved as temporary", async () => {
+    const index = createPastChatIndex();
+    expect(await index.indexThread({ ...DINNER, meta: { ...DINNER.meta, temporary: true } as never })).toBe(false);
+    expect(await index.list()).toEqual([]);
+  });
+
   it("a summarizer that fails or returns nothing leaves the thread out", async () => {
     const errors: string[] = [];
     const failing = createPastChatIndex({ summarize: () => Promise.reject(new Error("model down")), onError: (_e, c) => errors.push(`${c.phase}:${c.threadId}`) });
@@ -199,6 +205,7 @@ describe("createPastChatsSource", () => {
     const q = "any ideas for what to cook this weekend?";
     expect((await build(source, q, { userId: "ann", pastChats: false })).system).not.toContain("t-dinner");
     expect((await build(source, q, { userId: "ann", temporaryChat: true })).system).not.toContain("t-dinner");
+    expect((await build(source, q, { userId: "ann", "superchat.temporary": true })).system).not.toContain("t-dinner");
     expect((await build(source, "hi", userVars("ann"))).system).not.toContain("t-dinner");
     expect((await build(source, q, userVars("bob"))).system).not.toContain("t-dinner");
   });

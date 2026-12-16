@@ -360,9 +360,11 @@ tools: [createPastChatSearchTool(pastChats)], // "searchPastChats", a read
   that links back to them. It is called before packing; the trace says whether the layer survived.
 - The thread in progress is never referenced: it is left out by `vars.threadId` and, when that is
   not set, by its first message.
-- **Opting out.** Per turn or thread: `vars.pastChats = false` or `vars.temporaryChat = true` turns
-  the source and the tool off (override with `enabled`). Per thread, from the index: `shouldIndex`
-  returning false keeps a thread out (and removes it if it was in); `exclude` on `sync` skips it.
+- **Opting out.** Per turn or thread: `vars.pastChats = false`, `vars.temporaryChat = true` or a
+  temporary chat's `"superchat.temporary"` var turns the source and the tool off (override with
+  `enabled`). Per thread, from the index: a thread saved with `meta.temporary` is never indexed,
+  `shouldIndex` returning false keeps a thread out (and removes it if it was in), and `exclude` on
+  `sync` skips it.
   Per person: `clear({ vars })`.
 - An embedder failure falls back to lexical search over the summaries this process holds; a thread
   whose vector could not be written is embedded again on the next `indexThread` or `sync`.

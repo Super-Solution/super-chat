@@ -240,7 +240,7 @@ export function createPastChatIndex(opts: PastChatIndexOptions = {}): PastChatIn
     const ns = must(vars);
     const id = thread?.meta?.id;
     if (typeof id !== "string" || !id) return false;
-    if (opts.shouldIndex && !opts.shouldIndex(thread, vars)) {
+    if (isTemporaryThread(thread) || (opts.shouldIndex && !opts.shouldIndex(thread, vars))) {
       await removeThread(id, { vars });
       return false;
     }
@@ -389,8 +389,8 @@ export type PastChatsSourceOptions = {
   /** Skip queries shorter than this (greetings). Default 8 characters. */
   minQueryLength?: number;
   /**
-   * Whether this turn may reference past chats, from `vars`. Default: unless `vars.pastChats === false`
-   * or `vars.temporaryChat === true`, so a thread (or a person) opts out with one var.
+   * Whether this turn may reference past chats, from `vars`. Default `pastChatsEnabled`: on unless
+   * `vars.pastChats === false` or the chat is temporary, so a thread (or a person) opts out with one var.
    */
   enabled?: (vars: Vars) => boolean;
   /** The id of the thread in progress, left out of the results. Default `vars.threadId`. Its first message is matched too. */
@@ -408,8 +408,20 @@ export type PastChatsSourceOptions = {
 export const DEFAULT_PAST_CHATS_HEADER =
   "Summaries of earlier conversations with this user that may bear on this message. They can be out of date; use them only when they help, and say so when you rely on one.";
 
-/** `vars.pastChats === false` or `vars.temporaryChat === true` turns past-chat reference off. */
-export const pastChatsEnabled = (vars: Vars): boolean => vars.pastChats !== false && vars.temporaryChat !== true;
+/**
+ * The var a temporary chat carries (`TEMPORARY_CHAT_VAR` in the temporary-chat work), spelled out
+ * here so this module does not depend on it.
+ */
+const TEMPORARY_VAR = "superchat.temporary";
+
+/**
+ * `vars.pastChats === false`, `vars.temporaryChat === true` or a temporary chat's
+ * `"superchat.temporary"` var turns past-chat reference off.
+ */
+export const pastChatsEnabled = (vars: Vars): boolean => vars.pastChats !== false && vars.temporaryChat !== true && vars[TEMPORARY_VAR] !== true;
+
+/** A thread saved as temporary (`meta.temporary`) is never indexed. */
+const isTemporaryThread = (thread: StoredThread): boolean => (thread.meta as { temporary?: unknown }).temporary === true;
 
 const day = (ms: number) => (ms > 0 ? new Date(ms).toISOString().slice(0, 10) : "");
 
