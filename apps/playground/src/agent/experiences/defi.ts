@@ -7,7 +7,7 @@
 // comes back in the answer) with the settled version. Positions, simulation
 // and settlement are synthetic: nothing here signs or sends anything.
 
-import { defineCardKind, type Skill, type ToolDefinition } from "@supersolutions/super-chat-core";
+import { defineAction, defineCardKind, type Skill, type ToolDefinition } from "@supersolutions/super-chat-core";
 import type { DemoScript, DemoStep } from "../demo-transport";
 import { createExperienceAgent, wait, type ExperienceAgent, type ExperienceAgentOptions } from "./agent";
 
@@ -160,25 +160,35 @@ function syntheticDigest(seed: string): string {
 
 export type DefiTiming = { readMs: number; simulateMs: number; executeMs: number };
 
-export function createDefiTools(timing: DefiTiming = { readMs: 700, simulateMs: 900, executeMs: 2600 }): ToolDefinition[] {
-  const getPositions: ToolDefinition = {
+const DEFAULT_TIMING: DefiTiming = { readMs: 700, simulateMs: 900, executeMs: 2600 };
+
+/**
+ * SupWallet's actions, defined once. The chat agent registers them as tools
+ * (`createDefiTools`), and `/api/supwallet/mcp` and `/api/supwallet/actions`
+ * expose the same definitions over MCP and HTTP, gated by the same presets:
+ * the two reads are `observer`, the execution is `executor` and `confirm`.
+ */
+export function createSupWalletActions(timing: DefiTiming = DEFAULT_TIMING) {
+  const getPositions = defineAction<Record<string, never>>({
     name: "getPositions",
     side: "read",
+    presets: ["observer"],
     description: "Read the vault's synthetic positions and its execution policy.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    input: { type: "object", properties: {}, additionalProperties: false },
     loading: { kind: "generic", label: "Reading positions and policy" },
     display: { label: () => "Read positions and policy" },
-    async execute(_input, ctx) {
+    async run(_input, ctx) {
       await wait(timing.readMs, ctx.signal);
       return POSITIONS;
     },
-  };
+  });
 
-  const simulateAgentAction: ToolDefinition = {
+  const simulateAgentAction = defineAction<{ action: AgentActionKind }>({
     name: "simulateAgentAction",
     side: "read",
+    presets: ["observer"],
     description: "Dry-run a portfolio action against the vault policy. Changes nothing.",
-    inputSchema: {
+    input: {
       type: "object",
       required: ["action"],
       properties: { action: { type: "string", enum: [...ACTIONS] } },
@@ -186,24 +196,23 @@ export function createDefiTools(timing: DefiTiming = { readMs: 700, simulateMs: 
     },
     loading: { kind: "generic", label: "Simulating against policy" },
     display: { label: (i) => `Simulate ${AGENT_ACTIONS[(i as { action: AgentActionKind }).action]?.title ?? "action"}` },
-    async execute(input, ctx) {
+    async run({ action }, ctx) {
       await wait(timing.simulateMs, ctx.signal);
-      const action = (input as { action?: AgentActionKind } | undefined)?.action;
-      if (!action || !ACTIONS.includes(action)) return { output: { error: `Unknown action "${String(action)}".`, actions: ACTIONS }, failure: "invalid-input" as const };
       const sim = SIMULATION[action];
       const out: SimulationOutput = { action, policyBefore: sim.before, policyAfter: sim.after, passes: sim.passes, gasSponsored: true };
       return out;
     },
-  };
+  });
 
-  const executeAgentAction: ToolDefinition = {
+  const executeAgentAction = defineAction<{ action: AgentActionKind; proposalCardId?: string; policyBefore?: string; policyAfter?: string }>({
     name: "executeAgentAction",
-    side: "write",
+    side: "confirm",
+    presets: ["executor"],
     description:
-      "Run a proposed action the person has confirmed on its supwallet-action card. Pass the card's id from their answer; the card is replaced by its receipt. Never call it without that confirmation.",
-    inputSchema: {
+      "Run a portfolio action after the person approves it. In the app, pass the id of the supwallet-action card they confirmed; its receipt replaces that card.",
+    input: {
       type: "object",
-      required: ["action", "proposalCardId"],
+      required: ["action"],
       properties: {
         action: { type: "string", enum: [...ACTIONS] },
         proposalCardId: { type: "string" },
@@ -212,21 +221,27 @@ export function createDefiTools(timing: DefiTiming = { readMs: 700, simulateMs: 
       },
       additionalProperties: false,
     },
+    approval: ({ action }) => {
+      const scenario = AGENT_ACTIONS[action];
+      if (!scenario) return undefined;
+      return {
+        title: `${scenario.title}?`,
+        description: `${scenario.summary} Simulated: nothing is signed and no funds move.`,
+        summary: [
+          { label: scenario.fromLabel, value: scenario.fromValue },
+          { label: scenario.toLabel, value: scenario.toValue },
+          { label: scenario.policyLabel, value: `${SIMULATION[action].before} → ${SIMULATION[action].after}` },
+        ],
+        confirmLabel: "Run it",
+        danger: true,
+      };
+    },
     loading: { kind: "generic", label: "Executing with agent authority" },
     display: { label: () => "Execute the approved action", summary: (o) => String((o as { digest?: string }).digest ?? "") },
-    async execute(input, ctx) {
-      const { action, proposalCardId, policyBefore, policyAfter } = (input ?? {}) as {
-        action?: AgentActionKind;
-        proposalCardId?: string;
-        policyBefore?: string;
-        policyAfter?: string;
-      };
-      if (!action || !ACTIONS.includes(action) || !proposalCardId) {
-        return { output: { error: "`action` and the confirmed card's `proposalCardId` are required." }, failure: "invalid-input" as const };
-      }
+    async run({ action, proposalCardId, policyBefore, policyAfter }, ctx) {
       await wait(timing.executeMs, ctx.signal);
       const sim = SIMULATION[action];
-      const digest = syntheticDigest(`${proposalCardId}:${action}`);
+      const digest = syntheticDigest(`${proposalCardId ?? "direct"}:${action}`);
       const settled: SupWalletActionSpec = {
         ...proposalSpec(action, { policyBefore: policyBefore ?? sim.before, policyAfter: policyAfter ?? sim.after }),
         status: "settled",
@@ -234,11 +249,41 @@ export function createDefiTools(timing: DefiTiming = { readMs: 700, simulateMs: 
       };
       const output: ExecutionOutput = { action, status: "settled", digest, steps: settled.lifecycle };
       // `cardId` replaces the proposal in place: one card, from question to receipt.
-      return { output, card: settled, cardId: proposalCardId };
+      return { output, card: settled, ...(proposalCardId ? { cardId: proposalCardId } : {}) };
     },
-  };
+  });
 
-  return [getPositions, simulateAgentAction, executeAgentAction];
+  return { getPositions, simulateAgentAction, executeAgentAction };
+}
+
+/** The SupWallet actions as a list, for `registerActions`, `createMcpServer` and `createActionHandler`. */
+export function supWalletActions(timing?: DefiTiming) {
+  const { getPositions, simulateAgentAction, executeAgentAction } = createSupWalletActions(timing);
+  return [getPositions, simulateAgentAction, executeAgentAction] as const;
+}
+
+/**
+ * The chat agent's tools: the same definitions. One deliberate difference: in the
+ * chat, the person approves on the `supwallet-action` card before the script calls
+ * `executeAgentAction`, so the tool runs as `write` here rather than asking a second
+ * time. Everywhere else (MCP, HTTP, `useAction`) it keeps `confirm`.
+ */
+export function createDefiTools(timing: DefiTiming = DEFAULT_TIMING): ToolDefinition[] {
+  const { getPositions, simulateAgentAction, executeAgentAction } = createSupWalletActions(timing);
+  const execute = executeAgentAction.toTool();
+  // Without the card's approval there is no approval at all, so the chat tool insists on the card's id.
+  const inChat: ToolDefinition = {
+    ...execute,
+    side: "write",
+    description:
+      "Run a proposed action the person has confirmed on its supwallet-action card. Pass the card's id from their answer; the card is replaced by its receipt. Never call it without that confirmation.",
+    inputSchema: { ...execute.inputSchema, required: ["action", "proposalCardId"] },
+    execute: (input, ctx) =>
+      typeof (input as { proposalCardId?: unknown } | null)?.proposalCardId === "string"
+        ? execute.execute!(input, ctx)
+        : { output: { error: "`action` and the confirmed card's `proposalCardId` are required." }, failure: "invalid-input" as const },
+  };
+  return [getPositions.toTool(), simulateAgentAction.toTool(), inChat];
 }
 
 export const DEFI_SKILL: Skill = {

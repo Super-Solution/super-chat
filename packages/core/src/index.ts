@@ -168,6 +168,9 @@ export * from "./app-state/index.js";
 // mcp
 export * from "./mcp/index.js";
 
+// actions: defined once, used by the agent, the UI, HTTP and MCP
+export * from "./actions/index.js";
+
 // providers — the OpenAI adapter is also available at "@supersolutions/super-chat-core/openai"
 // for hosts that want to keep it out of a bundle that never calls OpenAI.
 export { createOpenAIProvider, type OpenAIProviderConfig, type OpenAIDialect } from "./providers/openai/adapter.js";

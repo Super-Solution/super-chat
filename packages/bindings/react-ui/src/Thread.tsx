@@ -10,6 +10,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import {
   SURFACE_CARD_KIND,
   SURFACE_EVENT_METADATA_KEY,
+  UI_ACTION_METADATA_KEY,
   clipsOf,
   hasTurnOrder,
   isCardCarrier,
@@ -188,7 +189,7 @@ function SettledText({ text }: { text: string }) {
 }
 
 /** A press on a surface, shown as what it was rather than as words the person typed. */
-function SurfaceEventNote({ record }: { record: SurfaceEventRecord }) {
+function SurfaceEventNote({ record }: { record: Pick<SurfaceEventRecord, "name" | "label" | "title"> }) {
   return (
     <div className="sc-surface-event">
       <span className="sc-surface-event__label">{record.label ?? record.name}</span>
@@ -269,7 +270,10 @@ export const MessageView = /* @__PURE__ */ memo(function MessageView({ message, 
       p.type === "image" || p.type === "file" || p.type === "audio",
   );
 
-  const surfaceEvent = message.metadata?.[SURFACE_EVENT_METADATA_KEY] as SurfaceEventRecord | undefined;
+  // A UI action (`invokeTool`) reads the same way: a press, not a sentence.
+  const surfaceEvent = (message.metadata?.[SURFACE_EVENT_METADATA_KEY] ?? message.metadata?.[UI_ACTION_METADATA_KEY]) as
+    | Pick<SurfaceEventRecord, "name" | "label" | "title">
+    | undefined;
   if (message.role === "user" && surfaceEvent) {
     return (
       <div className="sc-msg sc-msg--user">
