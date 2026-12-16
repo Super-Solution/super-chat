@@ -44,6 +44,7 @@ import { SentClips } from "./clips.js";
 import { Orb } from "./agent/Orb.js";
 import { Thinking } from "./agent/Thinking.js";
 import { useLabels, type Labels } from "./labels.js";
+import { TemporaryChatNotice } from "./temporary.js";
 import { describeCall, previewJson } from "./tool-display.js";
 import { EmptyThread, type Suggestion } from "./Suggestions.js";
 import { MemoryNotes } from "./memory.js";
@@ -1066,6 +1067,7 @@ function ThreadBody({ empty, suggestions, formatError, onFeedback, actions, onOp
           setPinned(el.scrollHeight - el.scrollTop - el.clientHeight < 80);
         }}
       >
+        <TemporaryChatNotice />
         {messages.length === 0 && runStatus === "idle" ? (
           <div className="sc-empty">{empty === undefined ? <EmptyThread suggestions={suggestions} /> : empty}</div>
         ) : null}

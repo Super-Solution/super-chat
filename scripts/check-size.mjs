@@ -55,8 +55,8 @@ const CASES = [
     name: "ui/labels: zh-TW preset",
     dir: UI,
     code: `export { LabelsProvider, zhTW } from "@supersolutions/super-chat-ui/labels";`,
-    budget: 5,
-    note: "no review figure; measured 3.7 KB",
+    budget: 5.5,
+    note: "no review figure; measured 3.7 KB. 5 until cards v0.5 (#71: refresh labels) and temporary chat (#68: its switch and notice) landed together: 4.9 -> 5.1 KB measured; each label set is the feature's own words in both languages",
   },
   {
     name: "ui/cards: every card renderer",

@@ -633,13 +633,18 @@ export function createDemoTransport(
         );
       }
 
-      const body = (req.body ?? {}) as { model?: string; input?: ResponsesItem[]; stream?: boolean };
+      const body = (req.body ?? {}) as { model?: string; input?: ResponsesItem[]; stream?: boolean; tools?: { name?: string }[] };
       const input = body.input ?? [];
       const text = lastUserText(input);
       opts.onModelCall?.();
       const script = scripts.find((s) => s.match.test(text))?.steps ?? fallback;
       const planned = script[Math.min(stepIndex(input), script.length - 1)] ?? script[script.length - 1]!;
-      const step = typeof planned === "function" ? planned(outputsSinceUser(input), text) : planned;
+      const scripted = typeof planned === "function" ? planned(outputsSinceUser(input), text) : planned;
+      // A temporary chat hides the memory tools: a model would answer instead of calling one.
+      const step: Step =
+        scripted.kind === "tool" && scripted.name === "remember" && !body.tools?.some((t) => t.name === "remember")
+          ? { kind: "text", text: /[\u3400-\u9fff]/.test(text) ? "這是臨時對話，記憶功能是關著的，所以這次說的我不會記下來。" : "This is a temporary chat, so memory is off and I won’t keep that." }
+          : scripted;
       const lead = step.kind === "tool" ? step.lead : undefined;
 
       seq += 1;

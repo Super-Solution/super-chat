@@ -13,6 +13,8 @@ export {
   DEFAULT_MEMORY_FOOTER,
   MEMORY_MAX_KEY_CHARS,
   MEMORY_MAX_VALUE_CHARS,
+  TEMPORARY_CHAT_VAR,
+  isTemporaryChat,
   type MemoryEntry,
   type MemoryEntrySource,
   type MemoryWriteMeta,

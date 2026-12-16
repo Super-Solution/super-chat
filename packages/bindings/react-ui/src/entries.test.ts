@@ -48,6 +48,7 @@ describe("subpath entries", () => {
       "SelectionActions", "readSelectedWords", "DEFAULT_SELECTION_AREA",
       "SideChat", "SideChatProvider", "useSideChat", "useOptionalSideChat", "sideChatConfigFrom",
       "MemoryPanel", "MemoryNotes", "MemoryIcon", "useMemoryManager", "memoryTime",
+      "TemporaryChatToggle", "TemporaryChatNotice",
     ]);
     const missing = Object.keys(index).filter((k) => !reachable.has(k) && !threadOnly.has(k));
     expect(missing).toEqual([]);

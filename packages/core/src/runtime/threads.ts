@@ -25,6 +25,11 @@ export type ThreadMeta = {
   createdAt: number;
   updatedAt: number;
   messageCount: number;
+  /**
+   * A temporary chat the host chose to save (`AgentClient`'s `temporaryChat.persist`). A history
+   * list can leave these out or mark them; by default temporary chats are not saved at all.
+   */
+  temporary?: true;
 };
 
 export const THREAD_SCHEMA_VERSION = 2 as const;

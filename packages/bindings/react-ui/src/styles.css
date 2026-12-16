@@ -3113,6 +3113,22 @@ button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text)
   font-weight: 500;
 }
 
+/* Temporary chat: the switch carries a dashed ring; the note says what the mode means. */
+.sc-temporary-toggle { display: inline-flex; align-items: center; gap: var(--sc-sp-4); }
+.sc-temporary-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sc-sp-6);
+  margin: 0 auto var(--sc-sp-12);
+  padding: var(--sc-sp-6) var(--sc-sp-12);
+  border: 1px dashed var(--sc-border);
+  border-radius: var(--sc-radius-sm);
+  color: var(--sc-text-muted);
+  font-size: var(--sc-fs-meta);
+}
+.sc-temporary-note svg { flex: none; }
+
 /* Attachment chips sit above the input, full width of the composer. */
 .sc-attachments { list-style: none; margin: 0 0 var(--sc-sp-8); padding: 0; display: flex; flex-wrap: wrap; gap: var(--sc-sp-6); width: 100%; }
 .sc-attachment {

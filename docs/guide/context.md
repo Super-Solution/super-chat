@@ -135,6 +135,39 @@ you wrote yourself keeps working without them:
 | `subscribe(listener)` | The screen lists again when anything writes, the model or another tab (`createLocalMemoryStore` listens to the `storage` event). Returns the unsubscribe. | The screen lists again after its own edits and each time it is opened. |
 | `restore(entries)` | Undo puts deleted facts back with their own `updatedAt`, so they return to their place in the list. | Undo writes them back with `set`, oldest first: same order, today's time. |
 
+### Temporary chat
+
+A temporary chat is a conversation memory stays out of: nothing remembered is read into it, nothing
+said in it is remembered, and it is not saved to the history. It is a mode of the thread:
+
+```tsx
+const client = new AgentClient({ ...config, temporaryChat: { persist: false } });   // the default
+client.setTemporary(true);           // also `temporary: true` in the config, or newThread({ temporary: true })
+
+<Composer temporaryChat />           // a "Temporary chat" switch in the composer bar
+<Thread />                           // shows a line saying what the mode means while it is on
+```
+
+- **One flag, read everywhere.** While the thread is temporary, every turn's `vars` carry
+  `TEMPORARY_CHAT_VAR` (`"superchat.temporary": true`, test it with `isTemporaryChat(vars)`). The
+  memory source injects nothing, `remember` refuses (`failure: "denied"`, nothing written or
+  forgotten), `recallMemory` returns nothing. A source or tool of your own can check the same flag;
+  a runner on a server receives it in `config.vars` and as `turn.temporary`.
+- **The memory tools are hidden** from the model as well: `temporaryChat.hideTools` (default
+  `["remember", "recallMemory"]`) is added to the turn's `toolResolution.deny`. The tools refuse on
+  their own too, so a renamed one still writes nothing.
+- **Not saved** to the `threadStore`, unless `temporaryChat.persist` is true: then it is saved with
+  `meta.temporary: true`, so a history list can leave it out or label it, and opening it comes back
+  temporary.
+- **Switching mid-thread starts a new thread.** `setTemporary` changes an empty thread in place; a
+  thread with messages is left as it is and a new one starts in the new mode, as a chat cannot be
+  half remembered. `newThread()` keeps the current mode; `newThread({ temporary })` picks one.
+
+`TemporaryChatToggle` and `TemporaryChatNotice` are the switch and the line on their own, for a
+header of your own; `useTemporaryChat()` (`@supersolutions/super-chat-react`) gives
+`{ temporary, persisted, setTemporary }` with no markup. Labels `temporaryChat` and
+`temporaryChatNote(saved)`, with zh-TW.
+
 ### Memory in one call: presets
 
 Memory is a source (into the `ContextBuilder`), tools (into the `ToolRegistry`) and, for some

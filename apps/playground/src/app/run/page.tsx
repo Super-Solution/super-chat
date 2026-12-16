@@ -371,7 +371,7 @@ export default function RunPanel() {
             ) : null}
 
             <Thread empty={<Examples />} onFeedback={recordFeedback} onOpenMemory={openMemory} />
-            <Composer placeholder="Ask about a contract, a funnel, or a market…" onAttachFile={attachFile} />
+            <Composer placeholder="Ask about a contract, a funnel, or a market…" onAttachFile={attachFile} temporaryChat />
           </div>
 
           <aside className="dev__runside">
