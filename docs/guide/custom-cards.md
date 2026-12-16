@@ -184,7 +184,7 @@ expect(html).toContain("You accepted this quote");
 - `estimateTokens` is the children's estimates added up (`registry.estimateTokens(spec)`).
 - The view (`LayoutCardView`) draws no frame of its own and renders each child through `CardRenderer`, so your
   view draws your child. A grid becomes one column when the layout is 600px wide or less (a container query: it
-  measures the layout, not the window).
+  measures the layout, not the window), and each child compacts on its own column's width.
 
 A layout has no state and no buttons. An interface the agent builds and updates, with controls on it, is a surface
 ([surfaces.md](surfaces.md)); keep the two apart.

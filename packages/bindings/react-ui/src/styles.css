@@ -591,17 +591,18 @@ button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text)
 .sc-card__refresh { display: inline-flex; align-items: center; gap: var(--sc-sp-4); }
 .sc-card[data-refreshing] > .sc-card__body { opacity: 0.55; transition: opacity var(--sc-dur-1) var(--sc-ease-out); }
 /* layout: other cards placed together. It draws no frame of its own; its children are the cards. */
-.sc-card.sc-layout { padding: 0; border: 0; background: transparent; }
+.sc-layout { container-type: inline-size; margin: var(--sc-sp-12) 0; color: var(--sc-text); font-family: var(--sc-sans); }
 .sc-layout__items { display: grid; gap: var(--sc-sp-12); grid-template-columns: repeat(var(--sc-layout-cols, 1), minmax(0, 1fr)); align-items: start; }
+.sc-layout__cell { container-type: inline-size; min-width: 0; }
 .sc-layout__items .sc-card { margin: 0; }
 /* A grid row's cards share one height, and a bound card's refresh line sits at its foot, level with its neighbour's. */
 .sc-layout--grid > .sc-layout__items { align-items: stretch; }
-:is(.sc-layout--grid > .sc-layout__items > .sc-card, .sc-layout--grid > .sc-layout__items > .sc-bound > .sc-card) { height: 100%; box-sizing: border-box; }
+:is(.sc-layout--grid .sc-layout__cell > .sc-card, .sc-layout--grid .sc-layout__cell > .sc-bound, .sc-layout--grid .sc-layout__cell > .sc-bound > .sc-card) { height: 100%; box-sizing: border-box; }
 /* Only a bound card becomes a column, to push its refresh line down; another card keeps its own layout (a callout's is a row). */
-.sc-layout--grid > .sc-layout__items > .sc-bound > .sc-card { display: flex; flex-direction: column; }
-.sc-layout--grid > .sc-layout__items > .sc-bound > .sc-card > * { min-width: 0; }
-.sc-layout--grid > .sc-layout__items > .sc-bound > .sc-card > .sc-card__source { margin-top: auto; }
-.sc-layout--grid > .sc-layout__items > .sc-bound > .sc-card > :nth-last-child(2) { margin-bottom: var(--sc-sp-10); }
+.sc-layout--grid .sc-layout__cell > .sc-bound > .sc-card { display: flex; flex-direction: column; }
+.sc-layout--grid .sc-layout__cell > .sc-bound > .sc-card > * { min-width: 0; }
+.sc-layout--grid .sc-layout__cell > .sc-bound > .sc-card > .sc-card__source { margin-top: auto; }
+.sc-layout--grid .sc-layout__cell > .sc-bound > .sc-card > :nth-last-child(2) { margin-bottom: var(--sc-sp-10); }
 /* CardCatalog: each kind, a live sample and its spec. It is its own query container, so the spec moves under the
    sample in a narrow docs column as it does on a phone. */
 .sc-catalog { container-type: inline-size; color: var(--sc-text); font-family: var(--sc-sans); }
@@ -621,7 +622,7 @@ button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text)
 .sc-catalog__spec-label { margin-bottom: var(--sc-sp-4); font-family: var(--sc-mono); font-size: var(--sc-fs-micro); color: var(--sc-text-muted); }
 .sc-catalog__code { margin: 0; max-height: 340px; overflow: auto; font-size: var(--sc-fs-micro); }
 .sc-catalog__preview { container-type: inline-size; min-width: 0; }
-.sc-catalog__preview > .sc-card:first-child, .sc-catalog__preview > .sc-bound:first-child > .sc-card { margin-top: 0; }
+.sc-catalog__preview > :is(.sc-card, .sc-layout):first-child, .sc-catalog__preview > .sc-bound:first-child > .sc-card { margin-top: 0; }
 .sc-catalog__replay { margin-top: var(--sc-sp-4); }
 /* Copy and Download are utilities, not part of the answer. With a mouse they
    wait until the card is hovered or focused; on touch they stay visible, since
@@ -3779,7 +3780,8 @@ button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text)
   .sc-table th, .sc-table td { padding: var(--sc-sp-6) var(--sc-sp-8); }
   .sc-table--grid th, .sc-table--grid td { padding: var(--sc-sp-6) var(--sc-sp-8); }
   .sc-stats { gap: var(--sc-sp-8); }
-  /* A grid of cards becomes a stack: two tables side by side in 360px are two unreadable tables. */
+  /* A grid of cards becomes a stack: two tables side by side in 360px are two unreadable tables. Queries
+     .sc-layout, its own container. */
   .sc-layout__items { grid-template-columns: minmax(0, 1fr); }
 }
 

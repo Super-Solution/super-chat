@@ -19,7 +19,7 @@ describe("layout card view", () => {
   it("draws each child with its own kind's view, in the arrangement asked for", () => {
     const card: CardData = { id: "l1", spec: { kind: "layout", title: "Support today", arrange: "grid", columns: 3, children: [stats, table] } as CardSpec };
     const html = draw(<CardRenderer card={card} />);
-    expect(html).toContain('<section class="sc-card sc-layout sc-layout--grid" aria-label="Support today">');
+    expect(html).toContain('<section class="sc-layout sc-layout--grid" aria-label="Support today">');
     expect(html).toContain('style="--sc-layout-cols:3"');
     expect(text(html)).toContain("Open 12");
     expect(text(html)).toContain("Queue");
@@ -58,7 +58,7 @@ describe("layout card view", () => {
     );
     // One refresh line, inside the bound child's frame; the layout and the table have none.
     expect(html.match(/sc-card__source"/g)).toHaveLength(1);
-    expect(html).toMatch(/<div class="sc-bound"><div class="sc-card"><div class="sc-card__body sc-stats">/);
+    expect(html).toMatch(/<div class="sc-layout__cell"><div class="sc-bound"><div class="sc-card"><div class="sc-card__body sc-stats">/);
   });
 
   it("marks only the last child as still arriving while the layout streams", () => {
