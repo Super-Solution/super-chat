@@ -164,3 +164,45 @@ describe("temporary chat", () => {
     expect(await createMemorySource(memory).run({ messages: [], query: "", vars: { "superchat.temporary": true } })).toEqual({});
   });
 });
+
+describe("onTurnComplete", () => {
+  it("is told about a finished turn on a later tick, with its messages and vars", async () => {
+    const seen: import("./client.js").CompletedTurn[] = [];
+    const { client } = await setup({ onTurnComplete: (t) => seen.push(t) });
+    await client.send("hello");
+    expect(seen).toEqual([]);
+    await flush();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ kind: "send", temporary: false, threadId: client.store.get().id, vars: { userId: "u1" } });
+    expect(seen[0]!.messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+  });
+
+  it("says when the turn was temporary, so an extractor leaves it alone", async () => {
+    const seen: boolean[] = [];
+    const { client } = await setup({ temporary: true, onTurnComplete: (t) => seen.push(t.temporary && isTemporaryChat(t.vars)) });
+    await client.send("hello");
+    await flush();
+    expect(seen).toEqual([true]);
+  });
+
+  it("is not called for a failed turn, and a throwing hook harms nothing", async () => {
+    const calls: string[] = [];
+    const { client } = await setup({
+      runner: async function* () {
+        throw new Error("boom");
+      },
+      onTurnComplete: () => void calls.push("x"),
+    });
+    await client.send("hello");
+    await flush();
+    expect(calls).toEqual([]);
+    const { client: ok } = await setup({
+      onTurnComplete: () => {
+        throw new Error("hook");
+      },
+    });
+    await ok.send("hello");
+    await flush();
+    expect(ok.store.get().status).toBe("done");
+  });
+});

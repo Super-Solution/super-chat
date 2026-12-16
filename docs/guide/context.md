@@ -168,6 +168,51 @@ header of your own; `useTemporaryChat()` (`@supersolutions/super-chat-react`) gi
 `{ temporary, persisted, setTemporary }` with no markup. Labels `temporaryChat` and
 `temporaryChatNote(saved)`, with zh-TW.
 
+### Memory that forms on its own (extraction)
+
+The `remember` tool saves what the model decides to save, mid-answer. An extractor is the other
+half: after each finished turn, off the critical path, a cheap model reads the last few messages
+and the facts already kept and proposes facts worth keeping, as structured output.
+
+```ts
+import { createMemoryExtractor } from "@supersolutions/super-chat-core";
+
+const extractor = createMemoryExtractor({ provider, model: "gpt-4.1-mini", store, approval: "queue" });
+const client = new AgentClient({ ...config, onTurnComplete: extractor.afterTurn });
+
+<MemoryPanel store={store} suggestions={extractor.suggestions} />   // "Suggested": Remember / Dismiss
+```
+
+Every proposal is held to the `remember` tool's rules and merged against what is kept:
+
+- **Keys are normalized** (`normalizeMemoryKey`: "Preferred Language", `preferred_language` and
+  `preferred-language` are one key), checked against `allowKeys` (a list or a function, as on the
+  tool) and `maxKeyChars`; values against `maxValueChars` (500).
+- **Duplicates are dropped**: a proposal that says what a kept fact says (or what another proposal
+  in the same reply says) writes nothing.
+- **Same topic, updated in place**: a proposal whose key or value is close to a kept fact
+  (`memorySimilarity`, word overlap at `similarity` 0.6 or more) is written under the kept fact's
+  key, so the list never holds two versions of one preference. The overlap is lexical; pass
+  `isSameFact(kept, proposed)` to decide with embeddings or a model instead.
+- **The person's own facts win**: a fact with `source: "user"` is never overwritten automatically
+  (with the queue it is offered, showing what it replaces); shared facts are never written.
+- At most `maxFactsPerTurn` (3) per turn; `maxStoreEntries` stops new keys once a scope is full.
+- What survives is written with `source: "model"`, or with `approval: "queue"` held in
+  `extractor.suggestions` until the person accepts it (written then) or dismisses it (not proposed
+  again).
+
+`afterTurn` schedules and returns; extractions for one scope run one at a time and a turn that
+ends while one runs is read after it (the newest only). `extract(messages, { vars })` runs one
+directly, e.g. on a server after its own turn, and never rejects: a failure goes to `onError`.
+A temporary chat is never read. `onExtract` sees what happened to each proposal (`saved`,
+`updated`, `queued`, or `skipped` with a reason). `AgentClient`'s new `onTurnComplete` is the hook:
+called on a later tick after a turn finishes and is committed, not for a failed or stopped turn.
+
+In the manager, `useMemoryManager(store, { suggestions })` and
+`createMemoryManager(store, { suggestions })` add `suggestions`, `acceptSuggestion(id)` and
+`dismissSuggestion(id)`. Labels `memorySuggested`, `memoryAccept`, `memoryDismiss` and
+`memoryReplaces`, with zh-TW ("建議記住", "記住", "略過").
+
 ### Memory in one call: presets
 
 Memory is a source (into the `ContextBuilder`), tools (into the `ToolRegistry`) and, for some

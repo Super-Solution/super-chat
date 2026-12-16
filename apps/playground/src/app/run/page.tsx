@@ -34,6 +34,7 @@ import {
   fileStore,
   jobStore,
   memoryStore,
+  memoryExtractor,
   threadStores,
   toolRegistry,
   type ThreadBackend,
@@ -52,6 +53,7 @@ const EXAMPLES = [
   { title: "Interactive — confirm", prompt: "Set an alert for when SUI goes above $5." },
   { title: "Memory — remember", prompt: "Remember that I prefer short answers in Traditional Chinese." },
   { title: "Memory — forget", prompt: "Forget my language preference." },
+  { title: "Memory — suggested", prompt: "By the way, I live in Taipei." },
   { title: "Manual skill", prompt: "Do a deep research pass on the market structure." },
   { title: "Rich answer — Markdown", prompt: "Give me a rich answer in Markdown: how do we roll out the new billing flow?" },
   { title: "繁體中文", prompt: "請用繁體中文說明新的計費流程要怎麼上線。" },
@@ -155,6 +157,8 @@ export default function RunPanel() {
       jobStore,
       threadStore,
       documentStore,
+      // After each finished turn, off the critical path: propose facts worth keeping (scripted here).
+      onTurnComplete: effectiveMode === "demo" ? memoryExtractor.afterTurn : undefined,
     });
     // Rebuilt when the persistence backend changes too — the thread list and
     // hydration both read through the store the client holds.
@@ -385,7 +389,7 @@ export default function RunPanel() {
                 <>
                   <div className={`dev__memoryscrim${memoryLeaving ? " dev__memoryscrim--leaving" : ""}`} aria-hidden onClick={closeMemory} />
                   <div className={`dev__memory${memoryLeaving ? " dev__memory--leaving" : ""}`} role="dialog" aria-modal="true" aria-label={labels.memory}>
-                    <MemoryPanel store={memoryStore} focusKey={memory.focus} onClose={closeMemory} />
+                    <MemoryPanel store={memoryStore} suggestions={memoryExtractor.suggestions} focusKey={memory.focus} onClose={closeMemory} />
                   </div>
                 </>,
                 document.body,

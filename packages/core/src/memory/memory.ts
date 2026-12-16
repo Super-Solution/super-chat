@@ -334,7 +334,7 @@ export const DEFAULT_MEMORY_HEADER = "Things you remember about this user, from 
 export const DEFAULT_MEMORY_FOOTER = "Apply them without re-asking. Update them with the `remember` tool when they change.";
 
 /** Words of two or more letters, and for CJK runs their two-character pieces. */
-function terms(text: string): string[] {
+export function memoryTerms(text: string): string[] {
   const out: string[] = [];
   for (const word of text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) {
     if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(word)) {
@@ -352,11 +352,11 @@ function terms(text: string): string[] {
  * Meant as a `rank` for `createMemorySource` or `createRecallTool`; swap in embeddings if you have them.
  */
 export function rankMemoryByQuery<T extends Pick<MemoryEntry, "key" | "value">>(entries: readonly T[], query: string): T[] {
-  const wanted = new Set(terms(query));
+  const wanted = new Set(memoryTerms(query));
   if (!wanted.size) return [...entries];
   const score = (e: T) => {
     let n = 0;
-    for (const t of new Set(terms(`${e.key.replace(/[-_]/g, " ")} ${e.value}`))) if (wanted.has(t)) n += 1;
+    for (const t of new Set(memoryTerms(`${e.key.replace(/[-_]/g, " ")} ${e.value}`))) if (wanted.has(t)) n += 1;
     return n;
   };
   return entries.map((e, i) => ({ e, i, s: score(e) })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.e);

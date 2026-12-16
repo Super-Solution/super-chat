@@ -211,3 +211,43 @@ describe("memory notes in the conversation", () => {
     expect(text(html)).toContain("已記住");
   });
 });
+
+describe("MemoryPanel suggestions", () => {
+  async function queue() {
+    const { createMemoryExtractor } = await import("@supersolutions/super-chat-core");
+    const store = createMemoryMemoryStore();
+    await store.set("answer-length", "Prefers short answers.");
+    const replies = [{ key: "pet", value: "Has a cat named Mochi." }, { key: "answer-length", value: "Prefers detailed answers." }];
+    const provider = { id: "m", generate: async () => ({ parts: [{ type: "text", text: JSON.stringify({ facts: replies }) }], finishReason: "stop", usage: {}, modelId: "m" }) } as never;
+    const extractor = createMemoryExtractor({ provider, model: "m", store, approval: "queue" });
+    await extractor.extract([{ id: "u", role: "user", parts: [{ type: "text", text: "..." }] }]);
+    const manager = createMemoryManager(store, { suggestions: extractor.suggestions });
+    manager.subscribe(() => {});
+    await settle();
+    return manager;
+  }
+
+  it("lists suggested facts above the kept ones, with what they would replace", async () => {
+    const manager = await queue();
+    const html = renderToStaticMarkup(<MemoryPanel store={manager} />);
+    expect(html).toContain("sc-memory__suggested");
+    const words = text(html);
+    expect(words).toContain("Suggested");
+    expect(words).toContain("Has a cat named Mochi. Remember Dismiss");
+    expect(words).toContain("Replaces: Prefers short answers.");
+    expect(words.indexOf("Suggested")).toBeLessThan(words.indexOf("Prefers short answers. Today"));
+  });
+
+  it("reads in zh-TW", async () => {
+    const manager = await queue();
+    const words = text(renderToStaticMarkup(<LabelsProvider labels={zhTW}><MemoryPanel store={manager} /></LabelsProvider>));
+    expect(words).toContain("建議記住");
+    expect(words).toContain("記住 略過");
+    expect(words).toContain("取代：Prefers short answers.");
+  });
+
+  it("draws nothing extra without suggestions", async () => {
+    const { manager } = await loadedManager([["a", "b"]]);
+    expect(renderToStaticMarkup(<MemoryPanel store={manager} />)).not.toContain("sc-memory__suggested");
+  });
+});

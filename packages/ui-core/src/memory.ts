@@ -11,9 +11,9 @@
 // change, and `undo()` puts it back with `MemoryStore.restore` (timestamps kept) or, for a store
 // without one, with `set`, oldest first.
 
-import type { ContentPart, MemoryEntry, MemoryStore } from "@supersolutions/super-chat-core";
+import type { ContentPart, MemoryEntry, MemoryStore, MemorySuggestion, MemorySuggestionQueue } from "@supersolutions/super-chat-core";
 
-export type MemoryManagerFailure = "load" | "save" | "delete" | "restore";
+export type MemoryManagerFailure = "load" | "save" | "delete" | "restore" | "accept";
 
 export type MemoryManagerSnapshot = {
   /** Newest first, as the store lists them. */
@@ -24,6 +24,8 @@ export type MemoryManagerSnapshot = {
   failure: MemoryManagerFailure | null;
   /** What the last delete (`one`) or clear (`all`) took away, while it can still be undone. */
   removed: { kind: "one" | "all"; entries: readonly MemoryEntry[] } | null;
+  /** Facts a memory extractor proposed and is waiting on the person for (`options.suggestions`). Oldest first. */
+  suggestions: readonly MemorySuggestion[];
 };
 
 export type MemoryManager = {
@@ -40,16 +42,23 @@ export type MemoryManager = {
   undo(): Promise<void>;
   /** Let the last delete or clear stand (hides an undo bar). */
   dismissUndo(): void;
+  /** Keep a suggested fact: it is written and leaves the suggestions. */
+  acceptSuggestion(id: string): Promise<void>;
+  /** Drop a suggested fact; it is not proposed again. */
+  dismissSuggestion(id: string): void;
 };
 
 export type MemoryManagerOptions = {
   /** Host scoping passed to every store call (a user id, a workspace), as the agent passes it. */
   vars?: Record<string, unknown>;
+  /** A memory extractor's approval queue (`createMemoryExtractor({ approval: "queue" }).suggestions`). */
+  suggestions?: MemorySuggestionQueue;
 };
 
 export function createMemoryManager(store: MemoryStore, options: MemoryManagerOptions = {}): MemoryManager {
-  const { vars } = options;
-  let snapshot: MemoryManagerSnapshot = { entries: [], status: "loading", failure: null, removed: null };
+  const { vars, suggestions: queue } = options;
+  let snapshot: MemoryManagerSnapshot = { entries: [], status: "loading", failure: null, removed: null, suggestions: queue?.list(vars) ?? [] };
+  let unwatchQueue: (() => void) | undefined;
   const listeners = new Set<() => void>();
   let unwatch: (() => void) | undefined;
   // Lists can come back out of order; only the newest one asked for may land.
@@ -96,6 +105,8 @@ export function createMemoryManager(store: MemoryStore, options: MemoryManagerOp
       listeners.add(listener);
       if (listeners.size === 1) {
         unwatch = store.subscribe?.(() => void refresh());
+        unwatchQueue = queue?.subscribe(() => emit({ suggestions: queue.list(vars) }));
+        if (queue) snapshot = { ...snapshot, suggestions: queue.list(vars) };
         void refresh();
       }
       return () => {
@@ -103,6 +114,8 @@ export function createMemoryManager(store: MemoryStore, options: MemoryManagerOp
         if (listeners.size === 0) {
           unwatch?.();
           unwatch = undefined;
+          unwatchQueue?.();
+          unwatchQueue = undefined;
         }
       };
     },
@@ -142,6 +155,16 @@ export function createMemoryManager(store: MemoryStore, options: MemoryManagerOp
     },
     dismissUndo() {
       if (snapshot.removed) emit({ removed: null });
+    },
+    async acceptSuggestion(id) {
+      if (!queue) return;
+      await act("accept", () => queue.accept(id, vars), { removed: null });
+      emit({ suggestions: queue.list(vars) });
+    },
+    dismissSuggestion(id) {
+      if (!queue) return;
+      queue.dismiss(id, vars);
+      emit({ suggestions: queue.list(vars) });
     },
   };
 }

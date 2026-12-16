@@ -537,6 +537,11 @@
 .sc-memory__time { font-size: var(--sc-fs-micro); font-variant-numeric: tabular-nums; }
 .sc-memory__source::before { content: "·"; margin-right: var(--sc-sp-6); }
 .sc-memory__actions { display: flex; gap: var(--sc-sp-2); flex: none; }
+/* Facts an extractor proposed: a quiet band above the kept ones, each with Remember and Dismiss. */
+.sc-memory__suggested { flex: none; background: var(--sc-surface-2); border-bottom: 1px solid var(--sc-border); }
+.sc-memory__subtitle { margin: 0; padding: var(--sc-sp-8) var(--sc-sp-12) 0; font-size: var(--sc-fs-micro); font-weight: 600; color: var(--sc-text-muted); }
+.sc-memory__suggested .sc-memory__list { flex: none; }
+.sc-memory__suggestion { background: transparent; }
 .sc-memory__icon { padding: var(--sc-sp-6); color: var(--sc-text-muted); border-color: transparent; }
 .sc-memory__icon:hover:not(:disabled) { color: var(--sc-text); }
 .sc-memory__edit { flex: 1; min-width: 0; display: grid; gap: var(--sc-sp-8); }

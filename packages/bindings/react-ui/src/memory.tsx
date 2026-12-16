@@ -20,7 +20,7 @@
 // except the fades, which carry the feedback without moving anything. Durations are styles.css tokens.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import type { ContentPart, MemoryEntry, MemoryStore } from "@supersolutions/super-chat-core";
+import type { ContentPart, MemoryEntry, MemoryStore, MemorySuggestionQueue } from "@supersolutions/super-chat-core";
 import {
   createMemoryManager,
   memoryNotesOf,
@@ -33,6 +33,8 @@ import { useLabels, type Labels } from "./labels.js";
 export type UseMemoryManagerOptions = {
   /** Host scoping passed to every store call (a user id, a workspace), as the agent passes it. */
   vars?: Record<string, unknown>;
+  /** A memory extractor's approval queue, listed as suggestions. */
+  suggestions?: MemorySuggestionQueue;
 };
 
 export type MemoryManagerState = MemoryManagerSnapshot & Omit<MemoryManager, "get" | "subscribe">;
@@ -49,9 +51,9 @@ export function useMemoryManager(source: MemoryStore | MemoryManager, options: U
   // Compared by content: a host that writes `vars={{ userId }}` inline must not start over every render.
   const varsKey = JSON.stringify(options.vars ?? null);
   const manager = useMemo(
-    () => (isManager(source) ? source : createMemoryManager(source, { vars: options.vars })),
+    () => (isManager(source) ? source : createMemoryManager(source, { vars: options.vars, suggestions: options.suggestions })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [source, varsKey],
+    [source, varsKey, options.suggestions],
   );
   const snapshot = useSyncExternalStore(manager.subscribe, manager.get, manager.get);
   return useMemo(
@@ -63,6 +65,8 @@ export function useMemoryManager(source: MemoryStore | MemoryManager, options: U
       clear: manager.clear,
       undo: manager.undo,
       dismissUndo: manager.dismissUndo,
+      acceptSuggestion: manager.acceptSuggestion,
+      dismissSuggestion: manager.dismissSuggestion,
     }),
     [snapshot, manager],
   );
@@ -115,6 +119,11 @@ export type MemoryPanelProps = {
   /** Draws a close button in the header when given. */
   onClose?: () => void;
   className?: string;
+  /**
+   * A memory extractor's approval queue (`createMemoryExtractor({ approval: "queue" }).suggestions`):
+   * its facts are listed above the kept ones, each with Remember and Dismiss.
+   */
+  suggestions?: MemorySuggestionQueue;
 };
 
 /** False on the server, in a test DOM without `matchMedia`, and when the person asked for less motion. */
@@ -133,9 +142,9 @@ type Leaving = { entry: MemoryEntry; index: number };
  * The default memory screen. It fills its container's width; give it the height of the drawer or
  * sheet it sits in and the list scrolls.
  */
-export function MemoryPanel({ store, vars, focusKey, onClose, className }: MemoryPanelProps) {
+export function MemoryPanel({ store, vars, focusKey, onClose, className, suggestions: queue }: MemoryPanelProps) {
   const labels = useLabels();
-  const memory = useMemoryManager(store, { vars });
+  const memory = useMemoryManager(store, { vars, suggestions: queue });
   const [editing, setEditing] = useState<string | null>(null);
   // The fact to tint: the one the panel was opened at, then each one saved (a new number restarts the
   // tint). Cleared once the tint is over, so a row that leaves and comes back is not tinted again.
@@ -158,7 +167,7 @@ export function MemoryPanel({ store, vars, focusKey, onClose, className }: Memor
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey]);
 
-  const { entries, status, failure, removed } = memory;
+  const { entries, status, failure, removed, suggestions } = memory;
 
   // Rows that left stay a moment, folding away where they were; rows that appear after the list
   // first loaded (a returned delete, a fact written while the panel is open) unfold in place.
@@ -267,7 +276,7 @@ export function MemoryPanel({ store, vars, focusKey, onClose, className }: Memor
       ) : null}
       {failure ? (
         <p className="sc-memory__failure" role="alert">
-          {labels.memoryFailed(failure)}
+          {labels.memoryFailed(failure === "accept" ? "save" : failure)}
           {failure === "load" ? (
             <button type="button" className="sc-btn sc-btn--ghost sc-btn--sm" onClick={() => void memory.refresh()}>
               {labels.retry}
@@ -276,6 +285,33 @@ export function MemoryPanel({ store, vars, focusKey, onClose, className }: Memor
         </p>
       ) : null}
 
+      {suggestions.length ? (
+        <section className="sc-memory__suggested" aria-label={labels.memorySuggested}>
+          <h3 className="sc-memory__subtitle">{labels.memorySuggested}</h3>
+          <ul className="sc-memory__list">
+            {suggestions.map((s) => (
+              <li key={s.id} className="sc-memory__item sc-memory__suggestion">
+                <div className="sc-memory__clip">
+                  <div className="sc-memory__row">
+                    <div className="sc-memory__text">
+                      <p className="sc-memory__value">{s.value}</p>
+                      {s.replaces ? <p className="sc-memory__meta sc-muted">{labels.memoryReplaces(s.replaces.value)}</p> : null}
+                    </div>
+                    <div className="sc-memory__actions">
+                      <button type="button" className="sc-btn sc-btn--sm" onClick={() => void memory.acceptSuggestion(s.id)}>
+                        {labels.memoryAccept}
+                      </button>
+                      <button type="button" className="sc-btn sc-btn--ghost sc-btn--sm" onClick={() => memory.dismissSuggestion(s.id)}>
+                        {labels.memoryDismiss}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {status === "ready" && !rows.length ? <p className="sc-memory__empty sc-muted">{labels.memoryEmpty}</p> : null}
       {rows.length ? (
         <ul ref={list} className="sc-memory__list">

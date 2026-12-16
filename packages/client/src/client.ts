@@ -254,6 +254,23 @@ export type AgentClientConfig = {
   temporary?: boolean;
   /** How temporary chats behave. See `setTemporary`. */
   temporaryChat?: TemporaryChatOptions;
+  /**
+   * Called after a turn finishes and is committed, on a later tick so nothing waits for it (a
+   * memory extractor's `afterTurn`, analytics). Not called for a turn that failed or was stopped.
+   * A throw is swallowed.
+   */
+  onTurnComplete?: (turn: CompletedTurn) => void;
+};
+
+/** What `onTurnComplete` is told. */
+export type CompletedTurn = {
+  threadId: string;
+  kind: TurnKind;
+  /** The active path after the turn, its answer included. */
+  messages: readonly Message[];
+  /** The `vars` the turn ran with (`TEMPORARY_CHAT_VAR` included in a temporary chat). */
+  vars?: Record<string, unknown>;
+  temporary: boolean;
 };
 
 export type TemporaryChatOptions = {
@@ -648,10 +665,27 @@ export class AgentClient {
         if (!noReplay) {
           const replayOf = kind === "resume" && receivedSnapshot ? messages.at(-1) : undefined;
           this.commitRun(undefined, serverRunner ? serverRunId : undefined, replayOf);
+          this.turnComplete(kind, runConfig.vars);
         }
         this.drainSurfaceQueue();
       }
     }
+  }
+
+  /** Tell `onTurnComplete` about a turn that finished, off this call stack. */
+  private turnComplete(kind: TurnKind, vars: Record<string, unknown> | undefined): void {
+    const hook = this.config.onTurnComplete;
+    if (!hook) return;
+    const s = this.store.get();
+    if (s.status !== "done" || s.run.finishReason === "cancelled" || s.run.finishReason === "error") return;
+    const turn: CompletedTurn = { threadId: s.id, kind, messages: s.messages, vars, temporary: s.temporary };
+    setTimeout(() => {
+      try {
+        hook(turn);
+      } catch {
+        // The turn is over; a hook's failure is the hook's.
+      }
+    }, 0);
   }
 
   /**
