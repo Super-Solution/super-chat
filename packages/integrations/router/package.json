@@ -1,6 +1,7 @@
 {
   "name": "@supersolutions/super-chat-router",
   "version": "0.9.0",
+  "engines": { "node": ">=20" },
   "description": "Super Router binding for super-chat: an HTTP InferenceGateway and a text Provider that routes through any InferenceGateway.",
   "license": "Apache-2.0",
   "author": "SUPER SOLUTION LABS INC",

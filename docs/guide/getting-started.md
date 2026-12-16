@@ -212,6 +212,7 @@ a missing one shows up when the page mounts rather than when the model first sen
 | setting | what it does |
 | --- | --- |
 | `maxSteps`, `stopWhen` | bound the model-and-tool loop |
+| `repeatGuard` | block a tool call the model already made with the same input this run ([details](server-run.md#models-that-go-round-in-circles)) |
 | `temperature`, `topP`, `stopSequences`, `maxOutputTokens`, `reasoning` | passed to the model as given |
 | `toolChoice`, `responseFormat` | force a tool or a structured answer |
 | `providerTools` | provider-hosted tools (web search, code interpreter), keyed by provider id |

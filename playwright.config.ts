@@ -48,6 +48,8 @@ const phone = (width: number, height: number) => ({
 
 export default defineConfig({
   testDir: "./tests",
+  // The screenshot baselines have their own config and command (playwright.visual.config.ts, `pnpm test:visual`).
+  testIgnore: ["visual/**"],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

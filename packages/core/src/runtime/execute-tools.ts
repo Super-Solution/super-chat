@@ -61,9 +61,13 @@ export function compactError(e: unknown): { error: string; kind?: string } {
 async function confirmationRefusal(tool: ToolDefinition, call: ToolCallRequest, opts: ExecuteToolOptions): Promise<string | undefined> {
   if (!opts.requestCard) return `"${tool.name}" needs the user's approval and this host cannot ask for it.`;
   if (tool.confirmation === "tool") return undefined;
+  // Approved before a crash and resumed: the person already said yes to this very call.
+  if (opts.approved?.has(call.callId)) return undefined;
   const answer = await opts.requestCard(call.callId, approvalCard(tool, call.input));
   if (opts.signal?.aborted) return "The run was stopped before this was approved.";
-  return (answer as { confirmed?: unknown } | null | undefined)?.confirmed === true ? undefined : USER_DECLINED;
+  if ((answer as { confirmed?: unknown } | null | undefined)?.confirmed !== true) return USER_DECLINED;
+  opts.onApproved?.(call.callId);
+  return undefined;
 }
 
 const isToolResult = (v: unknown): v is ToolResult =>
@@ -96,6 +100,10 @@ export type ExecuteToolOptions = {
   toolIndex?: ReadonlyMap<string, ToolDefinition>;
   surfaces?: SurfaceLedger;
   surfaceActionTools?: readonly string[];
+  /** Confirm calls already approved (a resumed run): they run without asking again. */
+  approved?: ReadonlySet<string>;
+  /** Fires when the person approves a confirm call, before it runs. */
+  onApproved?: (callId: string) => void;
 };
 
 export async function executeToolCall(call: ToolCallRequest, opts: ExecuteToolOptions): Promise<ToolCallOutcome> {

@@ -36,6 +36,8 @@ Run `pnpm verify` before you call work done. It runs, in order:
 
 `pnpm test:rwd` runs the Playwright specs in `tests/` at four viewports. It needs a launchable Chromium
 (see `playwright.config.ts`); it is not part of `pnpm verify`.
+`pnpm test:visual` compares screenshots of key playground pages with the baselines in `tests/visual/`
+(`pnpm test:visual:update` rewrites them; see `tests/visual/README.md`). Also outside `pnpm verify`.
 
 ## Rules that are easy to break
 

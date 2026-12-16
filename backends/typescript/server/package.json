@@ -1,6 +1,7 @@
 {
   "name": "@supersolutions/super-chat-server",
   "version": "0.9.0",
+  "engines": { "node": ">=20" },
   "description": "Server-side half of superchat ProxyTransport: a framework-agnostic Request-to-Response handler that holds provider keys behind an explicit path allowlist.",
   "license": "Apache-2.0",
   "author": "SUPER SOLUTION LABS INC",

@@ -1,0 +1,12 @@
+/* Applied only while a baseline screenshot is taken (playwright.visual.config.ts). */
+
+/* The Next.js dev indicator is the dev server's, not the page's. */
+nextjs-portal {
+  display: none !important;
+}
+
+/* A blinking caret or a scrollbar that appears mid-capture is noise. */
+* {
+  caret-color: transparent !important;
+  scrollbar-width: none !important;
+}

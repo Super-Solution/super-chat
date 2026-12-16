@@ -15,7 +15,13 @@ export type StopContext = {
   usage: Usage;
 };
 
-export type StopCondition = (ctx: StopContext) => boolean;
+export type StopCondition = ((ctx: StopContext) => boolean) & {
+  /**
+   * What the condition remembers between steps, as a number, so a checkpoint can carry it
+   * (`RunCheckpoint.state.streaks`). Only conditions with memory have it (`consecutiveFailures`).
+   */
+  memory?: { get(): number; set(n: number): void };
+};
 
 export const stepCountIs = (n: number): StopCondition => (ctx) => ctx.step >= n;
 
@@ -38,11 +44,13 @@ export const tokenBudgetExceeded = (maxTotal: number): StopCondition => (ctx) =>
  */
 export const consecutiveFailures = (n: number): StopCondition => {
   let streak = 0;
-  return (ctx) => {
+  const condition: StopCondition = (ctx) => {
     const allFailed = ctx.outcomes.length > 0 && ctx.outcomes.every((o) => o.failure);
     streak = allFailed ? streak + 1 : 0;
     return streak >= n;
   };
+  condition.memory = { get: () => streak, set: (v) => (streak = v) };
+  return condition;
 };
 
 /**
