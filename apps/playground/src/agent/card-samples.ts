@@ -325,6 +325,33 @@ export const CARD_SAMPLES: Record<string, CardSpec> = {
     ],
   },
 
+  layout: {
+    kind: "layout",
+    title: "Launch week at a glance",
+    arrange: "grid",
+    columns: 2,
+    children: [
+      {
+        kind: "stats",
+        items: [
+          { label: "Sign-ups", value: 3_412, format: "number", delta: 18.2, deltaFormat: "percent" },
+          { label: "Activation", value: 41.5, format: "percent", delta: 2.3, deltaFormat: "percent" },
+        ],
+      },
+      { kind: "gauge", title: "Support load", value: 62, min: 0, max: 100, label: "of capacity", bands: [{ from: 0, to: 70, label: "OK", tone: "positive" }, { from: 70, to: 100, label: "Stretched", tone: "warning" }] },
+      {
+        kind: "checklist",
+        title: "Still open",
+        items: [
+          { label: "Pricing page copy", status: "done" },
+          { label: "Status page", status: "todo" },
+          { label: "Partner email", status: "blocked", detail: "Waiting on legal" },
+        ],
+      },
+      { kind: "callout", tone: "info", title: "Next review", body: "Friday 10:00, with the numbers above refreshed." },
+    ],
+  },
+
   choice: {
     kind: "choice",
     title: "Which policy did you mean?",

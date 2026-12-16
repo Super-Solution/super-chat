@@ -20,7 +20,7 @@ This guide is the other axis: one page per subsystem, in the order you meet them
 | 7 | [Selecting words](selection.md) | "Add to chat" and "Ask in side chat" on selected text, and the clips that ride with a message |
 | 8 | [Make the transcript yours](ui.md) | Your language, highlighter, starting prompts, ratings, citations and reading width |
 | 9 | [Actions](actions.md) | One action definition used by the agent, your buttons, an HTTP route and an MCP server |
-| 10 | [Custom cards](custom-cards.md) | A card kind of your own, defined, drawn with the card primitives and registered in one place |
+| 10 | [Custom cards](custom-cards.md) | A card kind of your own, defined, drawn with the card primitives and registered in one place; `layout`, cards that refresh from a tool (`source`), `CardCatalog` |
 
 Still being written: requests & transports, skills, tools, cards, React. Until
 they land, the package READMEs ([core](../../packages/core/README.md),

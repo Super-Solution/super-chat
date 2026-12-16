@@ -200,7 +200,7 @@ Two ways a card appears: a domain tool attaches one to its result, or the agent
 calls `visualize` and **chooses** a presentation. The second is what makes it
 visually flexible rather than limited to whatever someone pre-built.
 
-23 built-in kinds, chosen to span what agents actually need to express rather
+24 built-in kinds, chosen to span what agents actually need to express rather
 than one industry's habits:
 
 | group | kinds |
@@ -210,6 +210,7 @@ than one industry's habits:
 | sequence and state | `timeline` `progress` `checklist` |
 | prose and evidence | `markdown` `callout` `citations` `code` `diff` `media` |
 | artifacts | `document` `email` |
+| composition | `layout` (other cards in a stack or grid) |
 | **interactive** | `choice` `form` `confirm` `editreview` |
 
 `comparison` is the most portable of them — legal clause-vs-clause, vendor
@@ -465,7 +466,7 @@ the real adapter, runtime, tools and context builder do the actual work.
 | `/experiences/legal` | Counsel Workspace — clause findings from the agent's tools, citations, quoting and redlines |
 | `/experiences/companion` | Milo — a memory-aware companion whose moments are a registered card kind |
 | `/experiences/defi` | SupWallet — simulated portfolio operations through an interactive card that waits for confirmation and becomes the receipt |
-| `/cards` | All 23 card kinds, each beside the spec that produced it |
+| `/cards` | All 24 card kinds in `CardCatalog`, each beside the spec that produced it; cards that refresh from a read tool |
 | `/agent-ui` | The chrome around a turn: thinking, orbs, code, to-dos, composer |
 | `/skills` | Live match scoring, and the context a query assembles |
 | `/tools` | Schemas, preset gating, the exposed set changing as you toggle |
@@ -518,7 +519,7 @@ interactive form cards, `createMcpSkill` for the relevance half), memory seam
 wire them in one call, seeds, per-user scopes, JSON export/import, and a memory
 screen with edit, delete, clear and undo), retrieval seam (`Retriever`
 + cited-evidence context source + lexical reference impl), skills, context
-assembly, tools + presets, 23 card kinds, React bindings, UI kit, dev panels.
+assembly, tools + presets, 24 card kinds, React bindings, UI kit, dev panels.
 
 Also built: an **app-state seam** (the agent reads and operates host
 application state through the same context-source and tool machinery), a REST
