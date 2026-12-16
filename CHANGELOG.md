@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Documentation
+
+- **The roadmap is on main** (docs only). `docs/ROADMAP.md` (in Chinese) moves over from the `kit-v04` branch and is brought up to 0.9.0: each item says whether it is done (and in which release), in progress, next, waiting on a decision, or waiting on a real model or device, and a new Memory section lists what 0.8.0 and 0.9.0 shipped and what is being built. The v0.4, v0.5 and v0.6 headings are milestone names from before the version reset, not npm versions. The handoff's release checkpoint now says 0.9.0 and links the roadmap, as do `docs/README.md` and `llms.txt`.
+
 ## 0.9.0
 
 ### Added

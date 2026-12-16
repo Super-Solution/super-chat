@@ -9,4 +9,5 @@ live next to their code: [packages/core](../packages/core/README.md),
 | file | what it's for |
 | --- | --- |
 | [HANDOFF.md](HANDOFF.md) | Start here when picking this up cold — load-bearing decisions, bugs already fixed, what will bite you. |
+| [ROADMAP.md](ROADMAP.md) | What is done, being built, next, and waiting on a decision, milestone by milestone (in Chinese). |
 | [UI-SPEC.md](UI-SPEC.md) | The design-token, breakpoint, theming and component spec that `packages/bindings/react-ui` implements against. |
