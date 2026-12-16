@@ -14,6 +14,7 @@
 // the file header in Interactive.tsx for the underlying invariant.
 
 import { useState } from "react";
+import { CardActionsRow } from "./Card.js";
 
 export type CardActionsProps = {
   /** Lazy so a card with expensive formatting (e.g. building TSV) only pays
@@ -55,7 +56,7 @@ export function CardActions({ getText, filename, mimeType = "text/plain" }: Card
   };
 
   return (
-    <div className="sc-card__actions sc-card__actions--aux">
+    <CardActionsRow aux>
       <button
         type="button"
         className={`sc-btn sc-btn--ghost sc-btn--sm${state === "failed" ? " sc-tone--negative" : ""}`}
@@ -66,6 +67,6 @@ export function CardActions({ getText, filename, mimeType = "text/plain" }: Card
       <button type="button" className="sc-btn sc-btn--ghost sc-btn--sm" onClick={download}>
         Download
       </button>
-    </div>
+    </CardActionsRow>
   );
 }

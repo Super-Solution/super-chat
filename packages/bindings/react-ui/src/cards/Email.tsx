@@ -23,6 +23,7 @@ import { useState } from "react";
 import { buildEml, buildMailto, emlFilename, type EmailCard } from "@supersolutions/super-chat-core";
 import type { CardRendererProps } from "../renderer-registry.js";
 import { useLabels } from "../labels.js";
+import { Card } from "./Card.js";
 
 export type EmailCardViewProps = CardRendererProps<EmailCard> & {
   /** Host-supplied delivery. Absent means no send button at all. */
@@ -85,8 +86,8 @@ export function EmailCardView({ spec, onSend }: EmailCardViewProps) {
   return (
     // No "Draft email" heading: the To / Subject / body fields already say what
     // this is, and the subject is the title the user will recognise.
-    <div className="sc-card sc-email">
-      <div className="sc-email__fields">
+    <Card.Root className="sc-email">
+      <Card.Body className="sc-email__fields">
         <label className="sc-email__row">
           <span className="sc-email__label">{labels.emailTo}</span>
           <input className="sc-input" value={to} onChange={(e) => setTo(e.target.value)} />
@@ -99,7 +100,7 @@ export function EmailCardView({ spec, onSend }: EmailCardViewProps) {
           <span className="sc-email__label">{labels.emailSubject}</span>
           <input className="sc-input" value={subject} onChange={(e) => setSubject(e.target.value)} />
         </label>
-      </div>
+      </Card.Body>
 
       <textarea className="sc-email__body sc-input" aria-label={labels.emailBody} rows={8} value={body} onChange={(e) => setBody(e.target.value)} />
 
@@ -114,7 +115,7 @@ export function EmailCardView({ spec, onSend }: EmailCardViewProps) {
         </div>
       ) : null}
 
-      <div className="sc-card__actions">
+      <Card.Actions>
         <button type="button" className="sc-btn sc-btn--primary" onClick={download}>
           {labels.emailDownload}
         </button>
@@ -136,7 +137,7 @@ export function EmailCardView({ spec, onSend }: EmailCardViewProps) {
             {state === "sending" ? labels.emailSending : state === "sent" ? labels.emailSent : labels.send}
           </button>
         ) : null}
-      </div>
-    </div>
+      </Card.Actions>
+    </Card.Root>
   );
 }

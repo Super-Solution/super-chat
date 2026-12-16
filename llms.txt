@@ -24,6 +24,8 @@ The packages depend only downward: core <- client / server / ui-core <- react <-
 - [Cards beside the chat](docs/guide/panel.md): opening a card in a side panel
 - [Selecting words](docs/guide/selection.md): Add to chat, Ask in side chat, and context clips
 - [Make the transcript yours](docs/guide/ui.md): language, Markdown slots, composer primitives and useComposer, ratings, citations
+- [Custom cards](docs/guide/custom-cards.md): defineCardKind + defineCardView, the Card.* primitives, a card's own expired state
+- [Skill: define a card](skills/define-card/SKILL.md): step-by-step instructions for a coding agent adding a custom card kind
 
 ## Packages
 

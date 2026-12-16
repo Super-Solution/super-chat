@@ -13,7 +13,8 @@ theming and the full component spec live in
 
 - `Thread.tsx` — the main chat surface: message list, composer, live streaming turn.
 - `cards/` — one renderer per built-in card kind (table, chart, funnel, diff, confirm, …), registered in `cards/index.ts` and validated against `@supersolutions/super-chat-core`'s `BUILTIN_CARDS` (`cards/registry-sync.test.ts` keeps the two in sync).
-- `renderer-registry.tsx` — the `CardRenderer` dispatch + provider for host-supplied renderer overrides.
+- `cards/Card.tsx` — the card primitives (`Card.Root`, `.Header`, `.Prompt`, `.Body`, `.Caption`, `.Actions`, `.Footnote`, `.Provenance`) every built-in renderer is drawn with; `cards/define-card-view.ts` — `defineCardView`, a custom kind and its view in one place ([guide](../../../docs/guide/custom-cards.md)).
+- `renderer-registry.tsx` — the `CardRenderer` dispatch + provider for host-supplied renderer overrides and `defineCardView` views (`cards`).
 - `panel.tsx` — the side panel: `ChatPanelProvider`, `ChatPanel`, `useChatPanel` and the line a panel card leaves in the thread ([guide](../../../docs/guide/panel.md)).
 - `labels.tsx`, `markdown-options.tsx`, `Suggestions.tsx`, `card-ref-targets.tsx` — the host's say: every word the kit writes (`LabelsProvider`, `zhTW`), the Markdown highlighter/maths/images slots (`MarkdownProvider`), starting prompts and the empty state, and the citation marker host ([guide](../../../docs/guide/ui.md)).
 - `entry-cards.ts`, `entry-agent.ts`, `entry-surfaces.ts`, `entry-labels.ts` — the subpaths `/cards`, `/agent`, `/surfaces`, `/labels`: take only the part you use. `pnpm check:size` budgets what a single import costs.

@@ -25,13 +25,14 @@ import { FormattedValue, useFormatOptions } from "./FormattedValue.js";
 import { StatusMark, ToneIcon, type StatusMarkKind } from "./icons.js";
 import { useLabels } from "../labels.js";
 import { useCardRefTarget } from "../card-ref-targets.js";
+import { Card } from "./Card.js";
 
 export function ComparisonCardView({ spec }: CardRendererProps<ComparisonCard>) {
   const labels = useLabels();
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <div className="sc-table-wrap" tabIndex={0}>
+    <Card.Root>
+      <Card.Header title={spec.title} />
+      <Card.Body className="sc-table-wrap" tabIndex={0}>
         <table className="sc-table sc-compare">
           <thead>
             <tr>
@@ -74,8 +75,8 @@ export function ComparisonCardView({ spec }: CardRendererProps<ComparisonCard>) 
             ))}
           </tbody>
         </table>
-      </div>
-    </div>
+      </Card.Body>
+    </Card.Root>
   );
 }
 
@@ -98,19 +99,21 @@ export function ChecklistCardView({ spec, partial }: CardRendererProps<Checklist
   const relevant = spec.items.filter((i) => i.status !== "na").length;
 
   return (
-    <div className="sc-card">
-      <div className="sc-card__head">
-        {spec.title ? <span className="sc-card__title">{spec.title}</span> : <span />}
-        {/* "2/3 done" on a list that will have nine items is a false count;
-            the tally waits for the whole list. */}
-        {partial ? null : (
-          <span className="sc-pill">
-            {done}/{relevant} done
-          </span>
-        )}
-      </div>
+    <Card.Root>
+      <Card.Header
+        title={spec.title}
+        titleAs="span"
+        // "2/3 done" on a list that will have nine items is a false count; the tally waits for the whole list.
+        aside={
+          partial ? null : (
+            <span className="sc-pill">
+              {done}/{relevant} done
+            </span>
+          )
+        }
+      />
       {groups.map((g, gi) => (
-        <div key={gi} className="sc-checkgroup">
+        <Card.Body key={gi} className="sc-checkgroup">
           {g.name ? <div className="sc-panel__label">{g.name}</div> : null}
           <ul className="sc-checklist">
             {g.items.map((item, i) => (
@@ -125,9 +128,9 @@ export function ChecklistCardView({ spec, partial }: CardRendererProps<Checklist
               </li>
             ))}
           </ul>
-        </div>
+        </Card.Body>
       ))}
-    </div>
+    </Card.Root>
   );
 }
 
@@ -135,17 +138,17 @@ export function CalloutCardView({ spec }: CardRendererProps<CalloutCard>) {
   // A note is plain prose and carries no mark; the other tones get a drawn
   // icon so the tone never rests on color alone.
   return (
-    <div className={`sc-card sc-callout sc-callout--${spec.tone}`} role={spec.tone === "danger" ? "alert" : undefined}>
+    <Card.Root className={`sc-callout sc-callout--${spec.tone}`} role={spec.tone === "danger" ? "alert" : undefined}>
       {spec.tone === "note" ? null : (
         <span className="sc-callout__icon">
           <ToneIcon kind={spec.tone} />
         </span>
       )}
-      <div>
+      <Card.Body>
         {spec.title ? <div className="sc-callout__title">{spec.title}</div> : null}
         <div className="sc-callout__body">{spec.body}</div>
-      </div>
-    </div>
+      </Card.Body>
+    </Card.Root>
   );
 }
 
@@ -201,9 +204,9 @@ export function CitationsCardView({ spec }: CardRendererProps<CitationsCard>) {
     return { ok: true, label };
   });
   return (
-    <div className="sc-card" data-card-id={spec.id}>
-      <div className="sc-card__title">{spec.title ?? labels.sources}</div>
-      <ol className="sc-cites" ref={list}>
+    <Card.Root data-card-id={spec.id}>
+      <Card.Header title={spec.title ?? labels.sources} />
+      <Card.Body as="ol" className="sc-cites" ref={list}>
         {spec.items.map((item, i) => (
           <li key={i} className="sc-cite" tabIndex={-1} data-cite={item.id ?? String(i + 1)} data-pointed={pointed === i ? "" : undefined}>
             <span className="sc-cite__n" aria-hidden>
@@ -234,8 +237,8 @@ export function CitationsCardView({ spec }: CardRendererProps<CitationsCard>) {
             </div>
           </li>
         ))}
-      </ol>
-    </div>
+      </Card.Body>
+    </Card.Root>
   );
 }
 
@@ -256,9 +259,9 @@ export function FunnelCardView({ spec }: CardRendererProps<FunnelCard>) {
   });
 
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <div className="sc-funnel">
+    <Card.Root>
+      <Card.Header title={spec.title} />
+      <Card.Body className="sc-funnel">
         {spec.stages.map((stage, i) => {
           const prev = i > 0 ? spec.stages[i - 1]! : null;
           // Two rates, because they answer different questions: conversion from
@@ -287,8 +290,8 @@ export function FunnelCardView({ spec }: CardRendererProps<FunnelCard>) {
             </div>
           );
         })}
-      </div>
-    </div>
+      </Card.Body>
+    </Card.Root>
   );
 }
 
@@ -301,15 +304,15 @@ export function GaugeCardView({ spec }: CardRendererProps<GaugeCard>) {
   const band = spec.bands?.find((b) => clamped >= b.from && clamped <= b.to);
 
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
+    <Card.Root>
+      <Card.Header title={spec.title} />
       {/* The reading stays in the text color: the band it falls in already
           says how good or bad it is, and a red headline number is an alarm the
           card can't take back. */}
-      <div className="sc-gauge">
+      <Card.Body className="sc-gauge">
         <div className="sc-gauge__value"><FormattedValue value={spec.value} format={spec.format ?? "number"} /></div>
         {band || spec.label ? <div className="sc-gauge__label">{spec.label ?? band?.label}</div> : null}
-      </div>
+      </Card.Body>
       <div className="sc-gauge__track" role="meter" aria-label={spec.title ?? spec.label ?? labels.gauge} aria-valuenow={clamped} aria-valuemin={min} aria-valuemax={max}>
         {(spec.bands ?? []).map((b, i) => (
           <div
@@ -334,7 +337,7 @@ export function GaugeCardView({ spec }: CardRendererProps<GaugeCard>) {
         ) : null}
         <span className="sc-muted sc-mono"><FormattedValue value={max} format={spec.format ?? "number"} /></span>
       </div>
-    </div>
+    </Card.Root>
   );
 }
 
@@ -361,13 +364,13 @@ function TreeBranch({ node, depth }: { node: TreeNode; depth: number }) {
 
 export function TreeCardView({ spec }: CardRendererProps<TreeCard>) {
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <ul className="sc-tree">
+    <Card.Root>
+      <Card.Header title={spec.title} />
+      <Card.Body as="ul" className="sc-tree">
         {spec.nodes.map((n, i) => (
           <TreeBranch key={i} node={n} depth={0} />
         ))}
-      </ul>
-    </div>
+      </Card.Body>
+    </Card.Root>
   );
 }

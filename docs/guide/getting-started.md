@@ -205,6 +205,9 @@ cards.register(defineCardKind({
 In development, `CardRendererProvider` warns once in the console for each registered kind that has no renderer, so
 a missing one shows up when the page mounts rather than when the model first sends that card.
 
+To keep the kind and its view in one place, draw the view with the `Card.*` primitives the built-ins use and pair the
+two with `defineCardView`: see [Custom cards](custom-cards.md).
+
 ### Run settings
 
 `AgentClient` takes the whole `RunConfig` of `runAgent` (the same fields reach the model whether a host calls the client or the loop directly), so a React host gets no less control than a server. Beyond the required `provider`, `model`, `contextBuilder`, `tools` and `toolResolution`:

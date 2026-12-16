@@ -19,7 +19,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { BUILTIN_CARDS, CardRegistry, SURFACE_CARD_KIND, type Card, type CardAction, type CardPlacement, type CardSpec, type ToolLoadingHint } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, SURFACE_CARD_KIND, type Card, type CardAction, type CardKindDefinition, type CardPlacement, type CardSpec, type ToolLoadingHint } from "@supersolutions/super-chat-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { PanelCardLine, useOptionalChatPanel } from "./panel.js";
 
@@ -74,7 +74,33 @@ export function useInteractiveKinds(): (kind: string | undefined) => boolean {
 
 export type CardRendererMap = Record<string, ComponentType<CardRendererProps<never>>>;
 
+/**
+ * What a view's own expired state is drawn with. The card's payload was trimmed out of saved history, so `card.spec`
+ * holds only its `kind`; `card.action`, the user's answer, survives, so an answered card can still say what was chosen.
+ */
+export type CardExpiredProps = {
+  card: Card;
+  kind: string;
+  placement?: CardPlacement;
+};
+
+/**
+ * A card kind and the view that draws it, made by `defineCardView`. Hand it to `CardRendererProvider`'s `cards`, and
+ * its `definition` to the client's `CardRegistry`, and the kind is complete: validated, rendered and, if the view
+ * asks for it, drawn expired its own way.
+ */
+export type CardView = {
+  readonly kind: string;
+  /** The kind's definition, schema types enforced (it has been through `defineCardKind`). */
+  readonly definition: CardKindDefinition;
+  /** The view. Typed for any spec here, so views of different kinds sit in one list; `defineCardView` checked it against its own. */
+  readonly Renderer: ComponentType<CardRendererProps<never>>;
+  /** Draws the card once it expired from saved history, in place of the kit's generic line. */
+  readonly Expired?: ComponentType<CardExpiredProps>;
+};
+
 const RendererContext = /* @__PURE__ */ createContext<CardRendererMap>({});
+const ExpiredContext = /* @__PURE__ */ createContext<Record<string, ComponentType<CardExpiredProps>>>({});
 
 // Bundlers replace `process.env.NODE_ENV`; unbundled in a browser there is no `process`, and that counts as production.
 declare const process: { env: { NODE_ENV?: string } };
@@ -132,26 +158,66 @@ function useUnrenderedKindsWarning(renderers: CardRendererMap, registry: CardReg
 
 const NestedProviderContext = /* @__PURE__ */ createContext<{ current: number } | null>(null);
 
+const NO_RENDERERS: CardRendererMap = {};
+const NO_VIEWS: readonly CardView[] = [];
+
+/** The same array back while its items are the same, so `cards={[quoteView]}` written inline does not rebuild the registry on every render. */
+function useSameItems<T>(items: readonly T[]): readonly T[] {
+  const last = useRef(items);
+  if (last.current !== items && (last.current.length !== items.length || items.some((item, i) => item !== last.current[i]))) {
+    last.current = items;
+  }
+  return last.current;
+}
+
 export function CardRendererProvider({
-  renderers,
+  renderers = NO_RENDERERS,
+  cards: cardsProp = NO_VIEWS,
   registry,
   children,
 }: {
-  renderers: CardRendererMap;
+  /** Renderers by kind, such as `BUILTIN_RENDERERS`. Added to the ones a provider above supplies. */
+  renderers?: CardRendererMap;
+  /**
+   * Custom kinds made with `defineCardView`: each adds its renderer, its expired view if it has one, and its
+   * definition to the registry this provider's cards are checked against (so an interactive custom kind is treated
+   * as one). A view here wins over a renderer of the same kind in `renderers`.
+   */
+  cards?: readonly CardView[];
   /** The registry these kinds were registered in. Defaults to the client's. */
   registry?: CardRegistry;
   children: ReactNode;
 }) {
+  const cards = useSameItems(cardsProp);
   const inherited = useContext(RendererContext);
+  const inheritedExpired = useContext(ExpiredContext);
   const inheritedRegistry = useCardRegistry();
-  const value = useMemo(() => ({ ...inherited, ...renderers }), [inherited, renderers]);
-  const marker = useUnrenderedKindsWarning(value, registry ?? inheritedRegistry, useContext(NestedProviderContext));
+  const value = useMemo(() => {
+    const out: CardRendererMap = { ...inherited, ...renderers };
+    for (const view of cards) out[view.kind] = view.Renderer;
+    return out;
+  }, [inherited, renderers, cards]);
+  const expired = useMemo(() => {
+    if (!cards.some((v) => v.Expired)) return inheritedExpired;
+    const out = { ...inheritedExpired };
+    for (const view of cards) if (view.Expired) out[view.kind] = view.Expired;
+    return out;
+  }, [inheritedExpired, cards]);
+  // The views' kinds join the registry in force, unless a host registered them there already.
+  const base = registry ?? inheritedRegistry;
+  const effectiveRegistry = useMemo(() => {
+    const missing = cards.filter((v) => base.get(v.kind) !== v.definition);
+    return missing.length ? new CardRegistry([...base.list(), ...missing.map((v) => v.definition)]) : base;
+  }, [base, cards]);
+  const marker = useUnrenderedKindsWarning(value, effectiveRegistry, useContext(NestedProviderContext));
   const tree = (
     <NestedProviderContext.Provider value={marker}>
-      <RendererContext.Provider value={value}>{children}</RendererContext.Provider>
+      <RendererContext.Provider value={value}>
+        <ExpiredContext.Provider value={expired}>{children}</ExpiredContext.Provider>
+      </RendererContext.Provider>
     </NestedProviderContext.Provider>
   );
-  return registry ? <CardRegistryContext.Provider value={registry}>{tree}</CardRegistryContext.Provider> : tree;
+  return effectiveRegistry !== inheritedRegistry ? <CardRegistryContext.Provider value={effectiveRegistry}>{tree}</CardRegistryContext.Provider> : tree;
 }
 
 export function useCardRenderers(): CardRendererMap {
@@ -310,6 +376,7 @@ export function CardRenderer({
   placement?: CardPlacement;
 }) {
   const renderers = useCardRenderers();
+  const expiredViews = useContext(ExpiredContext);
   const isInteractive = useInteractiveKinds();
   const panel = useOptionalChatPanel();
   const kind = (card.spec as { kind?: string }).kind ?? "unknown";
@@ -323,6 +390,15 @@ export function CardRenderer({
   }
 
   if (card.expired) {
+    // A view that draws its own expired state gets the card as it survived: its kind and the user's answer.
+    const Expired = Object.hasOwn(expiredViews, kind) ? expiredViews[kind] : undefined;
+    if (Expired) {
+      return (
+        <CardBoundary kind={kind} spec={card.spec}>
+          <Expired card={card} kind={kind} placement={placement} />
+        </CardBoundary>
+      );
+    }
     // Large card payloads are trimmed out of persisted history. Say so — an
     // empty shell reads as a broken app.
     return (

@@ -13,6 +13,7 @@ import { useState } from "react";
 import type { EditReviewCard } from "@supersolutions/super-chat-core";
 import type { CardRendererProps } from "../renderer-registry.js";
 import { useLabels } from "../labels.js";
+import { Card } from "./Card.js";
 
 export function EditReviewCardView({ spec, card, respond, answered }: CardRendererProps<EditReviewCard>) {
   const labels = useLabels();
@@ -49,20 +50,24 @@ export function EditReviewCardView({ spec, card, respond, answered }: CardRender
   const reject = () => answer([]);
 
   return (
-    <div className="sc-card sc-card--interactive sc-editreview" data-waiting={done ? undefined : ""}>
-      <div className="sc-card__head">
-        <div className="sc-card__title">
-          {spec.title}
-          <span className="sc-editreview__rev sc-mono"> v{spec.revision}</span>
-        </div>
-        <span className="sc-pill">
-          {shown.size}/{spec.hunks.length} {done ? "applied" : "selected"}
-        </span>
-      </div>
+    <Card.Root interactive waiting={!done} className="sc-editreview">
+      <Card.Header
+        title={
+          <>
+            {spec.title}
+            <span className="sc-editreview__rev sc-mono"> v{spec.revision}</span>
+          </>
+        }
+        aside={
+          <span className="sc-pill">
+            {shown.size}/{spec.hunks.length} {done ? "applied" : "selected"}
+          </span>
+        }
+      />
 
-      {spec.summary ? <p className="sc-card__prompt">{spec.summary}</p> : null}
+      {spec.summary ? <Card.Prompt>{spec.summary}</Card.Prompt> : null}
 
-      <ul className="sc-hunks">
+      <Card.Body as="ul" className="sc-hunks">
         {spec.hunks.map((hunk) => {
           const on = shown.has(hunk.index);
           return (
@@ -101,9 +106,9 @@ export function EditReviewCardView({ spec, card, respond, answered }: CardRender
             </li>
           );
         })}
-      </ul>
+      </Card.Body>
 
-      <div className="sc-card__actions">
+      <Card.Actions>
         <button type="button" className="sc-btn sc-btn--primary" disabled={done || accepted.size === 0} onClick={apply}>
           {accepted.size === spec.hunks.length
             ? spec.hunks.length === 1
@@ -114,7 +119,7 @@ export function EditReviewCardView({ spec, card, respond, answered }: CardRender
         <button type="button" className="sc-btn" disabled={done} onClick={reject}>
           {labels.rejectAll}
         </button>
-      </div>
-    </div>
+      </Card.Actions>
+    </Card.Root>
   );
 }
