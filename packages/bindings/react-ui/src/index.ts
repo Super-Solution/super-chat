@@ -166,6 +166,7 @@ export {
   type MemoryManagerState,
   type UseMemoryManagerOptions,
 } from "./memory.js";
+export { TemporaryChatToggle, TemporaryChatNotice } from "./temporary.js";
 export { ToastProvider, ConnectionBanner, useToast, type Toast } from "./Toast.js";
 export { CardRefProvider, ProseHtml, useCardRefHost } from "./card-refs.js";
 export { builtinCardRefHost, chainCardRefHosts, useCardRefTarget, type CardRefHandler } from "./card-ref-targets.js";

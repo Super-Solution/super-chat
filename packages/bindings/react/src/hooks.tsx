@@ -421,6 +421,18 @@ export function useAttachments(): {
 }
 
 /**
+ * Temporary chat: whether the current thread is one, and the switch. Turning it on or off in a
+ * thread that has messages starts a new thread in the new mode (`AgentClient.setTemporary`).
+ * `persisted` says whether temporary chats are saved anyway, for the words beside the switch.
+ */
+export function useTemporaryChat(): { temporary: boolean; persisted: boolean; setTemporary: (on: boolean) => void } {
+  const client = useAgentClient();
+  const temporary = useAgentState((s) => s.temporary);
+  const persisted = Boolean(client.getConfig().temporaryChat?.persist);
+  return useMemo(() => ({ temporary, persisted, setTemporary: (on: boolean) => client.setTemporary(on) }), [client, temporary, persisted]);
+}
+
+/**
  * Stored threads, for a thread picker.
  *
  * Refreshes whenever the ACTIVE thread id changes (open/new/switch) and after

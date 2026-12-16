@@ -17,6 +17,7 @@ export {
   useTools,
   useJobs,
   useThreadList,
+  useTemporaryChat,
   useAttachments,
   useBranches,
   useAppState,

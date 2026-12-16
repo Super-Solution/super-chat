@@ -75,6 +75,22 @@ export type MemoryStore = {
 };
 
 /**
+ * The `vars` key that marks a turn as part of a temporary chat. `AgentClient` sets it while its
+ * thread is temporary; a runner on a server receives it in `vars` like any other. Every memory
+ * piece reads it: the source injects nothing, `remember` refuses, recall finds nothing, and a
+ * memory extractor proposes nothing.
+ */
+export const TEMPORARY_CHAT_VAR = "superchat.temporary";
+
+/** Whether these `vars` belong to a temporary chat (see `TEMPORARY_CHAT_VAR`). */
+export function isTemporaryChat(vars: Record<string, unknown> | undefined | null): boolean {
+  return vars?.[TEMPORARY_CHAT_VAR] === true;
+}
+
+/** What the `remember` tool says in a temporary chat. */
+const TEMPORARY_REFUSAL = "This is a temporary chat: memory is off, so nothing was saved or forgotten. Tell the user if they asked you to remember something.";
+
+/**
  * Total facts a store keeps before it starts evicting. Distinct from
  * `MemorySourceOptions.maxEntries` (below), which caps how many of the
  * stored facts are injected into a single turn's context — this cap bounds
@@ -352,6 +368,8 @@ export function createMemorySource(store: MemoryStore, opts: MemorySourceOptions
   return {
     id,
     async run(input) {
+      // A temporary chat reads no memory (and costs no store call).
+      if (isTemporaryChat(input.vars)) return {};
       const listed = await store.list(input.vars);
       const ranked = opts.rank ? await opts.rank(listed, input) : listed;
       const entries = ranked.slice(0, opts.maxEntries ?? 50);
@@ -448,6 +466,7 @@ export function createRememberTool(store: MemoryStore, opts: RememberToolOptions
     async execute(input, ctx) {
       const { key, value } = (input ?? {}) as { key?: unknown; value?: unknown };
       const invalid = (error: string) => ({ output: { ok: false, error }, failure: "invalid-input" as const });
+      if (isTemporaryChat(ctx.vars)) return { output: { ok: false, temporary: true, error: TEMPORARY_REFUSAL }, failure: "denied" as const };
       if (typeof key !== "string" || !key.trim()) return invalid("`key` is required.");
       if (key.length > maxKey) return invalid(`\`key\` is too long (${key.length} characters, at most ${maxKey}). Use a short slug.`);
       const allowed = keyAllowed(key);
@@ -521,6 +540,7 @@ export function createRecallTool(store: MemoryStore, opts: RecallToolOptions = {
     },
     async execute(input, ctx) {
       const { about, key } = (input ?? {}) as { about?: unknown; key?: unknown };
+      if (isTemporaryChat(ctx.vars)) return { memories: [], temporary: true };
       const listed = await store.list(ctx.vars);
       let entries: readonly MemoryEntry[] = listed;
       if (typeof key === "string" && key) entries = listed.filter((e) => e.key === key);

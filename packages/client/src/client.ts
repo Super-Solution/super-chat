@@ -58,6 +58,7 @@ import {
   UI_ACTION_METADATA_KEY,
   type UiActionRecord,
   SurfaceLedger,
+  TEMPORARY_CHAT_VAR,
   authorizeSurfaceTool,
   evaluateSurfaceCondition,
   foldSurfaces,
@@ -139,6 +140,11 @@ export type ThreadState = {
   surfaces: Record<string, SurfaceSpec>;
   /** What became of the last action pressed on each surface. */
   surfaceActivity: Record<string, SurfaceActivity>;
+  /**
+   * A temporary chat: memory is neither read nor written (`TEMPORARY_CHAT_VAR` rides in `vars`),
+   * the memory tools are hidden, and the thread is not saved unless `temporaryChat.persist`.
+   */
+  temporary: boolean;
 };
 
 /** What a finished turn cost, attached to the committed message. */
@@ -170,6 +176,11 @@ export type TurnContext = {
    * running in the second, and the signal alone cannot tell them apart.
    */
   readonly stopRequested: boolean;
+  /**
+   * The turn belongs to a temporary chat. `config.vars` also carries `TEMPORARY_CHAT_VAR`; a runner
+   * on a server passes that on so the server's memory stays out of it too.
+   */
+  readonly temporary: boolean;
 };
 
 /**
@@ -239,7 +250,27 @@ export type AgentClientConfig = {
   cards?: CardRegistry;
   /** The surface catalogue in use, so the renderer validates against what the tools accept. */
   surfaceCatalogue?: SurfaceCatalogue;
+  /** Start in a temporary chat. Default false. */
+  temporary?: boolean;
+  /** How temporary chats behave. See `setTemporary`. */
+  temporaryChat?: TemporaryChatOptions;
 };
+
+export type TemporaryChatOptions = {
+  /**
+   * Save temporary chats to the `threadStore` anyway, marked `meta.temporary`, so a history list
+   * can leave them out or label them. Default false: a temporary chat is never saved.
+   */
+  persist?: boolean;
+  /**
+   * Tools left out of a temporary chat's turns, on top of `toolResolution.deny`. Default
+   * `["remember", "recallMemory"]`, the memory tools' default names; the tools refuse on their own
+   * as well, so a renamed one still saves nothing.
+   */
+  hideTools?: readonly string[];
+};
+
+const DEFAULT_TEMPORARY_HIDDEN_TOOLS: readonly string[] = ["remember", "recallMemory"];
 
 /** How long local edits gather before they are written into the thread and saved. */
 const SURFACE_SAVE_DELAY_MS = 300;
@@ -295,7 +326,42 @@ export class AgentClient {
       status: "idle",
       surfaces: foldSurfaces(messages),
       surfaceActivity: {},
+      temporary: config.temporary ?? false,
     });
+  }
+
+  /** The `vars` a turn runs with: the host's, plus the temporary-chat mark while it applies. */
+  private runVars(): Record<string, unknown> | undefined {
+    if (!this.store.get().temporary) return this.config.vars;
+    return { ...this.config.vars, [TEMPORARY_CHAT_VAR]: true };
+  }
+
+  /** The tool resolution a turn runs with: memory tools hidden in a temporary chat. */
+  private runToolResolution(): ToolResolution {
+    const base = this.config.toolResolution;
+    if (!this.store.get().temporary) return base;
+    const hidden = this.config.temporaryChat?.hideTools ?? DEFAULT_TEMPORARY_HIDDEN_TOOLS;
+    return hidden.length ? { ...base, deny: [...(base.deny ?? []), ...hidden] } : base;
+  }
+
+  /** Whether the current thread is a temporary chat. */
+  get temporary(): boolean {
+    return this.store.get().temporary;
+  }
+
+  /**
+   * Turn temporary chat on or off. An empty thread changes mode in place; a thread with messages
+   * is left as it is and a new, empty one starts in the new mode (as a chat cannot be half
+   * remembered). A running turn is stopped first, as `newThread` does.
+   */
+  setTemporary(on: boolean): void {
+    const s = this.store.get();
+    if (s.temporary === on) return;
+    if (s.tree.length || this.isRunning) {
+      this.newThread({ temporary: on });
+      return;
+    }
+    this.store.set((prev) => ({ ...prev, temporary: on }));
   }
 
   /**
@@ -495,6 +561,7 @@ export class AgentClient {
     const turn: TurnContext = {
       threadId: before.id,
       kind,
+      temporary: before.temporary,
       get stopRequested() {
         return stop.requested;
       },
@@ -515,10 +582,10 @@ export class AgentClient {
       model: this.config.model,
       contextBuilder: this.config.contextBuilder,
       tools: this.config.tools,
-      toolResolution: this.config.toolResolution,
+      toolResolution: this.runToolResolution(),
       mode,
       maxSteps: this.config.maxSteps,
-      vars: this.config.vars,
+      vars: this.runVars(),
       temperature: this.config.temperature,
       maxOutputTokens: this.config.maxOutputTokens,
       reasoning: this.config.reasoning,
@@ -724,6 +791,8 @@ export class AgentClient {
     const store = this.config.threadStore;
     if (!store) return;
     const s = this.store.get();
+    // A temporary chat stays out of the history unless the host asked to keep it.
+    if (s.temporary && !this.config.temporaryChat?.persist) return;
     if (this.threadMeta && this.threadMeta.id !== s.id) this.threadMeta = undefined;
     void (async () => {
       // A client hydrated via config (threadId/initialMessages) has no meta in
@@ -731,6 +800,7 @@ export class AgentClient {
       const prior = this.threadMeta ?? (await store.load(s.id))?.meta;
       // The TREE persists — abandoned branches included — plus the active head.
       const snapshot = threadSnapshot(s.id, s.tree, prior, s.headId);
+      if (s.temporary) snapshot.meta.temporary = true;
       this.threadMeta = snapshot.meta;
       await store.save(snapshot);
     })().catch(() => {
@@ -767,12 +837,16 @@ export class AgentClient {
       error: undefined,
       stopping: false,
       surfaceActivity: {},
+      temporary: stored.meta.temporary === true,
     }));
     return true;
   }
 
-  /** Start a fresh thread under a new id (`clear()` keeps the id; this doesn't). */
-  newThread(): void {
+  /**
+   * Start a fresh thread under a new id (`clear()` keeps the id; this doesn't). `temporary` picks
+   * the new thread's mode; without it the mode carries over.
+   */
+  newThread(opts: { temporary?: boolean } = {}): void {
     this.saveSurfacesNow();
     this.generation += 1;
     this.halt(false);
@@ -792,6 +866,7 @@ export class AgentClient {
       stopping: false,
       surfaces: {},
       surfaceActivity: {},
+      temporary: opts.temporary ?? s.temporary,
     }));
   }
 
@@ -1156,7 +1231,7 @@ export class AgentClient {
         componentId: component.id,
         provider: this.config.provider.id,
         model: this.config.model,
-        vars: this.config.vars,
+        vars: this.runVars(),
         signal: this.controller.signal,
         toolTimeoutMs: this.config.toolTimeoutMs,
         meter: this.config.meter,

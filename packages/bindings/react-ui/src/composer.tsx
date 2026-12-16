@@ -39,6 +39,7 @@ import {
 import { formatBytes, useLabels, type Labels } from "./labels.js";
 import { ComposerContext, useComposerContext } from "./composer-context.js";
 import { ComposerRichInput } from "./rich-input.js";
+import { TemporaryChatToggle } from "./temporary.js";
 
 export { useComposerContext };
 
@@ -770,12 +771,14 @@ export type ComposerProps = {
   accept?: string;
   /** Refuse a file larger than this many bytes, with a message. Omit for no limit: the kit does not guess. */
   maxFileBytes?: number;
+  /** Show the temporary-chat switch (`TemporaryChatToggle`) in the bar. Default false. */
+  temporaryChat?: boolean;
 };
 
-function DefaultComposer({ placeholder, maxInputTokens, models, model, onModelChange, toolToggles, onAttachFile, accept, maxFileBytes }: ComposerProps) {
+function DefaultComposer({ placeholder, maxInputTokens, models, model, onModelChange, toolToggles, onAttachFile, accept, maxFileBytes, temporaryChat }: ComposerProps) {
   // Accessories move the controls onto their own row. Without them the
   // composer stays a single line, which is the whole point of the default.
-  const stacked = Boolean(models?.length || toolToggles?.length);
+  const stacked = Boolean(models?.length || toolToggles?.length || temporaryChat);
   const controls = (
     <>
       <ComposerAttachButton />
@@ -802,6 +805,7 @@ function DefaultComposer({ placeholder, maxInputTokens, models, model, onModelCh
         <div className="sc-composer__bar">
           <ComposerModelPicker models={models} model={model} onModelChange={onModelChange} />
           <ComposerToggles toggles={toolToggles} />
+          {temporaryChat ? <TemporaryChatToggle /> : null}
           <span className="sc-composer__spacer" />
           {controls}
         </div>
