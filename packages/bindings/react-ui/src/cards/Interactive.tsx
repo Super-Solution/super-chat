@@ -15,6 +15,7 @@ import type { CardRendererProps } from "../renderer-registry.js";
 import { formatValue, toneClass } from "@supersolutions/super-chat-ui-core";
 import { FormattedValue } from "./FormattedValue.js";
 import { useLabels } from "../labels.js";
+import { Card } from "./Card.js";
 
 export function ChoiceCardView({ spec, card, respond, answered }: CardRendererProps<ChoiceCard>) {
   const labels = useLabels();
@@ -37,11 +38,11 @@ export function ChoiceCardView({ spec, card, respond, answered }: CardRendererPr
   };
 
   return (
-    <div className="sc-card sc-card--interactive" data-waiting={done ? undefined : ""}>
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      {spec.prompt ? <p className="sc-card__prompt">{spec.prompt}</p> : null}
+    <Card.Root interactive waiting={!done}>
+      <Card.Header title={spec.title} />
+      {spec.prompt ? <Card.Prompt>{spec.prompt}</Card.Prompt> : null}
 
-      <div className="sc-choices" role={spec.multiple ? "group" : "radiogroup"}>
+      <Card.Body className="sc-choices" role={spec.multiple ? "group" : "radiogroup"}>
         {spec.options.map((opt) => {
           const isSelected = (recorded ?? submitted ?? selected).includes(opt.id);
           return (
@@ -78,10 +79,10 @@ export function ChoiceCardView({ spec, card, respond, answered }: CardRendererPr
             </button>
           );
         })}
-      </div>
+      </Card.Body>
 
       {spec.multiple && !done ? (
-        <div className="sc-card__actions">
+        <Card.Actions>
           <button type="button" className="sc-btn sc-btn--primary" disabled={!selected.length} onClick={() => submit(selected)}>
             {labels.confirmSelection(selected.length)}
           </button>
@@ -95,15 +96,15 @@ export function ChoiceCardView({ spec, card, respond, answered }: CardRendererPr
           >
             {labels.skip}
           </button>
-        </div>
+        </Card.Actions>
       ) : null}
 
       {done ? (
-        <div className="sc-muted sc-card__footnote">
+        <Card.Footnote>
           {card.action?.type === "cancel" || card.action?.type === "dismiss" ? labels.skipped : labels.answered}
-        </div>
+        </Card.Footnote>
       ) : null}
-    </div>
+    </Card.Root>
   );
 }
 
@@ -135,9 +136,10 @@ export function FormCardView({ spec, card, respond, answered }: CardRendererProp
   const set = (name: string, value: unknown) => setValues((v) => ({ ...v, [name]: value }));
 
   return (
-    <form
-      className="sc-card sc-card--interactive"
-      data-waiting={done ? undefined : ""}
+    <Card.Root
+      as="form"
+      interactive
+      waiting={!done}
       onSubmit={(e) => {
         e.preventDefault();
         if (done || missing.length) return;
@@ -149,10 +151,10 @@ export function FormCardView({ spec, card, respond, answered }: CardRendererProp
         respond?.({ cardId: card.id, callId: card.callId, kind: "form", type: "submit", value: coerced });
       }}
     >
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      {spec.description ? <p className="sc-card__prompt">{spec.description}</p> : null}
+      <Card.Header title={spec.title} />
+      {spec.description ? <Card.Prompt>{spec.description}</Card.Prompt> : null}
 
-      <div className="sc-form">
+      <Card.Body className="sc-form">
         {spec.fields.map((f) => (
           <label key={f.name} className="sc-field">
             <span className="sc-field__label">
@@ -196,10 +198,10 @@ export function FormCardView({ spec, card, respond, answered }: CardRendererProp
             )}
           </label>
         ))}
-      </div>
+      </Card.Body>
 
       {!done ? (
-        <div className="sc-card__actions">
+        <Card.Actions>
           <button type="submit" className="sc-btn sc-btn--primary" disabled={missing.length > 0}>
             {spec.submitLabel ?? labels.submit}
           </button>
@@ -214,11 +216,11 @@ export function FormCardView({ spec, card, respond, answered }: CardRendererProp
             Cancel
           </button>
           {missing.length ? <span className="sc-muted">{missing.length} required field(s) left.</span> : null}
-        </div>
+        </Card.Actions>
       ) : (
-        <div className="sc-muted sc-card__footnote">{card.action?.type === "cancel" ? "Cancelled." : "Submitted."}</div>
+        <Card.Footnote>{card.action?.type === "cancel" ? "Cancelled." : "Submitted."}</Card.Footnote>
       )}
-    </form>
+    </Card.Root>
   );
 }
 
@@ -238,41 +240,39 @@ export function ConfirmCardView({ spec, card, respond, answered }: CardRendererP
   };
 
   return (
-    <div className={`sc-card sc-card--interactive sc-confirm${spec.danger ? " sc-card--danger" : ""}`} data-waiting={done ? undefined : ""}>
+    <Card.Root interactive waiting={!done} danger={spec.danger} className="sc-confirm">
       {/* What will happen first, then the one question the buttons answer. */}
       {spec.description ? <p className="sc-confirm__what">{spec.description}</p> : null}
 
       {spec.summary?.length ? (
-        <dl className="sc-kv sc-confirm__details">
+        <Card.Body as="dl" className="sc-kv sc-confirm__details">
           {spec.summary.map((row, i) => (
             <div key={i} className="sc-kv__row">
               <dt>{row.label}</dt>
               <dd className={`${row.mono ? "sc-mono" : ""}${toneClass(row.tone)}`}>{formatValue(row.value)}</dd>
             </div>
           ))}
-        </dl>
+        </Card.Body>
       ) : null}
 
       <p className="sc-confirm__question">{spec.title}</p>
 
       {!done ? (
-        <div className="sc-card__actions">
+        <Card.Actions>
           <button type="button" className={`sc-btn ${spec.danger ? "sc-btn--danger" : "sc-btn--primary"}`} onClick={() => decide("confirm")}>
             {spec.confirmLabel ?? labels.confirm}
           </button>
           <button type="button" className="sc-btn sc-btn--ghost" onClick={() => decide("cancel")}>
             {spec.cancelLabel ?? labels.cancel}
           </button>
-        </div>
+        </Card.Actions>
       ) : (
-        <div
-          className={`sc-card__footnote ${decision === "confirm" ? "sc-tone--positive" : decision === "cancel" ? "sc-tone--warning" : "sc-muted"}`}
-        >
+        <Card.Footnote tone={decision === "confirm" ? "positive" : decision === "cancel" ? "warning" : undefined}>
           {/* No recorded decision means we genuinely do not know — say so rather
               than asserting one of the two outcomes. */}
           {decision === "confirm" ? labels.confirmed : decision === "cancel" ? labels.declined : labels.answered}
-        </div>
+        </Card.Footnote>
       )}
-    </div>
+    </Card.Root>
   );
 }

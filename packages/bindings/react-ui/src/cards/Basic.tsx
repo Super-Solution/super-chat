@@ -29,6 +29,7 @@ import {
   toneClass,
 } from "@supersolutions/super-chat-ui-core";
 import { CardActions } from "./CardActions.js";
+import { Card } from "./Card.js";
 import { FormattedDelta, FormattedValue } from "./FormattedValue.js";
 import { Chevron, StatusMark } from "./icons.js";
 import { useLabels } from "../labels.js";
@@ -106,9 +107,9 @@ export function TableCardView({ spec, partial }: CardRendererProps<TableCard>) {
   };
 
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <div className="sc-table-wrap" tabIndex={0}>
+    <Card.Root>
+      <Card.Header title={spec.title} />
+      <Card.Body className="sc-table-wrap" tabIndex={0}>
         <table className="sc-table">
           <thead>
             <tr>
@@ -152,25 +153,25 @@ export function TableCardView({ spec, partial }: CardRendererProps<TableCard>) {
             )}
           </tbody>
         </table>
-      </div>
+      </Card.Body>
       {truncated ? (
         <button type="button" className="sc-btn sc-btn--ghost sc-btn--sm sc-table__more" onClick={() => setShowAll((v) => !v)}>
           {showAll ? labels.showLess : labels.showAll(rows.length)}
         </button>
       ) : null}
-      {spec.caption ? <div className="sc-muted sc-card__caption">{spec.caption}</div> : null}
+      {spec.caption ? <Card.Caption>{spec.caption}</Card.Caption> : null}
       {partial ? null : (
         <CardActions getText={() => cardTableToTsv(spec.columns, rows)} filename="table.tsv" mimeType="text/tab-separated-values" />
       )}
-    </div>
+    </Card.Root>
   );
 }
 
 export function StatsCardView({ spec }: CardRendererProps<StatsCard>) {
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <div className="sc-stats">
+    <Card.Root>
+      <Card.Header title={spec.title} />
+      <Card.Body className="sc-stats">
         {spec.items.map((item, i) => (
           <div key={i} className="sc-stat">
             <div className="sc-stat__label">{item.label}</div>
@@ -183,32 +184,32 @@ export function StatsCardView({ spec }: CardRendererProps<StatsCard>) {
             {item.hint ? <div className="sc-muted sc-stat__hint">{item.hint}</div> : null}
           </div>
         ))}
-      </div>
-    </div>
+      </Card.Body>
+    </Card.Root>
   );
 }
 
 export function KeyValueCardView({ spec }: CardRendererProps<KeyValueCard>) {
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <dl className="sc-kv">
+    <Card.Root>
+      <Card.Header title={spec.title} />
+      <Card.Body as="dl" className="sc-kv">
         {spec.items.map((item, i) => (
           <div key={i} className="sc-kv__row">
             <dt>{item.label}</dt>
             <dd className={`${item.mono ? "sc-mono" : ""}${toneClass(item.tone)}`}><FormattedValue value={item.value} format={item.format} /></dd>
           </div>
         ))}
-      </dl>
-    </div>
+      </Card.Body>
+    </Card.Root>
   );
 }
 
 export function TimelineCardView({ spec }: CardRendererProps<TimelineCard>) {
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <ol className="sc-timeline">
+    <Card.Root>
+      <Card.Header title={spec.title} />
+      <Card.Body as="ol" className="sc-timeline">
         {spec.events.map((e, i) => (
           <li key={i} className={`sc-timeline__item${toneClass(e.tone)}`}>
             <span className="sc-timeline__dot" aria-hidden />
@@ -219,8 +220,8 @@ export function TimelineCardView({ spec }: CardRendererProps<TimelineCard>) {
             </div>
           </li>
         ))}
-      </ol>
-    </div>
+      </Card.Body>
+    </Card.Root>
   );
 }
 
@@ -230,8 +231,8 @@ export function ProgressCardView({ spec }: CardRendererProps<ProgressCard>) {
   const fraction = spec.fraction ?? (spec.steps.length ? done / spec.steps.length : 0);
 
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
+    <Card.Root>
+      <Card.Header title={spec.title} />
       <div
         className="sc-progress"
         role="progressbar"
@@ -242,7 +243,7 @@ export function ProgressCardView({ spec }: CardRendererProps<ProgressCard>) {
       >
         <div className="sc-progress__bar" style={{ width: `${Math.min(100, fraction * 100)}%` }} />
       </div>
-      <ul className="sc-steps">
+      <Card.Body as="ul" className="sc-steps">
         {spec.steps.map((s, i) => (
           <li key={i} className={`sc-step sc-step--${s.status}`}>
             <span className="sc-step__icon">
@@ -252,8 +253,8 @@ export function ProgressCardView({ spec }: CardRendererProps<ProgressCard>) {
             {s.detail ? <span className="sc-muted sc-step__detail">{s.detail}</span> : null}
           </li>
         ))}
-      </ul>
-    </div>
+      </Card.Body>
+    </Card.Root>
   );
 }
 
@@ -317,12 +318,12 @@ function MediaItemView({ item }: { item: MediaItem }) {
 
 export function MediaCardView({ spec }: CardRendererProps<MediaCard>) {
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <div className={spec.layout === "single" ? "sc-media sc-media--single" : "sc-media"}>
+    <Card.Root>
+      <Card.Header title={spec.title} />
+      <Card.Body className={spec.layout === "single" ? "sc-media sc-media--single" : "sc-media"}>
         {spec.items.map((item, i) => <MediaItemView key={`${item.url}:${i}`} item={item} />)}
-      </div>
-    </div>
+      </Card.Body>
+    </Card.Root>
   );
 }
 
@@ -336,11 +337,11 @@ export function MarkdownCardView({ spec, partial }: CardRendererProps<MarkdownCa
     [spec.body, partial, stream, options],
   );
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <ProseHtml className="sc-prose" html={html} />
+    <Card.Root>
+      <Card.Header title={spec.title} />
+      <ProseHtml className="sc-card__body sc-prose" html={html} />
       {partial ? null : <CardActions getText={() => spec.body} filename="note.md" mimeType="text/markdown" />}
-    </div>
+    </Card.Root>
   );
 }
 
@@ -390,9 +391,9 @@ export function DiffCardView({ spec }: CardRendererProps<DiffCard>) {
   const rows = useMemo(() => diffLines(spec.before.split("\n"), spec.after.split("\n")), [spec.before, spec.after]);
 
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <div className="sc-diff">
+    <Card.Root>
+      <Card.Header title={spec.title} />
+      <Card.Body className="sc-diff">
         {rows.map((row, i) => (
           <div key={i} className={`sc-diff__line sc-diff__line--${row.kind}`}>
             <span className="sc-diff__sign" aria-hidden>
@@ -401,8 +402,8 @@ export function DiffCardView({ spec }: CardRendererProps<DiffCard>) {
             <span>{row.text || " "}</span>
           </div>
         ))}
-      </div>
-    </div>
+      </Card.Body>
+    </Card.Root>
   );
 }
 

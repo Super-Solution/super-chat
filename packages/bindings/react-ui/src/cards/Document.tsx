@@ -24,6 +24,7 @@ import type { CardRendererProps } from "../renderer-registry.js";
 import { useDocumentQuotes } from "../quotes.js";
 import { useLabels } from "../labels.js";
 import { CardActions } from "./CardActions.js";
+import { Card } from "./Card.js";
 
 /**
  * A span of a document the user pointed at, resolved back to source offsets.
@@ -183,7 +184,7 @@ export function DocumentCardView({ spec, onQuote: onQuoteProp }: DocumentCardVie
         </button>
       </div>
 
-      <div
+      <Card.Body
         ref={bodyRef}
         className="sc-doc__body sc-prose"
         // The body scrolls, so a keyboard has to be able to land on it; a named region tells a
@@ -220,19 +221,19 @@ export function DocumentCardView({ spec, onQuote: onQuoteProp }: DocumentCardVie
     </>
   );
 
-  if (!expanded) return <div className="sc-card sc-doc">{body}</div>;
+  if (!expanded) return <Card.Root className="sc-doc">{body}</Card.Root>;
 
   return (
     <>
-      <div className="sc-card sc-doc sc-doc--placeholder" aria-hidden>
+      <Card.Root className="sc-doc sc-doc--placeholder" aria-hidden>
         <div className="sc-doc__head">
           <span className="sc-doc__title">{spec.title}</span>
           <span className="sc-muted">opened</span>
         </div>
-      </div>
+      </Card.Root>
       <div className="sc-doc__scrim" onClick={() => setExpanded(false)} />
       <div className="sc-doc__surface" role="dialog" aria-label={spec.title}>
-        <div className="sc-card sc-doc sc-doc--open">{body}</div>
+        <Card.Root className="sc-doc sc-doc--open">{body}</Card.Root>
       </div>
     </>
   );

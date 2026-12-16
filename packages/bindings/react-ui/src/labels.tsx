@@ -135,6 +135,10 @@ export type Labels = {
   emailOpens: string;
   sources: string;
   source: (n: number) => string;
+  /** The accessible name of `Card.Provenance`: the line saying which tool made a card. */
+  cardProvenance: string;
+  /** `Card.Provenance`'s estimate of what a card costs in context. */
+  cardTokens: (count: number) => string;
   showAll: (count: number) => string;
   showLess: string;
   download: (name: string) => string;
@@ -311,6 +315,8 @@ export const enLabels: Labels = {
   emailOpens: "Opens your mail client",
   sources: "Sources",
   source: (n) => `Source ${n}`,
+  cardProvenance: "How this card was made",
+  cardTokens: (count) => `~${count} tokens`,
   showAll: (count) => `Show all ${count}`,
   showLess: "Show less",
   download: (name) => `Download ${name}`,
@@ -482,6 +488,8 @@ export const zhTW: Labels = {
   emailOpens: "會開啟你的郵件程式",
   sources: "來源",
   source: (n) => `來源 ${n}`,
+  cardProvenance: "這張卡片的來源",
+  cardTokens: (count) => `約 ${count} tokens`,
   showAll: (count) => `顯示全部 ${count} 筆`,
   showLess: "收合",
   download: (name) => `下載 ${name}`,

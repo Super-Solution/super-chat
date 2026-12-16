@@ -580,6 +580,10 @@ button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text)
 .sc-card__caption { margin-top: var(--sc-sp-8); font-size: var(--sc-fs-meta); }
 .sc-card__footnote { margin-top: var(--sc-sp-10); font-size: var(--sc-fs-meta); }
 .sc-card__actions { display: flex; align-items: center; gap: var(--sc-sp-8); margin-top: var(--sc-sp-12); flex-wrap: wrap; }
+/* Card.Header's overline and Card.Provenance. Sentence case, like every other label in the kit. */
+.sc-card__overline { font-size: var(--sc-fs-micro); font-weight: 500; color: var(--sc-text-muted); margin-bottom: var(--sc-sp-2); }
+.sc-card__provenance { margin-top: var(--sc-sp-10); font-size: var(--sc-fs-micro); font-variant-numeric: tabular-nums; }
+.sc-card__provenance .sc-mono { font-size: 1em; }
 /* Copy and Download are utilities, not part of the answer. With a mouse they
    wait until the card is hovered or focused; on touch they stay visible, since
    there is no hover to reveal them. Space is kept, so nothing shifts. */

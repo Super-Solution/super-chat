@@ -12,6 +12,7 @@ import type { ChartCard } from "@supersolutions/super-chat-core";
 import type { CardRendererProps } from "../renderer-registry.js";
 import { formatValue } from "@supersolutions/super-chat-ui-core";
 import { useFormatOptions } from "./FormattedValue.js";
+import { Card } from "./Card.js";
 
 const PALETTE = ["var(--sc-series-1)", "var(--sc-series-2)", "var(--sc-series-3)", "var(--sc-series-4)", "var(--sc-series-5)"];
 
@@ -181,12 +182,12 @@ export function ChartCardView({ spec }: CardRendererProps<ChartCard>) {
   const narrow = useMemo(() => buildModel(spec, LAYOUTS.narrow, formatOptions), [spec, formatOptions]);
 
   return (
-    <div className="sc-card">
-      {spec.title ? <div className="sc-card__title">{spec.title}</div> : null}
-      <div className="sc-chart">
+    <Card.Root>
+      <Card.Header title={spec.title} />
+      <Card.Body className="sc-chart">
         <Plot model={wide} spec={spec} gradientId={`${gradientId}w`} className="sc-chart__plot sc-chart__plot--wide" />
         <Plot model={narrow} spec={spec} gradientId={`${gradientId}n`} className="sc-chart__plot sc-chart__plot--narrow" />
-      </div>
+      </Card.Body>
 
       {wide.kind === "series" && wide.series.length > 1 ? (
         <div className="sc-legend">
@@ -198,7 +199,7 @@ export function ChartCardView({ spec }: CardRendererProps<ChartCard>) {
           ))}
         </div>
       ) : null}
-    </div>
+    </Card.Root>
   );
 }
 
