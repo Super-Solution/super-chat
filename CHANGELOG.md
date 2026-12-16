@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- **`Composer.RichInput` and `ComposerProvider`** (`@supersolutions/super-chat-ui`, also from `/agent`). `ComposerRichInput` (`Composer.RichInput`) is the composer's text field as a contenteditable: a `/skill` or `@tool` picked from `Composer.Suggest` becomes a chip that deletes as one unit, and `value` holds the editor as plain text (a chip as its `text`, by default `/id`; a line break as `\n`). Its keys go to the composer's own rules, so IME, menu, send, Esc and recall behave as in `Composer.Input`; while an IME composes it also holds every key, never opens the menu and never rewrites the editor (it tracks `compositionstart`/`compositionend` as well as `isComposing` and `keyCode` 229). Paste and drop are plain text only, files from either go to `addFiles` once, and Ctrl/Cmd+B, I and U do nothing. It is a `textbox` with `aria-multiline`, named by its placeholder, with `aria-autocomplete="list"` and `aria-disabled`. Props: `placeholder`, `className`, `triggers`, `chip`, `disabled`, `handleRef` (`insertChip`, `setText`, `chips`, `focus`). `ComposerProvider` gives the primitives a `ComposerState` built by the host, with no `AgentProvider`. `ComposerState` gains two optional members a rich field uses, `setTrigger` and `attachField`; `useComposer` provides both. See `docs/guide/ui.md`.
+
+### Deprecated
+
+- **`AgentInput`** (`@supersolutions/super-chat-ui`, `/agent`). It is rebuilt on the primitives (`Composer.RichInput` in its own layout, fed through `ComposerProvider`) with the same props, markup and classes, and stays exported until a major release. Through the shared rules: the Enter that confirms an IME candidate (zh-TW Bopomofo, Japanese) no longer submits, Esc stops a run when `onStop` is given, a Shift+Enter line break is kept in the submitted text, a paste arrives as plain text, and a pasted or dropped file goes to `onAttach`. The playground's agent surfaces page shows both.
+
 ### Documentation
 
 - **The roadmap is on main** (docs only). `docs/ROADMAP.md` (in Chinese) moves over from the `kit-v04` branch and is brought up to 0.9.0: each item says whether it is done (and in which release), in progress, next, waiting on a decision, or waiting on a real model or device, and a new Memory section lists what 0.8.0 and 0.9.0 shipped and what is being built. The v0.4, v0.5 and v0.6 headings are milestone names from before the version reset, not npm versions. The handoff's release checkpoint now says 0.9.0 and links the roadmap, as do `docs/README.md` and `llms.txt`.

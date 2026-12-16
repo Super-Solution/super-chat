@@ -25,7 +25,11 @@ import {
   type OrbVariant,
   type TodoItem,
 } from "@supersolutions/super-chat-ui";
+import { AgentClient } from "@supersolutions/super-chat-client";
+import { AgentProvider, useThread } from "@supersolutions/super-chat-react";
+import { Composer } from "@supersolutions/super-chat-ui";
 import { PanelHeader } from "@/components/Shell";
+import { buildContextBuilder, buildProvider, buildTransport, toolRegistry } from "@/agent/setup";
 
 const REASONING = [
   "Reading the request and the current selection, then locating the jwt.verify call inside the auth middleware.",
@@ -320,7 +324,9 @@ export default function AgentUiPanel() {
           one unit. Type <code className="sc-mono">/</code> to open the skill palette, or use the{" "}
           <code className="sc-mono">+</code> menu. “Improve” is a seam: pass{" "}
           <code className="sc-mono">onEnhance</code> and it calls your endpoint, honours the abort signal, and lets the
-          user revert to what they actually wrote.
+          user revert to what they actually wrote. <code className="sc-mono">AgentInput</code> is deprecated: it is now{" "}
+          <code className="sc-mono">Composer.RichInput</code> in this layout, and the section below builds the same
+          editor from the primitives.
         </p>
         <div
           style={{
@@ -371,6 +377,83 @@ export default function AgentUiPanel() {
           </div>
         ) : null}
       </section>
+
+      <section className="dev__section">
+        <h2 className="dev__section-title">Composer primitives with a rich input</h2>
+        <p className="dev__section-note">
+          <code className="sc-mono">Composer.Root</code> with <code className="sc-mono">Composer.RichInput</code> in place
+          of <code className="sc-mono">Composer.Input</code>: the same pill editor, on a real agent (scripted transport, no
+          key). <code className="sc-mono">/</code> picks a skill and <code className="sc-mono">@</code> a tool, each as a
+          chip that deletes as one unit; Enter sends, Shift+Enter breaks the line, an IME&apos;s Enter only confirms the
+          candidate, and a paste arrives as plain text.
+        </p>
+        <RichComposerDemo />
+      </section>
+    </div>
+  );
+}
+
+/** A real AgentClient on the scripted transport, so the composer's send, stop and menus are the real ones. */
+function RichComposerDemo() {
+  const client = useMemo(
+    () =>
+      new AgentClient({
+        provider: buildProvider(buildTransport("demo"), "demo"),
+        model: "gpt-5.2",
+        tools: toolRegistry,
+        // Read-only tools: the composer only needs the `@` list, and nothing here should act.
+        toolResolution: { presets: ["observer"] },
+        mode: "sync",
+        maxSteps: 4,
+        contextBuilder: buildContextBuilder(),
+      }),
+    [],
+  );
+  return (
+    <AgentProvider client={client}>
+      <div
+        style={{
+          marginTop: 12,
+          maxWidth: 620,
+          border: "1px solid var(--sc-border)",
+          borderRadius: "var(--sc-radius)",
+          background: "var(--sc-bg)",
+        }}
+      >
+        <Composer.Root>
+          <Composer.Suggest />
+          <Composer.Rejected />
+          <Composer.Attachments />
+          <Composer.RichInput placeholder="Type / for a skill or @ for a tool" />
+          <Composer.AttachButton />
+          <Composer.Send />
+          <Composer.Stop />
+        </Composer.Root>
+      </div>
+      <SentByComposer />
+    </AgentProvider>
+  );
+}
+
+/** What the composer sent, read back from the thread. */
+function SentByComposer() {
+  const { messages } = useThread();
+  const sent = messages
+    .filter((m) => m.role === "user")
+    .map((m) => m.parts.map((p) => (p.type === "text" ? p.text : `[${p.type}]`)).join(" "))
+    .reverse()
+    .slice(0, 4);
+  if (!sent.length) return null;
+  return (
+    <div className="sc-card" style={{ maxWidth: 620 }} data-testid="rich-composer-sent">
+      <div className="sc-card__title">Sent</div>
+      <ul className="sc-list">
+        {sent.map((text, i) => (
+          <li key={i} className="sc-mono" style={{ fontSize: 12, whiteSpace: "pre-wrap" }}>
+            {text}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
