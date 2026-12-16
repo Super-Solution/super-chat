@@ -26,6 +26,7 @@ import { createMemoryVectorIndex, DEFAULT_VECTOR_NAMESPACE, type VectorIndex } f
 import type { StoredThread, ThreadStore } from "../runtime/threads.js";
 import { estimateTokens } from "../tokens/estimate.js";
 import type { ToolDefinition } from "../tools/types.js";
+import { isTemporaryChat } from "./memory.js";
 
 type Vars = Record<string, unknown>;
 
@@ -409,16 +410,10 @@ export const DEFAULT_PAST_CHATS_HEADER =
   "Summaries of earlier conversations with this user that may bear on this message. They can be out of date; use them only when they help, and say so when you rely on one.";
 
 /**
- * The var a temporary chat carries (`TEMPORARY_CHAT_VAR` in the temporary-chat work), spelled out
- * here so this module does not depend on it.
- */
-const TEMPORARY_VAR = "superchat.temporary";
-
-/**
  * `vars.pastChats === false`, `vars.temporaryChat === true` or a temporary chat's
- * `"superchat.temporary"` var turns past-chat reference off.
+ * `TEMPORARY_CHAT_VAR` turns past-chat reference off.
  */
-export const pastChatsEnabled = (vars: Vars): boolean => vars.pastChats !== false && vars.temporaryChat !== true && vars[TEMPORARY_VAR] !== true;
+export const pastChatsEnabled = (vars: Vars): boolean => vars.pastChats !== false && vars.temporaryChat !== true && !isTemporaryChat(vars);
 
 /** A thread saved as temporary (`meta.temporary`) is never indexed. */
 const isTemporaryThread = (thread: StoredThread): boolean => (thread.meta as { temporary?: unknown }).temporary === true;
