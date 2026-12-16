@@ -231,6 +231,14 @@ export type Labels = {
   memoryFailed: (action: "load" | "save" | "delete" | "restore") => string;
   /** Beside a fact's time: who wrote it, when it was not the model. */
   memorySource: (source: "user" | "seed" | "shared") => string;
+  /** Above facts a memory extractor proposed, waiting for the person. */
+  memorySuggested: string;
+  /** Keep a suggested fact. */
+  memoryAccept: string;
+  /** Drop a suggested fact. */
+  memoryDismiss: string;
+  /** Under a suggestion that would replace a kept fact. */
+  memoryReplaces: (value: string) => string;
   /** The temporary-chat switch. */
   temporaryChat: string;
   /** Above a temporary chat. `saved`: the host keeps temporary chats in its history anyway. */
@@ -412,6 +420,10 @@ export const enLabels: Labels = {
   memoryFailed: (action) =>
     action === "load" ? "Couldn’t load memory." : action === "save" ? "Couldn’t save." : action === "delete" ? "Couldn’t delete." : "Couldn’t undo.",
   memorySource: (source) => (source === "user" ? "Edited by you" : source === "seed" ? "Preset" : "Shared"),
+  memorySuggested: "Suggested",
+  memoryAccept: "Remember",
+  memoryDismiss: "Dismiss",
+  memoryReplaces: (value) => `Replaces: ${value}`,
   temporaryChat: "Temporary chat",
   temporaryChatNote: (saved) =>
     saved ? "Temporary chat. Memory isn’t used or updated." : "Temporary chat. Memory isn’t used or updated, and this chat won’t be saved to your history.",
@@ -594,6 +606,10 @@ export const zhTW: Labels = {
   memoryUndo: "復原",
   memoryFailed: (action) => (action === "load" ? "無法載入記憶。" : action === "save" ? "沒有儲存成功。" : action === "delete" ? "沒有刪除成功。" : "無法復原。"),
   memorySource: (source) => (source === "user" ? "你編輯過" : source === "seed" ? "預設" : "共用"),
+  memorySuggested: "建議記住",
+  memoryAccept: "記住",
+  memoryDismiss: "略過",
+  memoryReplaces: (value) => `取代：${value}`,
   temporaryChat: "臨時對話",
   temporaryChatNote: (saved) => (saved ? "臨時對話：不會參考或更新記憶。" : "臨時對話：不會參考或更新記憶，也不會存進對話紀錄。"),
   panel: {

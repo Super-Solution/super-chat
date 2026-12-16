@@ -4,6 +4,7 @@ import { userMessage } from "../content/parts.js";
 import type { Message } from "../content/types.js";
 import { fakeEmbedder } from "../retrieval/embedding.fixtures.js";
 import { createMemoryVectorIndex } from "../retrieval/vector.js";
+import { TEMPORARY_CHAT_VAR } from "./memory.js";
 import { createMemoryThreadStore, threadSnapshot, type StoredThread } from "../runtime/threads.js";
 import {
   createPastChatIndex,
@@ -205,7 +206,7 @@ describe("createPastChatsSource", () => {
     const q = "any ideas for what to cook this weekend?";
     expect((await build(source, q, { userId: "ann", pastChats: false })).system).not.toContain("t-dinner");
     expect((await build(source, q, { userId: "ann", temporaryChat: true })).system).not.toContain("t-dinner");
-    expect((await build(source, q, { userId: "ann", "superchat.temporary": true })).system).not.toContain("t-dinner");
+    expect((await build(source, q, { userId: "ann", [TEMPORARY_CHAT_VAR]: true })).system).not.toContain("t-dinner");
     expect((await build(source, "hi", userVars("ann"))).system).not.toContain("t-dinner");
     expect((await build(source, q, userVars("bob"))).system).not.toContain("t-dinner");
   });

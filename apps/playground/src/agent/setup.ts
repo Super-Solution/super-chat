@@ -33,6 +33,7 @@ import {
   memoryPreset,
 } from "@supersolutions/super-chat-core";
 import { createDemoTransport } from "./demo-transport";
+import { createDemoMemoryExtractor } from "./demo-memory";
 import { DOMAIN_TOOLS } from "./tools";
 import { LEGAL_TOOLS, MARKETING_TOOLS } from "./tools-domains";
 import { SKILLS } from "./skills";
@@ -66,6 +67,12 @@ export const memoryStore = createLocalMemoryStore("superchat:playground:memory")
  * consistently. Where they go, and under which tool tier, is still decided below.
  */
 export const memory = memoryPreset("preferences", { store: memoryStore });
+/**
+ * Memory that forms after a turn without a `remember` call: a (scripted) cheap model proposes facts,
+ * the extractor merges them against the kept ones and queues them for the person ("Suggested" in
+ * the Memory sheet). Demo mode only: with a live model this would be a second request per turn.
+ */
+export const memoryExtractor = createDemoMemoryExtractor(memoryStore);
 export const documentStore = createLocalDocumentStore("superchat:playground:documents");
 
 /**

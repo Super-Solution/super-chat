@@ -240,3 +240,46 @@ describe("memoryNotesOf", () => {
     ).toEqual([]);
   });
 });
+
+describe("createMemoryManager suggestions", () => {
+  /** An extractor whose scripted model always proposes one fact, queued for approval. */
+  async function queued(store: MemoryStore, vars?: Record<string, unknown>) {
+    const { createMemoryExtractor } = await import("@supersolutions/super-chat-core");
+    const provider = {
+      id: "mock",
+      generate: async () => ({ parts: [{ type: "text", text: JSON.stringify({ facts: [{ key: "pet", value: "Has a cat named Mochi." }] }) }], finishReason: "stop", usage: {}, modelId: "m" }),
+    } as never;
+    const extractor = createMemoryExtractor({ provider, model: "m", store, approval: "queue" });
+    await extractor.extract([{ id: "u", role: "user", parts: [{ type: "text", text: "My cat is called Mochi." }] }], { vars });
+    return extractor;
+  }
+
+  it("lists the queue, follows it, and accepting writes the fact", async () => {
+    const store = createMemoryMemoryStore();
+    const vars = { userId: "u1" };
+    const extractor = await queued(store, vars);
+    const manager = createMemoryManager(store, { vars, suggestions: extractor.suggestions });
+    const seen = vi.fn();
+    manager.subscribe(seen);
+    await settle();
+    expect(manager.get().suggestions.map((s) => s.key)).toEqual(["pet"]);
+    await manager.acceptSuggestion(manager.get().suggestions[0]!.id);
+    expect(manager.get().suggestions).toEqual([]);
+    expect(manager.get().entries).toEqual([expect.objectContaining({ key: "pet", source: "model" })]);
+  });
+
+  it("dismissing drops it without writing", async () => {
+    const store = createMemoryMemoryStore();
+    const extractor = await queued(store);
+    const manager = createMemoryManager(store, { suggestions: extractor.suggestions });
+    manager.subscribe(() => {});
+    manager.dismissSuggestion(manager.get().suggestions[0]!.id);
+    expect(manager.get().suggestions).toEqual([]);
+    expect(await store.list()).toEqual([]);
+  });
+
+  it("is empty without a queue", () => {
+    const manager = createMemoryManager(createMemoryMemoryStore());
+    expect(manager.get().suggestions).toEqual([]);
+  });
+});

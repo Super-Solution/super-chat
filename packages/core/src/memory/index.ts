@@ -63,3 +63,15 @@ export {
   type PastChatSearchToolOptions,
 } from "./past-chats.js";
 export { createRestMemoryStore, type RestMemoryStore, type RestMemoryStoreOptions } from "./rest.js";
+export {
+  createMemoryExtractor,
+  normalizeMemoryKey,
+  memorySimilarity,
+  DEFAULT_EXTRACTION_INSTRUCTIONS,
+  type MemoryExtractor,
+  type MemoryExtractorOptions,
+  type MemorySuggestion,
+  type MemorySuggestionQueue,
+  type ExtractionOutcome,
+  type ExtractionResult,
+} from "./extractor.js";

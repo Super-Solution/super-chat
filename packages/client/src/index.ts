@@ -5,6 +5,7 @@ export {
   type ToolInvocation,
   type InvokeToolOptions,
   type TemporaryChatOptions,
+  type CompletedTurn,
   type TurnContext,
   type TurnKind,
   type TurnMeta,
