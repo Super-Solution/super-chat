@@ -365,6 +365,9 @@ describe("memoryPreset", () => {
     expect(memory.skills).toEqual([]);
     const tooLong = await memory.tools[1]!.execute!({ key: "x", value: "v".repeat(501) }, ctx());
     expect(tooLong).toMatchObject({ failure: "invalid-input" });
+    // The seed is stamped when the store is made; a set in the same millisecond would tie with it
+    // and, newest first, sometimes push one k out of the 20.
+    await new Promise((r) => setTimeout(r, 2));
     for (let i = 0; i < 30; i += 1) await store.set(`k${i}`, "v");
     const built = await build([memory.source]);
     expect(built.system).toContain("The user's saved preferences");

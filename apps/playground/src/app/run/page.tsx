@@ -72,8 +72,22 @@ export default function RunPanel() {
   const labels = useLabels();
   // The memory screen, as a sheet over the page; `focus` is the fact a note in the conversation was about.
   const [memory, setMemory] = useState<{ focus?: string } | null>(null);
-  const openMemory = useCallback((focus?: string) => setMemory({ focus }), []);
-  const closeMemory = useCallback(() => setMemory(null), []);
+  // Closing slides the sheet out first (globals.css, --sc-dur-2), then unmounts it.
+  const [memoryLeaving, setMemoryLeaving] = useState(false);
+  const openMemory = useCallback((focus?: string) => {
+    setMemoryLeaving(false);
+    setMemory({ focus });
+  }, []);
+  const closeMemory = useCallback(() => setMemoryLeaving(true), []);
+  useEffect(() => {
+    if (!memoryLeaving) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t = setTimeout(() => {
+      setMemory(null);
+      setMemoryLeaving(false);
+    }, reduce ? 0 : 160);
+    return () => clearTimeout(t);
+  }, [memoryLeaving]);
   useEffect(() => {
     if (!memory) return;
     const onKey = (e: KeyboardEvent) => {
@@ -369,8 +383,8 @@ export default function RunPanel() {
           {memory
             ? createPortal(
                 <>
-                  <div className="dev__memoryscrim" aria-hidden onClick={closeMemory} />
-                  <div className="dev__memory" role="dialog" aria-modal="true" aria-label={labels.memory}>
+                  <div className={`dev__memoryscrim${memoryLeaving ? " dev__memoryscrim--leaving" : ""}`} aria-hidden onClick={closeMemory} />
+                  <div className={`dev__memory${memoryLeaving ? " dev__memory--leaving" : ""}`} role="dialog" aria-modal="true" aria-label={labels.memory}>
                     <MemoryPanel store={memoryStore} focusKey={memory.focus} onClose={closeMemory} />
                   </div>
                 </>,

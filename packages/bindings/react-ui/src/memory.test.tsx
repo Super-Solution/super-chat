@@ -140,6 +140,15 @@ describe("MemoryPanel", () => {
     ]);
     const html = renderToStaticMarkup(<MemoryPanel store={manager} focusKey="a" />);
     expect(html.match(/sc-memory__item--focus/g)).toHaveLength(1);
+    // and tints it, once: the tint is the only mark in the list
+    expect(html.match(/sc-memory__mark/g)).toHaveLength(1);
+    expect(html.indexOf("sc-memory__mark")).toBeGreaterThan(html.indexOf('data-key="a"'));
+  });
+
+  it("draws rows still, with no entering or leaving state, when nothing has changed yet", async () => {
+    const { manager } = await loadedManager([["a", "1"]]);
+    const html = renderToStaticMarkup(<MemoryPanel store={manager} />);
+    expect(html).not.toMatch(/sc-memory__item--(enter|leaving)|sc-memory__mark/);
   });
 });
 
@@ -161,6 +170,14 @@ describe("memory notes in the conversation", () => {
     expect(text(html)).toBe("Remembered Forgot");
     expect(html.match(/<button/g)).toHaveLength(2);
     expect(html).toContain('title="Prefers Rust.');
+  });
+
+  it("arrive with motion only in the live turn, not when drawn from history", () => {
+    expect(renderToStaticMarkup(<MemoryNotes parts={[{ ...remembered, callId: "hist" }]} />)).not.toContain("sc-memnote--new");
+    const live = renderToStaticMarkup(<MemoryNotes parts={[{ ...remembered, callId: "live" }]} live />);
+    expect(live).toContain("sc-memnote--new");
+    // The saved answer that replaces the live turn draws the note again and carries on, not restarts.
+    expect(renderToStaticMarkup(<MemoryNotes parts={[{ ...remembered, callId: "live" }]} />)).toContain("sc-memnote--new");
   });
 
   it("are plain text without a way to open memory, and absent when nothing changed", () => {

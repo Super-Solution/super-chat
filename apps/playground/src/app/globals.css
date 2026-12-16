@@ -294,6 +294,18 @@ html, body {
   box-shadow: var(--sc-shadow-overlay);
   background: var(--sc-bg);
 }
+/* In from the edge it lives on, out the same way and faster; transitions, so a quick reopen reverses
+   from where it is. Reduced motion keeps only the fade. */
+.dev__memory, .dev__memoryscrim { transition: transform var(--sc-dur-3) var(--sc-ease-out), opacity var(--sc-dur-3) var(--sc-ease-out); }
+@starting-style { .dev__memory { transform: translateX(100%); } .dev__memoryscrim { opacity: 0; } }
+.dev__memory--leaving { transform: translateX(100%); }
+.dev__memoryscrim--leaving { opacity: 0; }
+.dev__memory--leaving, .dev__memoryscrim--leaving { transition-duration: var(--sc-dur-2); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dev__memory, .dev__memoryscrim { transition-property: opacity; }
+  @starting-style { .dev__memory { opacity: 0; } }
+  .dev__memory--leaving { opacity: 0; }
+}
 
 .dev__events { padding: 14px 16px; }
 .dev__event {
