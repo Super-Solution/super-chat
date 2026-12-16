@@ -3,6 +3,7 @@ export {
   type AgentClientConfig,
   type ThreadState,
   type ToolInvocation,
+  type InvokeToolOptions,
   type TurnContext,
   type TurnKind,
   type TurnMeta,

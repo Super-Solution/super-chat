@@ -116,3 +116,51 @@ describe("AgentClient.invokeTool", () => {
     expect(await running).toMatchObject({ state: "failed", failure: "execution-error", message: "Insufficient funds." });
   });
 });
+
+describe("AgentClient.invokeTool with origin: \"card\"", () => {
+  it("runs a granted read tool and returns its fields, without touching the thread or the meter", async () => {
+    const { client, records } = setup();
+    const outcome = await client.invokeTool("simulate", { amount: 3 }, { origin: "card", cardId: "card_1" });
+    expect(outcome).toEqual({ state: "done", output: { ok: true, amount: 3 } });
+    expect(client.store.get().messages).toHaveLength(0);
+    expect(client.store.get().status).toBe("idle");
+    expect(records).toHaveLength(0);
+  });
+
+  it("refuses a tool that is not a read, even one the presets grant, and runs nothing", async () => {
+    const { client, execute } = setup();
+    expect(await client.invokeTool("send", { amount: 1 }, { origin: "card", cardId: "card_1" })).toMatchObject({
+      state: "refused",
+      failure: "not-permitted",
+      message: expect.stringMatching(/cannot refresh/),
+    });
+    expect(await client.invokeTool("simulate", { amount: "x" }, { origin: "card", cardId: "card_1" })).toMatchObject({ state: "refused" });
+    expect(execute).not.toHaveBeenCalled();
+    expect(client.pendingCard()).toBeUndefined();
+    expect(client.store.get().messages).toHaveLength(0);
+  });
+
+  it("reads the presets at each refresh, and limits each card to one refresh at a time and per second", async () => {
+    const { client } = setup(undefined, ["executor"]);
+    expect(await client.invokeTool("simulate", { amount: 1 }, { origin: "card", cardId: "a" })).toMatchObject({ state: "refused" });
+    client.configure({ toolResolution: { presets: ["observer"] } });
+    const [first, second] = await Promise.all([
+      client.invokeTool("simulate", { amount: 1 }, { origin: "card", cardId: "b" }),
+      client.invokeTool("simulate", { amount: 1 }, { origin: "card", cardId: "b" }),
+    ]);
+    expect(first).toEqual(second);
+    expect(first).toMatchObject({ state: "done" });
+    expect(await client.invokeTool("simulate", { amount: 1 }, { origin: "card", cardId: "b" })).toMatchObject({ state: "refused", failure: "rate-limited" });
+    expect(await client.invokeTool("simulate", { amount: 1 }, { origin: "card", cardId: "c" })).toMatchObject({ state: "done" });
+  });
+
+  it("may run while a turn is in progress", async () => {
+    const { client } = setup();
+    const running = client.invokeTool("send", { amount: 1 });
+    await vi.waitFor(() => expect(client.pendingCard()).toBeDefined());
+    expect(await client.invokeTool("simulate", { amount: 2 }, { origin: "card", cardId: "card_1" })).toMatchObject({ state: "done" });
+    const card = client.pendingCard() as Card;
+    client.respond({ cardId: card.id, callId: card.callId, kind: "confirm", type: "cancel", at: 0 });
+    await running;
+  });
+});

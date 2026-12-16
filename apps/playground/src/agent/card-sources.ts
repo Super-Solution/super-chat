@@ -1,11 +1,22 @@
 // Cards that refresh without the model (roadmap 5.2), for the /cards page.
 //
 // Three read tools stand in for a live backend, and one write tool shows the rule: a card can name it as its source,
-// but the runner refuses it, so its card offers no Refresh. The runner is core's `createCardSourceRunner`, the same one
-// `CardSourceProvider` builds from an AgentClient: presets with deny last, read tools only, rate-limited. Nothing here
-// calls a model.
+// but the runner refuses it, so its card offers no Refresh. The runner is `AgentClient.invokeTool` with
+// `origin: "card"`, the same call `CardSourceProvider` makes when it is given no `run`: presets with deny last, read
+// tools only, rate-limited per card, nothing written to the conversation. This page has no conversation, so the client
+// here exists only to run sources; its provider is never called.
 
-import { authorizeCardSource, createCardSourceRunner, ToolRegistry, type CardSource, type CardSpec, type ToolDefinition } from "@supersolutions/super-chat-core";
+import { AgentClient } from "@supersolutions/super-chat-client";
+import {
+  ContextBuilder,
+  ToolRegistry,
+  authorizeCardSource,
+  createOpenAIProvider,
+  type CardSource,
+  type CardSourceRunner,
+  type CardSpec,
+  type ToolDefinition,
+} from "@supersolutions/super-chat-core";
 
 let tick = 0;
 const wobble = (base: number, spread: number) => Math.round((base + (Math.sin(++tick * 1.7) + Math.cos(tick * 0.9)) * spread) * 10) / 10;
@@ -69,7 +80,28 @@ const closeTickets: ToolDefinition = {
 export const cardSourceTools = new ToolRegistry();
 cardSourceTools.register(supportStats, ["observer"]).register(latency, ["observer"]).register(queue, ["observer"]).register(closeTickets, ["observer"]);
 
-export const cardSourceRunner = createCardSourceRunner({ tools: cardSourceTools, resolution: { presets: ["observer"] } });
+/** A client with no model behind it: the page refreshes cards, it never sends a turn. */
+export const cardSourceClient = new AgentClient({
+  provider: createOpenAIProvider({
+    transport: {
+      kind: "custom",
+      credentialSafe: true,
+      fetch: async () => {
+        throw new Error("The /cards page never calls a model.");
+      },
+    },
+    dialect: "responses",
+  }),
+  model: "none",
+  contextBuilder: new ContextBuilder({ identity: "Card source demo", contextWindow: 32_000 }),
+  tools: cardSourceTools,
+  toolResolution: { presets: ["observer"] },
+  mode: "sync",
+});
+
+/** A card's source, run by the client: `invokeTool(tool, input, { origin: "card", cardId })`. */
+export const cardSourceRunner: CardSourceRunner = (source, { cardId, signal }) =>
+  cardSourceClient.invokeTool(source.tool, source.input ?? {}, { origin: "card", cardId, ...(signal ? { signal } : {}) });
 
 export const BOUND_STATS: CardSpec = {
   kind: "stats",

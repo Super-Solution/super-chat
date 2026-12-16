@@ -13,9 +13,8 @@
 // The result is not written to the conversation and the model is not told. What the UI does with it is the
 // binding's business (react-ui keeps it beside the card and marks the card "updated after the reply").
 //
-// `AgentClient.invokeTool` (roadmap 6.1) is the general "run a tool from the app's UI" entry. A card refresh uses the
-// same `CardSourceInvocation` shape it returns, so a host can wire `invokeTool(name, input, { origin: "card", cardId })`
-// in as the runner once it can take that origin; until then `createCardSourceRunner` does the same gate here.
+// `AgentClient.invokeTool(name, input, { origin: "card", cardId })` is how a client runs a card's source: it applies
+// `createCardSourceRunner`'s gate below and returns the same `CardSourceInvocation` shape.
 
 import { nextId } from "../content/parts.js";
 import { executeToolCall, type ToolCallRequest } from "../runtime/execute-tools.js";
@@ -135,7 +134,7 @@ export type CardSourceApplied = { ok: true; spec: CardSpec } | { ok: false; erro
  * The card as it reads after a refresh: `spec` with its bindable fields replaced from the tool's `output`.
  *
  * The output may be a card of the same kind (`withCard(data, spec)` or `{ output, card }`), whose bindable fields are
- * taken, or plain data whose bindable fields are taken directly (what `invokeTool` hands back, card stripped).
+ * taken, or plain data whose bindable fields are taken directly (what a tool usually returns).
  * `kind` and `source` never change. The result must pass the registry's `validate`, so a tool that returns something
  * the card cannot draw leaves the card as it was and says why.
  */

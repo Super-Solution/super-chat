@@ -96,6 +96,9 @@ and never throws for a refusal. `available` is false when no enabled preset gran
 while a turn (or this action's approval) is in progress. A client made with `serverRunConfig` has
 an empty registry, so every `invokeTool` is refused there.
 
+`invokeTool` also takes `origin: "card"`, which is how a card refreshes its data from its `source`: read tools only, no
+transcript entry, no turn. See [Custom cards](custom-cards.md).
+
 ## HTTP
 
 ```ts

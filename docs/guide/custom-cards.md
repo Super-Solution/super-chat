@@ -259,11 +259,23 @@ not told. A view not drawn with `Card.Root` can call `useCardSourceBinding(card,
 `run={null}` turns refreshing off below it. A runner of your own must keep the rule: tools that read, nothing else.
 Without `check`, such a card refreshes only when the person asks, never on a timer.
 
-**`AgentClient.invokeTool`.** Roadmap 6.1 adds `invokeTool(name, input, opts)` for a button in the app's own UI. Its
-result has the same shape as a runner's (`{ state, output?, failure?, message? }`), so it can be wired in as the
-runner once it takes `{ origin: "card", cardId }` and applies the read-only rule for that origin. As it stands in 6.1
-it records the press in the conversation and accepts write and confirm tools, which a card refresh must not; until
-then use the provider's own runner.
+**`AgentClient.invokeTool` with `origin: "card"`.** The provider's own runner is
+`client.invokeTool(source.tool, source.input, { origin: "card", cardId, signal })`. For that origin `invokeTool`
+applies `authorizeCardSource` (read tools the presets grant, deny last, input checked) and the per-card rate limit,
+runs the tool directly, and returns `{ state, output?, failure?, message? }` with the output as the tool gave it, a
+same-kind card included. Nothing is written to the conversation, no turn is committed, the model is not told, and it
+may run while a turn is in progress. A host with its own `CardSourceProvider` can wire the same call:
+
+```tsx
+<CardSourceProvider
+  run={(source, { cardId, signal }) => client.invokeTool(source.tool, source.input ?? {}, { origin: "card", cardId, signal })}
+  check={myCheck}
+>
+```
+
+The default origin, `"ui"`, is for the app's own buttons (`useAction`): it records the press in the conversation and
+accepts write and confirm tools behind the approval card, which a card refresh must never do. The playground's
+`/cards` page runs its refresh demo through `origin: "card"` (`apps/playground/src/agent/card-sources.ts`).
 
 ## 7. A catalog page: `CardCatalog`
 
