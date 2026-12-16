@@ -9,6 +9,8 @@ export {
   type CardRendererProps,
   type CardRendererMap,
   type CardSkeletonProps,
+  type CardView,
+  type CardExpiredProps,
 } from "./renderer-registry.js";
 export {
   Card,
@@ -26,6 +28,7 @@ export {
   type CardActionsRowProps,
   type CardProvenanceProps,
 } from "./cards/Card.js";
+export { defineCardView, type DefineCardViewOptions } from "./cards/define-card-view.js";
 
 export {
   TableCardView,
