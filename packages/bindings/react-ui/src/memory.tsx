@@ -97,7 +97,7 @@ function TrashIcon() {
   );
 }
 
-/** A bookmark: something kept. Used by the conversation's note. */
+/** A bookmark: something kept. For a host's button that opens the memory screen. */
 export function MemoryIcon() {
   return (
     <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
@@ -462,8 +462,8 @@ function MemoryRow({
 
 /** When each note was first drawn live, so the saved answer that replaces the live turn picks its motion up where it was. */
 const noteSeen = new Map<string, number>();
-/** The longest note motion, the acknowledgement in styles.css (`sc-memnote-ack`). */
-const NOTE_MOTION_MS = 1400;
+/** The note's whole entrance in styles.css: the words' fade ends 440ms in. */
+const NOTE_MOTION_MS = 440;
 function noteAge(id: string, live: boolean): number | undefined {
   const now = Date.now();
   let at = noteSeen.get(id);
@@ -479,9 +479,13 @@ function noteAge(id: string, live: boolean): number | undefined {
  * What a turn did to memory, beside its answer: "Remembered" when it saved a fact, "Forgot" when it
  * removed one. With `onOpen` each note is a button that opens the memory screen at that fact.
  *
- * `live` is the turn still being written: its notes arrive with a short rise and fade, and
- * "Remembered" holds the accent for a moment before settling to the note's quiet grey. Once the turn
- * is saved its notes are drawn again, and continue that motion rather than restart it.
+ * `live` is the turn still being written: its notes arrive in three beats, the mark drawing itself
+ * in a small capsule, the capsule widening, the words fading in. Once the turn is saved its notes are
+ * drawn again, and continue that motion rather than restart it.
+ *
+ * The mark stays as the note's icon (a check for remembered, a struck line for forgot) rather than
+ * turning back into a bookmark: it says what happened, a note from history looks the same as a live
+ * one, and there is no second motion after the first has settled.
  */
 export function MemoryNotes({ parts, onOpen, live }: { parts: readonly ContentPart[]; onOpen?: (key: string) => void; live?: boolean }) {
   const labels = useLabels();
@@ -530,12 +534,19 @@ function MemoryNoteChip({
   const [age] = useState(() => noteAge(id, Boolean(live)));
   const props = {
     className: `sc-memnote sc-memnote--${type}${age !== undefined ? " sc-memnote--new" : ""}`,
-    style: age ? { animationDelay: `-${age}ms` } : undefined,
+    style: age ? ({ "--sc-age": `-${age}ms` } as CSSProperties) : undefined,
     title: detail,
   };
   const body = (
     <>
-      <MemoryIcon /> {words}
+      <svg className="sc-memnote__mark" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <path pathLength={1} d={type === "remembered" ? "M3.5 8.5l3 3 6-6.5" : "M4 8h8"} />
+      </svg>
+      <span className="sc-memnote__label">
+        <span>
+          <span>{words}</span>
+        </span>
+      </span>
     </>
   );
   return onOpen ? (

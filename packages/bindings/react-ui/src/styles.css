@@ -545,19 +545,32 @@
 
 /* What a turn did to memory, beside its answer. Quiet: it is a receipt, not news. */
 .sc-memnotes { display: flex; flex-wrap: wrap; gap: var(--sc-sp-6); margin: var(--sc-sp-4) 0 var(--sc-sp-8); }
-.sc-memnote { display: inline-flex; align-items: center; gap: var(--sc-sp-4); padding: var(--sc-sp-2) var(--sc-sp-8); border-radius: var(--sc-radius-pill); border: 1px solid var(--sc-border); background: var(--sc-surface); color: var(--sc-text-muted); font-family: inherit; font-size: var(--sc-fs-meta); line-height: var(--sc-lh-ui); white-space: nowrap; }
+.sc-memnote { display: inline-flex; align-items: center; padding: var(--sc-sp-2) 5px; border-radius: var(--sc-radius-pill); border: 1px solid var(--sc-border); background: var(--sc-surface); color: var(--sc-text-muted); font-family: inherit; font-size: var(--sc-fs-meta); line-height: var(--sc-lh-ui); white-space: nowrap; }
 button.sc-memnote { cursor: pointer; transition: background-color var(--sc-dur-1) var(--sc-ease-out), color var(--sc-dur-1) var(--sc-ease-out); }
 button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text); }
-/* A note arriving in the live turn: a short rise, and "Remembered" holds the accent a beat before
-   settling to grey, an acknowledgement rather than an alert. Fill is backwards only, so hover still
-   works afterwards; memory.tsx sets a negative delay when the saved answer redraws the note. */
-.sc-memnote--new { animation: sc-memnote-in var(--sc-dur-2) var(--sc-ease-out) backwards; }
-.sc-memnote--new.sc-memnote--remembered { animation: sc-memnote-in var(--sc-dur-2) var(--sc-ease-out) backwards, sc-memnote-ack 1.4s var(--sc-ease-out) backwards; }
-@keyframes sc-memnote-in { from { opacity: 0; transform: translateY(4px); } }
-@keyframes sc-memnote-ack { 0%, 25% { color: var(--sc-live-accent-strong); border-color: var(--sc-live-accent-strong); background: var(--sc-live-accent-tint); } }
+.sc-memnote__mark { flex: none; }
+.sc-memnote--remembered .sc-memnote__mark { color: var(--sc-positive); }
+.sc-memnote__mark path { stroke-dasharray: 1; }
+/* The words sit in a grid column so the capsule can widen from just its mark: 0fr -> 1fr. The gap and
+   the extra right inset are the words' own padding, so the closed capsule is a circle round its mark
+   (5px each side; the glyph's own inset makes the open note read as 8px either side). */
+.sc-memnote__label { display: grid; grid-template-columns: 1fr; }
+.sc-memnote__label > span { min-width: 0; overflow: hidden; }
+.sc-memnote__label > span > span { display: block; padding: 0 3px 0 var(--sc-sp-4); }
+/* A note arriving in the live turn, in three overlapping beats on the motion tokens: the mark draws
+   itself (40-200ms), the capsule widens to its words (160-320ms), the words fade in from the left
+   (280-440ms). Fill is
+   backwards only, so hover works the moment it ends; --sc-age is the negative start memory.tsx sets
+   when the saved answer redraws a note mid-way. Heights never change, so nothing below moves. */
+.sc-memnote--new { animation: sc-fade-in var(--sc-dur-1) var(--sc-ease-out) var(--sc-age, 0ms) backwards; }
+.sc-memnote--new path { animation: sc-memnote-draw var(--sc-dur-2) var(--sc-ease-out) calc(var(--sc-age, 0ms) + 40ms) backwards; }
+.sc-memnote--new .sc-memnote__label { animation: sc-memnote-grow var(--sc-dur-2) var(--sc-ease-out) calc(var(--sc-age, 0ms) + var(--sc-dur-2)) backwards; }
+.sc-memnote--new .sc-memnote__label > span { animation: sc-memnote-words var(--sc-dur-2) var(--sc-ease-out) calc(var(--sc-age, 0ms) + var(--sc-dur-2) * 1.75) backwards; }
+@keyframes sc-memnote-draw { from { stroke-dashoffset: 1; } }
+@keyframes sc-memnote-grow { from { grid-template-columns: 0fr; } }
+@keyframes sc-memnote-words { from { opacity: 0; transform: translateX(-4px); } }
 @media (prefers-reduced-motion: reduce) {
-  .sc-memnote--new { animation-name: sc-fade-in; }
-  .sc-memnote--new.sc-memnote--remembered { animation-name: sc-fade-in, sc-memnote-ack; }
+  .sc-memnote--new path, .sc-memnote--new .sc-memnote__label, .sc-memnote--new .sc-memnote__label > span { animation: none; }
   .sc-memory__item, .sc-memory__fold { transition-property: opacity; }
 }
 

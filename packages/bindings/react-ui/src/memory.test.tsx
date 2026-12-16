@@ -180,6 +180,15 @@ describe("memory notes in the conversation", () => {
     expect(renderToStaticMarkup(<MemoryNotes parts={[{ ...remembered, callId: "live" }]} />)).toContain("sc-memnote--new");
   });
 
+  it("mark what happened with a check or a struck line, drawn as one stroke, beside the words", () => {
+    const html = renderToStaticMarkup(<MemoryNotes parts={[remembered, forgot]} />);
+    const [kept, gone] = html.split("sc-memnote--forgot");
+    expect(kept).toContain('d="M3.5 8.5l3 3 6-6.5"');
+    expect(gone).toContain('d="M4 8h8"');
+    expect(html.match(/pathLength="1"/g)).toHaveLength(2);
+    expect(html.match(/class="sc-memnote__label"/g)).toHaveLength(2);
+  });
+
   it("are plain text without a way to open memory, and absent when nothing changed", () => {
     expect(renderToStaticMarkup(<MemoryNotes parts={[remembered]} />)).not.toContain("<button");
     expect(renderToStaticMarkup(<MemoryNotes parts={[{ ...remembered, output: { ok: false }, failure: "invalid-input" }]} />)).toBe("");
