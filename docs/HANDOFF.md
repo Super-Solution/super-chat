@@ -1,12 +1,13 @@
 # Handoff
 
-## Release checkpoint (updated 2026-12-08)
+## Release checkpoint (updated 2026-12-16)
 
 All nine public packages, `@supersolutions/super-chat-{core,client,server,ui-core,router,react,ui,plugin,react-native}`,
-are on npm at **0.7.1** (Apache-2.0, SUPER SOLUTION LABS INC as copyright holder). Earlier versions under
+are on npm at **0.9.0** (Apache-2.0, SUPER SOLUTION LABS INC as copyright holder). Earlier versions under
 `@super-solution/*` or the former `@zzyzxlabs/*` scope are superseded. Releases are cut with the manual
-**Publish npm packages** workflow; see [`NPM-PUBLISHING.md`](NPM-PUBLISHING.md). What has landed since 0.7.1
+**Publish npm packages** workflow; see [`NPM-PUBLISHING.md`](NPM-PUBLISHING.md). What has landed since 0.9.0
 is under `## Unreleased` in [`CHANGELOG.md`](../CHANGELOG.md) and reaches consumers only with the next release.
+What is planned next, and what is being built now, is in [`ROADMAP.md`](ROADMAP.md).
 
 The notes from "Written 2026-08-04" on predate the version reset of 2026-11-07. They describe the code
 accurately unless a later note says otherwise; version numbers and downstream-consumer remarks in them refer

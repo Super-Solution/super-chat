@@ -10,6 +10,7 @@ The packages depend only downward: core <- client / server / ui-core <- react <-
 - [Packages and layers](docs/PACKAGES.md): the nine packages, what each depends on, and where each folder lives
 - [Handoff](docs/HANDOFF.md): load-bearing decisions, bugs not to reintroduce, and open work, for changing superchat itself
 - [Changelog](CHANGELOG.md): what changed in each release, and what is unreleased
+- [Roadmap](docs/ROADMAP.md): milestones and the status of each item: done, in progress, next, waiting on a decision (in Chinese)
 - [Agent orientation](AGENTS.md): short rules and the verify gate for coding agents working in the repo
 
 ## Guide
