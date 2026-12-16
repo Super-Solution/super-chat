@@ -23,6 +23,8 @@
 //     trimmed out of persisted history; a reloaded thread must say "this result
 //     expired, ask again" rather than rendering an empty shell.
 
+import type { CardSource } from "./source-shape.js";
+
 export type CardTone = "neutral" | "positive" | "negative" | "warning" | "info";
 
 export type CardValueFormat = "text" | "number" | "currency" | "percent" | "bytes" | "duration" | "datetime" | "code";
@@ -47,6 +49,8 @@ export type TableCard = {
   /** Column key to sort by on first render. */
   sortBy?: string;
   sortDir?: "asc" | "desc";
+  /** Refresh from a read tool without the model (cards/source.ts). */
+  source?: CardSource;
 };
 
 export type StatItem = {
@@ -64,6 +68,8 @@ export type StatsCard = {
   kind: "stats";
   title?: string;
   items: StatItem[];
+  /** Refresh from a read tool without the model (cards/source.ts). */
+  source?: CardSource;
 };
 
 export type ChartSeries = {
@@ -97,6 +103,8 @@ export type ChartCard = {
   candles?: { t: string | number; o: number; h: number; l: number; c: number; v?: number }[];
   annotations?: ChartAnnotation[];
   stacked?: boolean;
+  /** Refresh from a read tool without the model (cards/source.ts). */
+  source?: CardSource;
 };
 
 export type TimelineCard = {
@@ -275,6 +283,19 @@ export type TreeCard = {
   nodes: TreeNode[];
 };
 
+/**
+ * Several cards drawn together as one, in a stack or a grid. No state and no buttons of its own (that is a surface);
+ * children are non-interactive cards, checked by the registry like any other. See cards/layout.ts.
+ */
+export type LayoutCard = {
+  kind: "layout";
+  title?: string;
+  /** `stack` draws the children one under another; `grid` side by side, in `columns` (default 2). */
+  arrange: "stack" | "grid";
+  columns?: 2 | 3;
+  children: CardSpec[];
+};
+
 export type CodeCard = { kind: "code"; title?: string; language?: string; code: string; filename?: string };
 
 export type DiffCard = {
@@ -355,6 +376,7 @@ export type BuiltinCard =
   | FunnelCard
   | GaugeCard
   | TreeCard
+  | LayoutCard
   | ChoiceCard
   | FormCard
   | ConfirmCard;

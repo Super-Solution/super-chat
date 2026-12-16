@@ -13,6 +13,8 @@
 import { estimateJsonTokens } from "../tokens/estimate.js";
 import { check, defineCardKind, failed, isObj, type CardKindDefinition, type CardValidation } from "./registry.js";
 import type { CardSpec } from "./types.js";
+import { cardSourceSchema } from "./source-shape.js";
+import { layoutCard } from "./layout.js";
 
 const ok: CardValidation = { ok: true };
 
@@ -33,6 +35,7 @@ const FORMATS = ["text", "number", "currency", "percent", "bytes", "duration", "
 
 export const tableCard: CardKindDefinition = {
   kind: "table",
+  bindable: ["columns", "rows", "caption"],
   summary: "Many items sharing the same fields. Search results, inventories, case lists, line items, survey rows.",
   estimateTokens: tokensOf,
   schema: {
@@ -59,6 +62,7 @@ export const tableCard: CardKindDefinition = {
       rows: { type: "array", items: { type: "object" }, description: "Objects keyed by column.key." },
       sortBy: { type: "string" },
       sortDir: { type: "string", enum: ["asc", "desc"] },
+      source: cardSourceSchema,
     },
   },
   validate(spec) {
@@ -89,6 +93,7 @@ export const tableCard: CardKindDefinition = {
 
 export const statsCard: CardKindDefinition = {
   kind: "stats",
+  bindable: ["items"],
   summary: "A row of headline numbers, optionally with change vs a prior period. Totals, counts, rates, before/after.",
   estimateTokens: tokensOf,
   schema: {
@@ -113,6 +118,7 @@ export const statsCard: CardKindDefinition = {
           },
         },
       },
+      source: cardSourceSchema,
     },
   },
   validate(spec) {
@@ -135,6 +141,7 @@ export const statsCard: CardKindDefinition = {
 
 export const chartCard: CardKindDefinition = {
   kind: "chart",
+  bindable: ["series", "candles", "annotations"],
   summary:
     "Plot shape over time or across categories. `variant:\"series\"` with `series[]` for line/area/bar/scatter; `variant:\"candlestick\"` with `candles[]` for OHLC.",
   estimateTokens: tokensOf,
@@ -196,6 +203,7 @@ export const chartCard: CardKindDefinition = {
           },
         },
       },
+      source: cardSourceSchema,
     },
   },
   validate(spec) {
@@ -1087,6 +1095,8 @@ export const BUILTIN_CARDS: CardKindDefinition[] = [
   /* @__PURE__ */ defineCardKind(codeCard),
   /* @__PURE__ */ defineCardKind(diffCard),
   /* @__PURE__ */ defineCardKind(mediaCard),
+  // composition: other cards, placed together
+  /* @__PURE__ */ defineCardKind(layoutCard),
   // interactive — these ask the user and pause the run
   /* @__PURE__ */ defineCardKind(choiceCard),
   /* @__PURE__ */ defineCardKind(formCard),

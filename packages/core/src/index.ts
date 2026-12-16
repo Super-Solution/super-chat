@@ -99,7 +99,24 @@ export * from "./documents/index.js";
 // cards
 export * from "./cards/types.js";
 export { stripCardPayload } from "./cards/types.js";
-export { CardRegistry, makeCard, check, defineCardKind, type CardKindDefinition, type CardKindInput, type CardValidation } from "./cards/registry.js";
+export { CardRegistry, makeCard, check, defineCardKind, type CardKindDefinition, type CardKindInput, type CardValidation, type CardValidationContext } from "./cards/registry.js";
+export { layoutCard, LAYOUT_LIMITS } from "./cards/layout.js";
+export {
+  CARD_SOURCE_LIMITS,
+  cardSourceSchema,
+  getCardSource,
+  authorizeCardSource,
+  createCardSourceRunner,
+  applyCardSourceOutput,
+  bindableFields,
+  type CardSource,
+  type CardRefresh,
+  type CardSourceInvocation,
+  type CardSourceRunner,
+  type CardSourceRunnerOptions,
+  type CardSourceAuthorization,
+  type CardSourceApplied,
+} from "./cards/source.js";
 export * from "./cards/card-ref.js";
 export {
   BUILTIN_CARDS,

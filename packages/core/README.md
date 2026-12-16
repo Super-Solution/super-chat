@@ -17,7 +17,7 @@ design decisions.
 | `context` | derives a token-budgeted context from named sources every turn |
 | `skills` | trigger + cost units that inject prompt text and unlock tools |
 | `tools` | capability registry with explicit preset allowlists |
-| `cards` | validator + schema for the 23 built-in agent-card kinds |
+| `cards` | validator + schema for the 24 built-in agent-card kinds (and `source`, refreshing a card from a read tool) |
 | `runtime` | the agent loop, tool execution, background job polling |
 | `runtime/metering` | provider-neutral step/run usage records and an optional delivery sink |
 | `memory`, `retrieval` | pluggable long-term memory and cited-evidence retrieval seams; a `MemoryStore` may also offer `subscribe` and `restore` for a memory screen. `memoryPreset("preferences" \| "companion" \| "readonly", { store })` returns the memory source, tools (`remember`, `createRecallTool`'s `recallMemory`) and skill in one call; stores take a `seed`; `scopedMemoryStore` separates memory per user or workspace with an optional read-only shared layer; `exportMemory` / `importMemory` move it as versioned JSON ([guide](../../docs/guide/context.md#memory-in-one-call-presets)) |
