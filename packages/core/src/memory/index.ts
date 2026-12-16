@@ -35,3 +35,9 @@ export {
   type ImportMemoryResult,
 } from "./snapshot.js";
 export { memoryPreset, MEMORY_PRESETS, type MemoryPresetName, type MemoryPresetOptions, type MemoryWiring } from "./presets.js";
+export {
+  rankMemoryByEmbedding,
+  memoryEmbeddingText,
+  type EmbeddingRankOptions,
+  type MemoryRanker,
+} from "./rank-embedding.js";
