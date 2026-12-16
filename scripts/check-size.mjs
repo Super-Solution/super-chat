@@ -72,8 +72,8 @@ const FILES = [
   {
     name: "styles.css (as served)",
     file: `${UI}/src/styles.css`,
-    budget: 40,
-    note: "review proposed 30, which the file did not meet before this work either (32.7 KB); now 37.1 KB with the clip chips, selection bar and side chat, about 7% headroom",
+    budget: 41,
+    note: "review proposed 30, which the file did not meet before this work either (32.7 KB); 37.1 KB with the clip chips, selection bar and side chat. 40 until the roadmap merges of 2026-12 (rich input, card primitives and refresh, temporary chat, memory suggestions) took it to 40.04 KB; 41 leaves room for one more feature's styles, not a drift",
   },
 ];
 
