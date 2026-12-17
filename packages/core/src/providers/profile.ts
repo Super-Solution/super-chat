@@ -8,6 +8,7 @@ import { createAnthropicProvider } from "./anthropic/adapter.js";
 import { createGeminiProvider } from "./gemini/adapter.js";
 import { createOpenAIProvider } from "./openai/adapter.js";
 import type { ModelInfo, Provider, ProviderCapabilities } from "./types.js";
+import { withMessageLimit } from "./wrap.js";
 
 export type ProviderProtocol = "openai-responses" | "openai-chat" | "anthropic-messages" | "gemini-generate";
 
@@ -20,6 +21,12 @@ export type ProviderProfile = {
   baseUrl: string;
   models?: ModelInfo[];
   capabilities?: Partial<ProviderCapabilities>;
+  /**
+   * The most messages one request may hold, when the endpoint refuses more (Super Router takes 100). The provider
+   * built from the profile leaves out the oldest messages to stay under it, keeping the person's last message
+   * (see `withMessageLimit`). Absent: no limit is applied.
+   */
+  maxMessages?: number;
 };
 
 export const OPENAI_OFFICIAL_PROFILE: ProviderProfile = {
@@ -66,6 +73,9 @@ export function normalizeProviderProfile(profile: ProviderProfile): ProviderProf
     throw new Error("Provider profile id must use letters, numbers, dots, underscores, or hyphens.");
   }
   if (!label) throw new Error("Provider profile label is required.");
+  if (profile.maxMessages !== undefined && (typeof profile.maxMessages !== "number" || !Number.isInteger(profile.maxMessages) || profile.maxMessages < 1)) {
+    throw new Error("Provider profile maxMessages must be a whole number of at least 1.");
+  }
 
   let url: URL;
   try {
@@ -106,12 +116,13 @@ export function createProviderFromProfile(profileInput: ProviderProfile, transpo
     ...(profile.capabilities ? { capabilities: profile.capabilities } : {}),
   };
 
-  if (profile.protocol === "anthropic-messages") return createAnthropicProvider(common);
-  if (profile.protocol === "gemini-generate") return createGeminiProvider(common);
-  return createOpenAIProvider({
-    ...common,
-    dialect: profile.protocol === "openai-chat" ? "chat" : "responses",
-  });
+  const provider =
+    profile.protocol === "anthropic-messages"
+      ? createAnthropicProvider(common)
+      : profile.protocol === "gemini-generate"
+        ? createGeminiProvider(common)
+        : createOpenAIProvider({ ...common, dialect: profile.protocol === "openai-chat" ? "chat" : "responses" });
+  return profile.maxMessages === undefined ? provider : withMessageLimit(provider, { maxMessages: profile.maxMessages });
 }
 
 export type ProfileDirectTransportConfig = Omit<DirectTransportConfig, "baseUrl" | "authStyle">;

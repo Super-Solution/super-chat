@@ -185,3 +185,66 @@ describe("Chat dialect: sync and stream agree", () => {
     expect(partsFromChat(res)).toEqual([{ type: "text", text: "Plain answer." }]);
   });
 });
+
+/**
+ * A server that fails in the middle of a reply sends one `data: {"error": ...}` frame and stops: no finish reason,
+ * no [DONE]. Super Router does exactly this when its own stream to the model breaks. Read as nothing, the frame left
+ * a stream "ended before it finished" whatever the cause.
+ */
+describe("streamChat error frames", () => {
+  const raw = (lines: string[]): ReadableStream<Uint8Array> => {
+    const encoder = new TextEncoder();
+    return new ReadableStream({
+      start(controller) {
+        for (const l of lines) controller.enqueue(encoder.encode(l));
+        controller.close();
+      },
+    });
+  };
+  const frame = (o: unknown) => `data: ${JSON.stringify(o)}\n\n`;
+
+  it("ends the stream with the server's own code and message", async () => {
+    const events = await collect(
+      raw([frame(chunk({ content: "partial " })), frame({ error: { code: "stream_interrupted", message: "upstream closed" } })]),
+    );
+    expect(events.filter((e) => e.type === "text-delta")).toHaveLength(1);
+    const error = events.at(-1) as Extract<StreamEvent, { type: "error" }>;
+    expect(error.type).toBe("error");
+    const failure = error.error as { kind: string; message: string; retryable: boolean };
+    expect(failure.message).toContain("stream_interrupted");
+    expect(failure.message).toContain("upstream closed");
+    // A code the kit does not know is a stream that broke: asked again, like a stream cut short.
+    expect(failure.kind).toBe("network");
+    expect(failure.retryable).toBe(true);
+    expect(events.some((e) => e.type === "finish")).toBe(false);
+  });
+
+  it("keeps the kind of a code the kit knows", async () => {
+    const events = await collect(raw([frame({ error: { type: "rate_limit_exceeded", message: "slow down" } })]));
+    expect((events.at(-1) as Extract<StreamEvent, { type: "error" }>).error).toMatchObject({ kind: "rate-limit" });
+    const context = await collect(raw([frame({ error: { code: "context_length_exceeded", message: "too long" } })]));
+    expect((context.at(-1) as Extract<StreamEvent, { type: "error" }>).error).toMatchObject({ kind: "context-length" });
+  });
+
+  it("reads an error that is a bare string, or empty", async () => {
+    const text = await collect(raw([frame({ error: "model overloaded" })]));
+    expect((text.at(-1) as Extract<StreamEvent, { type: "error" }>).error).toMatchObject({ message: expect.stringContaining("model overloaded") });
+    const empty = await collect(raw([frame({ error: {} })]));
+    expect((empty.at(-1) as Extract<StreamEvent, { type: "error" }>).type).toBe("error");
+  });
+
+  it("ignores an error frame that arrives after the reply finished", async () => {
+    const events = await collect(raw([frame(chunk({ content: "done" }, "stop")), frame({ error: { message: "late" } }), "data: [DONE]\n\n"]));
+    expect(events.at(-1)).toMatchObject({ type: "finish", finishReason: "stop" });
+    expect(events.some((e) => e.type === "error")).toBe(false);
+  });
+
+  it("does not take a normal chunk for an error", async () => {
+    const events = await collect(sse([{ ...chunk({ content: "hi" }), error: null }, chunk({}, "stop")]));
+    expect(events.at(-1)).toMatchObject({ type: "finish", finishReason: "stop" });
+  });
+
+  it("still says the stream ended early when it simply ends", async () => {
+    await expect(collect(raw([frame(chunk({ content: "half" }))]))).rejects.toThrow(/ended before it finished/);
+  });
+});
