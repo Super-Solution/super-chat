@@ -3921,3 +3921,14 @@ button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text)
   .sc-plan__step[data-status="failed"] .sc-plan__node { border: 3px double CanvasText; }
   .sc-plan__step[data-status="skipped"] .sc-plan__node { border: 1px dashed CanvasText; }
 }
+
+/* The form a bad thumb opens (FeedbackForm) */
+.sc-feedback-form { display: grid; gap: var(--sc-sp-12); margin-top: var(--sc-sp-8); padding: var(--sc-sp-12); border: 1px solid var(--sc-border); border-radius: var(--sc-radius-sm); font-size: var(--sc-fs-ui); }
+.sc-feedback-form fieldset { display: grid; gap: var(--sc-sp-8); margin: 0; padding: 0; border: 0; }
+.sc-feedback-form legend { padding: 0; margin-bottom: var(--sc-sp-8); font-weight: 600; }
+.sc-feedback-form__choice, .sc-feedback-form__share { display: flex; align-items: flex-start; gap: var(--sc-sp-8); }
+.sc-feedback-form__share small { display: block; }
+.sc-feedback-form__note { display: grid; gap: var(--sc-sp-4); }
+.sc-feedback-form__note textarea { width: 100%; resize: vertical; font: inherit; }
+.sc-feedback-form__problem { margin: 0; }
+.sc-feedback-form__actions { display: flex; flex-wrap: wrap; gap: var(--sc-sp-8); }

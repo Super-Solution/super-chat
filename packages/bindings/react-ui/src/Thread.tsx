@@ -20,6 +20,7 @@ import {
   type ContextClip,
   type CardSpec,
   type ContentPart,
+  type FeedbackDetail,
   type MediaSource,
   type Message,
   type RunState,
@@ -48,6 +49,7 @@ import { TemporaryChatNotice } from "./temporary.js";
 import { describeCall, previewJson } from "./tool-display.js";
 import { EmptyThread, type Suggestion } from "./Suggestions.js";
 import { MemoryNotes } from "./memory.js";
+import { FeedbackForm, type FeedbackFormConfig } from "./feedback.js";
 
 function partsOf(message: Message) {
   const cards: Card[] = [];
@@ -115,17 +117,21 @@ function MessageMeta({
   onRegenerate,
   feedback,
   onFeedback,
+  form,
   extra,
 }: {
   meta?: TurnMeta;
   source: string;
   onRegenerate?: () => void;
   feedback?: MessageFeedback;
-  onFeedback?: (value: MessageFeedback | null) => void;
+  onFeedback?: (value: MessageFeedback | null, detail?: FeedbackDetail) => void | Promise<void>;
+  /** The bad thumb opens this form instead of reporting at once (see `ThreadProps.feedbackForm`). */
+  form?: { config: FeedbackFormConfig; initial?: FeedbackDetail };
   extra?: ReactNode;
 }) {
   const labels = useLabels();
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const [formOpen, setFormOpen] = useState(false);
   const bits = [
     meta?.ms ? formatMs(meta.ms) : null,
     // Step count only when the turn actually looped — "1 step" is noise.
@@ -134,7 +140,15 @@ function MessageMeta({
     meta?.usage?.totalTokens ? `${meta.usage.totalTokens.toLocaleString()} tok` : null,
   ].filter(Boolean);
 
+  const press = (value: MessageFeedback) => {
+    if (value === "down" && form) return setFormOpen((open) => !open);
+    setFormOpen(false);
+    // A host that could not keep the verdict rejects; the thread has already put the mark back.
+    void Promise.resolve(onFeedback?.(feedback === value ? null : value)).catch(() => {});
+  };
+
   return (
+    <>
     <div className="sc-msgmeta">
       {bits.length ? <span className="sc-msgmeta__facts">{bits.join(" · ")}</span> : null}
       <button
@@ -165,9 +179,10 @@ function MessageMeta({
               type="button"
               className="sc-btn sc-btn--ghost sc-btn--sm sc-feedback__btn"
               aria-pressed={feedback === value}
+              aria-expanded={value === "down" && form ? formOpen : undefined}
               aria-label={value === "up" ? labels.feedbackGood : labels.feedbackBad}
               title={value === "up" ? labels.feedbackGood : labels.feedbackBad}
-              onClick={() => onFeedback(feedback === value ? null : value)}
+              onClick={() => press(value)}
             >
               <ThumbIcon down={value === "down"} />
             </button>
@@ -176,6 +191,25 @@ function MessageMeta({
       ) : null}
       {extra}
     </div>
+    {formOpen && form && onFeedback ? (
+      <FeedbackForm
+        reasons={form.config.reasons}
+        note={form.config.note}
+        share={form.config.share}
+        labels={form.config.labels}
+        initial={form.initial}
+        onSubmit={async (detail) => {
+          await onFeedback("down", detail);
+          setFormOpen(false);
+        }}
+        onCancel={() => setFormOpen(false)}
+        onTakeBack={feedback === "down" ? async () => {
+          await onFeedback(null);
+          setFormOpen(false);
+        } : undefined}
+      />
+    ) : null}
+    </>
   );
 }
 
@@ -205,8 +239,13 @@ export type MessageViewProps = {
   onRegenerate?: () => void;
   /** This answer's current verdict, for the thumbs. The host owns it; the kit only shows it. */
   feedback?: MessageFeedback;
-  /** Shows thumbs under answers and reports each press. Omit and no thumbs are drawn. */
-  onFeedback?: (message: Message, value: MessageFeedback | null) => void;
+  /**
+   * Shows thumbs under answers and reports each press. Omit and no thumbs are drawn. With `feedbackForm`, a bad verdict
+   * arrives with the reader's `detail`; it may return a promise, and a rejection keeps the form open with the error.
+   */
+  onFeedback?: (message: Message, value: MessageFeedback | null, detail?: FeedbackDetail) => void | Promise<void>;
+  /** Turns the bad thumb into a form (reasons, note, optional consent). See `FeedbackFormConfig`. */
+  feedbackForm?: FeedbackFormConfig;
   /** More controls in an answer's row, after Copy, Retry and the thumbs (Share, Pin, Save…). */
   actions?: (message: Message, source: string) => ReactNode;
   /** Makes the "Remembered" / "Forgot" note beside an answer a button that opens the host's memory screen at that fact. */
@@ -217,7 +256,7 @@ export type MessageViewProps = {
 // long conversation re-draws all of its history for every streamed token (2,000 messages: ~70 ms a token).
 // `@__PURE__`: a bare top-level call cannot be dropped by a bundler, and keeping it made every card in the
 // catalogue part of a CodeBlock-only bundle (3 KB -> 29 KB gzip; the size gate catches it).
-export const MessageView = /* @__PURE__ */ memo(function MessageView({ message, respond, onRegenerate, feedback, onFeedback, actions, onOpenMemory }: MessageViewProps) {
+export const MessageView = /* @__PURE__ */ memo(function MessageView({ message, respond, onRegenerate, feedback, onFeedback, feedbackForm, actions, onOpenMemory }: MessageViewProps) {
   const labels = useLabels();
   const { cards, rest, providerTools } = useMemo(() => partsOf(message), [message]);
   const isInteractive = useInteractiveKinds();
@@ -347,7 +386,8 @@ export const MessageView = /* @__PURE__ */ memo(function MessageView({ message, 
           source={source}
           onRegenerate={onRegenerate}
           feedback={feedback}
-          onFeedback={onFeedback ? (value) => onFeedback(message, value) : undefined}
+          onFeedback={onFeedback ? (value, detail) => onFeedback(message, value, detail) : undefined}
+          form={feedbackForm ? { config: feedbackForm, initial: feedbackForm.initial?.(message) } : undefined}
           extra={actions?.(message, source)}
         />
       ) : null}
@@ -982,8 +1022,13 @@ export type ThreadProps = {
    * string falls back to the generic line.
    */
   formatError?: (error: unknown) => string;
-  /** Shows thumbs under each answer and reports a press. Omit and none are drawn. */
-  onFeedback?: (message: Message, value: MessageFeedback | null) => void;
+  /**
+   * Shows thumbs under each answer and reports a press. Omit and none are drawn. With `feedbackForm`, a bad verdict
+   * arrives with the reader's `detail`; return a promise and a rejection keeps the form open with the error's message.
+   */
+  onFeedback?: (message: Message, value: MessageFeedback | null, detail?: FeedbackDetail) => void | Promise<void>;
+  /** Turns the bad thumb into a form: which of your reasons apply, a note, and (if you ask) consent to read the exchange. */
+  feedbackForm?: FeedbackFormConfig;
   /** More controls in each answer's row (Share, Pin, Save…). Receives the answer's Markdown source. */
   actions?: (message: Message, source: string) => ReactNode;
   /**
@@ -1004,7 +1049,7 @@ export function Thread(props: ThreadProps) {
   return host ? body : <CardRefProvider host={builtinCardRefHost}>{body}</CardRefProvider>;
 }
 
-function ThreadBody({ empty, suggestions, formatError, onFeedback, actions, onOpenMemory }: ThreadProps) {
+function ThreadBody({ empty, suggestions, formatError, onFeedback, feedbackForm, actions, onOpenMemory }: ThreadProps) {
   const labels = useLabels();
   const { messages, status, error, regenerate, isRunning } = useThread();
   const { respond } = useCardAction();
@@ -1018,6 +1063,8 @@ function ThreadBody({ empty, suggestions, formatError, onFeedback, actions, onOp
   const [pinned, setPinned] = useState(true);
   // What each answer was marked as. Kept here so a press shows at once; the host's callback is what persists it.
   const [verdicts, setVerdicts] = useState<Record<string, MessageFeedback>>({});
+  const verdictsRef = useRef(verdicts);
+  verdictsRef.current = verdicts;
 
   // A question the person has to answer is brought into view wherever they had
   // scrolled to. A button high up a surface can raise one at the bottom of the
@@ -1041,14 +1088,23 @@ function ThreadBody({ empty, suggestions, formatError, onFeedback, actions, onOp
 
   // One function for every message, so a message whose own props did not change is not drawn again.
   const markFeedback = useCallback(
-    (message: Message, value: MessageFeedback | null) => {
-      setVerdicts((prev) => {
-        const next = { ...prev };
-        if (value) next[message.id] = value;
-        else delete next[message.id];
-        return next;
-      });
-      onFeedback?.(message, value);
+    async (message: Message, value: MessageFeedback | null, detail?: FeedbackDetail) => {
+      const mark = (to: MessageFeedback | null | undefined) =>
+        setVerdicts((prev) => {
+          const next = { ...prev };
+          if (to) next[message.id] = to;
+          else delete next[message.id];
+          return next;
+        });
+      const before = verdictsRef.current[message.id];
+      mark(value);
+      try {
+        await onFeedback?.(message, value, detail);
+      } catch (e) {
+        // The host could not keep it: show what was true before, and let a form say why.
+        mark(before);
+        throw e;
+      }
     },
     [onFeedback],
   );
@@ -1088,6 +1144,7 @@ function ThreadBody({ empty, suggestions, formatError, onFeedback, actions, onOp
                 onRegenerate={m.id === lastAssistant && !isRunning ? retry : undefined}
                 feedback={verdicts[m.id]}
                 onFeedback={onFeedback ? markFeedback : undefined}
+                feedbackForm={feedbackForm}
                 actions={actions}
                 onOpenMemory={onOpenMemory}
               />

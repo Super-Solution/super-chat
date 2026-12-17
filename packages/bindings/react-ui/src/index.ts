@@ -80,6 +80,7 @@ export {
   type MessageViewProps,
   type MessageFeedback,
 } from "./Thread.js";
+export { FeedbackForm, feedbackFormLabelsEn, feedbackFormLabelsZhTW, type FeedbackFormProps, type FeedbackFormConfig, type FeedbackFormLabels } from "./feedback.js";
 export {
   useComposer,
   useComposerContext,
