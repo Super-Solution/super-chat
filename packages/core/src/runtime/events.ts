@@ -86,6 +86,12 @@ export type RunEvent =
    * tool never ran. A Super Chat event, for inspectors and logs; followers that do not know it skip it.
    */
   | { type: "repeat-blocked"; callId: string; name: string; input: unknown; count: number }
+  /**
+   * `RunConfig.beforeFinish` sent the model back: the step ended without a tool call and the host said the answer was
+   * not finished. `nudge` counts the reminders of this run (1-based); `message` is the reminder as the model reads it.
+   * A Super Chat event, for inspectors and logs; followers that do not know it skip it.
+   */
+  | { type: "finish-nudge"; step: number; nudge: number; message: string; reason?: string }
   /** A card was produced — by a tool result, or mid-execution by a long tool. */
   | { type: "card"; card: Card }
   | { type: "card-updated"; cardId: string; spec: CardSpec }
@@ -131,6 +137,8 @@ export type RunState = {
   job?: { handle: JobHandle; status: JobStatus };
   /** Calls the repeat guard blocked this run: the trace of a model going round in circles. */
   repeats?: { callId: string; name: string; count: number }[];
+  /** Reminders `beforeFinish` sent this run, in order. */
+  nudges?: { step: number; nudge: number; reason?: string }[];
   pendingCard?: Card;
   error?: unknown;
   finishReason?: FinishReason;
@@ -172,6 +180,8 @@ export function reduceRunEvent(state: RunState, event: RunEvent): RunState {
       return { ...state, runId: event.runId, mode: event.mode, status: "running", steps: Math.max(state.steps, event.step + 1) };
     case "repeat-blocked":
       return { ...state, repeats: [...(state.repeats ?? []), { callId: event.callId, name: event.name, count: event.count }] };
+    case "finish-nudge":
+      return { ...state, nudges: [...(state.nudges ?? []), { step: event.step, nudge: event.nudge, ...(event.reason ? { reason: event.reason } : {}) }] };
     case "run-snapshot":
       // REPLACE, not merge: the sender cannot know what this consumer missed,
       // so anything kept from before could be shown twice. What is live-only

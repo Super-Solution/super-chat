@@ -10,7 +10,7 @@
 // parallel tool calls so often come out with merged arguments.
 
 import { parseSSE, parseSSEJson } from "../../transport/sse.js";
-import { AgentError } from "../../errors.js";
+import { AgentError, toAgentError } from "../../errors.js";
 import { repairToolArguments } from "../../tools/repair.js";
 import { text } from "../shared.js";
 import type { StreamEvent } from "../types.js";
@@ -136,6 +136,31 @@ export async function* streamResponses(
   throw new AgentError("network", "The model's stream ended before it finished.", { provider: "openai" });
 }
 
+/**
+ * The error a Chat Completions server sends in the middle of a reply: a frame `data: {"error": {...}}` with no
+ * `choices`, after which it stops (no finish reason, no `[DONE]`). Super Router does this when its own stream to the
+ * model fails, and OpenAI-compatible servers do it for a failure after the reply began.
+ *
+ * Read as nothing, that frame left the stream "ended before it finished" for every cause, and the real code and message
+ * never reached the person or the retry policy. `error` may be an object (`{ message, code | type }`) or a bare string.
+ * A code the kit knows (`rate_limit_exceeded`, `server_error`, `context_length_exceeded`...) keeps its kind; a code it
+ * does not know is a stream that broke, so it is `network`: asked again, like the same stream cut short.
+ */
+function chatErrorFrame(data: unknown): AgentError | undefined {
+  if (data === null || typeof data !== "object") return undefined;
+  const frame = data as { error?: unknown; choices?: unknown };
+  if (frame.error === undefined || frame.error === null || Array.isArray(frame.choices)) return undefined;
+  const words = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+  const e = frame.error;
+  const object = typeof e === "object" && !Array.isArray(e) ? (e as Record<string, unknown>) : undefined;
+  const code = words(object?.code) ?? words(object?.type);
+  const message = words(object ? object.message : e);
+  const said = [code, message].filter((w, i, all) => w !== undefined && all.indexOf(w) === i).join(": ");
+  const text = said ? `The model's stream reported an error: ${said}` : "The model's stream reported an error.";
+  const known = toAgentError({ message: text, code: code ?? "" }, "openai");
+  return new AgentError(known.kind === "unknown" ? "network" : known.kind, text, { provider: "openai", detail: e });
+}
+
 async function* chatChunks(
   body: ReadableStream<Uint8Array>,
   onDone: () => void,
@@ -170,6 +195,13 @@ export async function* streamChat(body: ReadableStream<Uint8Array>): AsyncGenera
   let sawDone = false;
   for await (const { data } of chatChunks(body, () => (sawDone = true))) {
     if (data === null || typeof data !== "object") continue; // not a chunk (`data: null`, a bare number)
+    // An error frame after the reply finished changes nothing; before that it IS the end of the reply.
+    const failure = chatErrorFrame(data);
+    if (failure) {
+      if (finish) continue;
+      yield { type: "error", error: failure };
+      return;
+    }
     if (!started) {
       started = true;
       const id = text(data.id);

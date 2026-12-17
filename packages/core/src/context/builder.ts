@@ -13,7 +13,9 @@ import { lastUserText, stripUiOnlyParts } from "../content/parts.js";
 import type { Message } from "../content/types.js";
 import { isCardCarrier, stripCardPayload } from "../cards/types.js";
 import { compactHistory, type Summarizer } from "./compaction.js";
-import { createBudget, packByPriority, type TokenBudget } from "../tokens/budget.js";
+import { countMessageTokens, createBudget, packByPriority, type TokenBudget } from "../tokens/budget.js";
+import { stubOldToolResults, type StubOptions } from "./stub.js";
+import { lastUserMessage } from "./message-limit.js";
 import { estimateTokens, type TokenCounter } from "../tokens/estimate.js";
 import type { SkillRegistry } from "../skills/registry.js";
 import type { ResolvedSkill } from "../skills/types.js";
@@ -38,6 +40,21 @@ export type ContextBuilderOptions = {
    * renders above the text.
    */
   cardPlacementNote?: string;
+  /**
+   * Keep the person's last message when history is cut. Cutting drops the OLDEST messages, and in a long run that is
+   * the question: every later pass (a reminder, a retry, a second look) is built from the question plus everything
+   * the run has read, and once that passes the history share the question goes first, leaving the model with its own
+   * tool calls and nothing to answer. With this on, the question is put back in front of what was kept (after the
+   * summary, when there is one) and the share the rest may use is made smaller by its size, so the request is no
+   * larger than planned. Default false: the history is cut as it always was.
+   */
+  pinQuestion?: boolean;
+  /**
+   * Replace big, old tool results with a short stub before the history is measured, so the cut comes later or not at
+   * all (see `stubOldToolResults`). A run builds its context once, so to stub inside a long run wrap the provider
+   * with `withToolResultStubs` as well. Default off.
+   */
+  stubToolResults?: StubOptions;
 };
 
 const DEFAULT_CARD_NOTE = [
@@ -234,14 +251,44 @@ export class ContextBuilder {
       .map(stripUiOnlyParts)
       .map(stripCardPayloads);
 
+    const stubbed = this.opts.stubToolResults ? stubOldToolResults(sanitized, this.opts.stubToolResults) : sanitized;
+
     const historyLimit = Math.max(1_000, budget.shares.history);
-    const compaction = await compactHistory(sanitized, {
-      limitTokens: historyLimit,
+    const compactOptions = {
       keepRecent: this.opts.keepRecent ?? 8,
       summarizer: this.opts.summarizer,
       counter,
       signal: input.signal,
-    });
+    };
+    let compaction = await compactHistory(stubbed, { limitTokens: historyLimit, ...compactOptions });
+
+    // The question is the oldest thing in a long run, so it is the first the cut takes. Only when it WAS taken is
+    // anything done: the rest is compacted again into what is left of the share, and the question put back.
+    const pinnedMessage = this.opts.pinQuestion ? lastUserMessage(stubbed) : undefined;
+    if (pinnedMessage && compaction.strategy !== "none" && !compaction.messages.includes(pinnedMessage)) {
+      const rest = stubbed.filter((m) => m !== pinnedMessage);
+      const room = Math.max(1_000, historyLimit - countMessageTokens(pinnedMessage, counter));
+      const again = await compactHistory(rest, { limitTokens: room, ...compactOptions });
+      // Where the question stands: after the summary and anything older than it that was kept.
+      const at = stubbed.indexOf(pinnedMessage);
+      const order = new Map(stubbed.map((m, i) => [m, i] as const));
+      let place = 0;
+      while (place < again.messages.length) {
+        const m = again.messages[place]!;
+        const index = order.get(m);
+        if (index !== undefined && index > at) break;
+        place += 1;
+      }
+      const messages = [...again.messages.slice(0, place), pinnedMessage, ...again.messages.slice(place)];
+      compaction = {
+        ...again,
+        messages,
+        droppedCount: again.droppedCount,
+        tokensAfter: again.tokensAfter + countMessageTokens(pinnedMessage, counter),
+        tokensBefore: compaction.tokensBefore,
+      };
+      warnings.push("The person's last message was kept in front of the history that was cut.");
+    }
 
     if (compaction.strategy !== "none") {
       entries.push({
