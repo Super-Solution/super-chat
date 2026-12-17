@@ -503,6 +503,23 @@
 .sc-panel__body { flex: 1; min-height: 0; overflow: auto; padding: var(--sc-sp-12); display: flex; flex-direction: column; }
 .sc-panel__body > .sc-card, .sc-panel__body > .sc-plugin-card { margin: 0; flex: 1; min-height: 0; }
 .sc-panel__body > .sc-plugin-card { display: flex; flex-direction: column; }
+.sc-panel__pin[aria-pressed="true"] { background: var(--sc-live-accent-tint); color: var(--sc-live-accent-strong); }
+.sc-panel__tabs { display: flex; gap: var(--sc-sp-4); padding: var(--sc-sp-4) var(--sc-sp-12) 0; border-bottom: 1px solid var(--sc-border); overflow-x: auto; flex: none; scrollbar-width: thin; }
+.sc-panel__tab { display: inline-flex; align-items: center; max-width: 12rem; flex: none; border: 1px solid transparent; border-bottom: 0; border-radius: var(--sc-radius-sm) var(--sc-radius-sm) 0 0; }
+.sc-panel__tab--active { background: var(--sc-bg); border-color: var(--sc-border); margin-bottom: -1px; }
+.sc-panel__tabbtn { display: inline-flex; align-items: center; gap: var(--sc-sp-6); min-width: 0; padding: var(--sc-sp-6) var(--sc-sp-4) var(--sc-sp-6) var(--sc-sp-8); border: 0; background: none; color: var(--sc-text-muted); font: inherit; font-size: var(--sc-fs-meta); cursor: pointer; }
+.sc-panel__tab--active .sc-panel__tabbtn { color: var(--sc-text); font-weight: 600; }
+.sc-panel__tabtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-panel__tabmark { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--sc-accent); }
+.sc-panel__tabclose { display: inline-flex; padding: var(--sc-sp-4); border: 0; background: none; color: var(--sc-text-muted); border-radius: var(--sc-radius-xs); cursor: pointer; }
+.sc-panel__tabclose:hover, .sc-panel__tabbtn:hover { color: var(--sc-text); }
+.sc-panel__handle { flex: none; width: 9px; margin: 0 -4px; cursor: col-resize; touch-action: none; position: relative; z-index: 1; }
+.sc-panel__handle::after { content: ""; position: absolute; inset: 0 4px; background: var(--sc-border); transition: background 0.15s; }
+.sc-panel__handle:hover::after, .sc-panel__handle:focus-visible::after { background: var(--sc-accent); }
+.sc-panel-sheet { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; justify-content: flex-end; }
+.sc-panel-sheet__scrim { position: absolute; inset: 0; border: 0; padding: 0; background: rgb(0 0 0 / 0.4); cursor: default; }
+.sc-panel-sheet__body { position: relative; display: flex; flex-direction: column; height: 88dvh; overflow: hidden; background: var(--sc-bg); border-top: 1px solid var(--sc-border); border-radius: var(--sc-radius) var(--sc-radius) 0 0; outline: none; }
+.sc-panel-sheet__grip { width: 40px; height: 4px; flex: none; margin: var(--sc-sp-8) auto 0; border-radius: var(--sc-radius-pill); background: var(--sc-border); }
 
 /* Memory: the facts the agent keeps across conversations. The screen fills the
    width it is given and scrolls its list; the host decides drawer, sheet or page. */
