@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
+
+Roll-up of everything merged since 0.9.0. What changes for an existing host without any new option:
+
+- **On by default (a bug fix):** a Chat Completions stream that breaks in the middle of a reply and sends an `error` frame now ends with that error's code and message, not "ended before it finished".
+- **On by default (new behaviour a host did not ask for):** none else. Memory extraction, the repeat guard, checkpoints, the egress guard, `pinQuestion`, `stubToolResults`, `maxMessages`, `beforeFinish`, the feedback form and `ChatPanelProvider`'s `tabs` are all off until set. `createTokenCounter` changes nothing until its result is passed as `counter`; `estimateTokens` is unchanged.
+- **Changed for existing `AgentInput` users:** it is rebuilt on the composer primitives with the same props, markup and classes, and now follows their shared rules: the Enter that confirms an IME candidate no longer submits, Esc stops a run when `onStop` is given, a Shift+Enter line break is kept, a paste arrives as plain text, and a pasted or dropped file goes to `onAttach`.
+- Cards, `Composer.RichInput`, actions, `layout`, card sources and the other additions below are new exports or new kinds; a host that does not use them is unaffected. `AgentInput` is deprecated, not removed.
 
 ### Added
 
