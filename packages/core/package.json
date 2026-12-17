@@ -1,6 +1,6 @@
 {
   "name": "@supersolutions/super-chat-core",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "engines": { "node": ">=20" },
   "description": "Provider-agnostic agent core: content model, skills, context assembly, tools, runtime, and hand-rolled provider adapters.",
   "license": "Apache-2.0",

@@ -1,6 +1,6 @@
 {
   "name": "@supersolutions/super-chat-plugin",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "engines": { "node": ">=20" },
   "description": "Plugin host for super-chat: install a super-protocol ChatPlugin into the card registry and render its cards in React.",
   "license": "Apache-2.0",
