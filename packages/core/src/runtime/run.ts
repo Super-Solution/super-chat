@@ -11,7 +11,7 @@
 // Everything after that — tool dispatch, card suspension, stop conditions,
 // history append — is identical, which is the point.
 
-import { assistantMessage, nextId } from "../content/parts.js";
+import { assistantMessage, messageText, nextId } from "../content/parts.js";
 import type { ContentPart, FinishReason, Message, Usage } from "../content/types.js";
 import { stripCardPayload, type Card, type CardAction, type CardSpec } from "../cards/types.js";
 import { makeCard } from "../cards/registry.js";
@@ -45,6 +45,7 @@ import {
   type MeteringSource,
 } from "./metering.js";
 import { shouldStop, type StopCondition } from "./stop.js";
+import { DEFAULT_MAX_FINISH_NUDGES, FINISH_NUDGE_MARK, isFinishNudge, type BeforeFinish } from "./finish-hook.js";
 import { foldSurfaces, SurfaceLedger } from "../surfaces/ledger.js";
 import { surfaceActionTools } from "../surfaces/action-run.js";
 
@@ -112,6 +113,16 @@ export type RunConfig = {
    * that keeps going round.
    */
   repeatGuard?: boolean | RepeatGuardOptions;
+  /**
+   * Called when the model ends a step without calling a tool, before the run accepts that as its answer. Return
+   * `{ action: "nudge", message }` to send the model back with one reminder (a user message) for another step; return
+   * nothing, or `{ action: "accept" }`, to finish. A `finish-nudge` event goes out for each reminder. The hook decides
+   * and the kit says nothing of its own. A nudge uses a step of `maxSteps`, is not sent when no step is left, and at
+   * most `maxFinishNudges` are sent (default 3). A hook that throws accepts the answer. Off by default.
+   */
+  beforeFinish?: BeforeFinish;
+  /** The most reminders `beforeFinish` may send in one run. Default 3. */
+  maxFinishNudges?: number;
   /**
    * Receives the run's state after every change (a step starts, tools are dispatched, a result or an approval
    * arrives, a card starts waiting on the person). Plain JSON: keep the latest, and pass it back as `resume` to
@@ -463,6 +474,44 @@ export async function* runAgent(
 
         if (!calls.length) {
           finishReason = stepFinish;
+          // Is the answer finished? The host decides; a reminder is one more step, and never the last one.
+          if (config.beforeFinish && step + 1 < maxSteps) {
+            const sent = history.slice(messages.length).filter(isFinishNudge).length;
+            if (sent < (config.maxFinishNudges ?? DEFAULT_MAX_FINISH_NUDGES)) {
+              let decision: Awaited<ReturnType<BeforeFinish>>;
+              try {
+                decision = await config.beforeFinish({
+                  runId,
+                  step,
+                  finishReason: stepFinish,
+                  parts,
+                  text: messageText(assistant),
+                  messages: [...history],
+                  nudges: sent,
+                  signal: config.signal,
+                });
+              } catch {
+                // A check that fails must not end the person's turn: the answer stands.
+                decision = undefined;
+              }
+              if (decision && decision.action === "nudge" && typeof decision.message === "string" && decision.message.trim()) {
+                const nudgeId = nextId("nudge");
+                const createdAt = Date.now();
+                const reminder: Message = {
+                  id: nudgeId,
+                  role: "user",
+                  parts: [{ type: "text", text: decision.message }],
+                  createdAt,
+                  metadata: { superchat: FINISH_NUDGE_MARK },
+                };
+                working.push(reminder);
+                history.push(reminder);
+                yield { type: "finish-nudge", step, nudge: sent + 1, message: decision.message, ...(decision.reason ? { reason: decision.reason } : {}) };
+                step += 1;
+                continue;
+              }
+            }
+          }
           break;
         }
 

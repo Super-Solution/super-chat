@@ -203,3 +203,65 @@ describe("compaction", () => {
     expect(result.messages).toEqual(messages);
   });
 });
+
+describe("pinQuestion and stubToolResults", () => {
+  // A run: the person's question, then steps that each read something big. Cutting the oldest takes the question first.
+  const filler = "word ".repeat(250); // about 340 tokens
+  const callStep = (i: number): Message[] => [
+    { id: `a${i}`, role: "assistant", parts: [{ type: "tool-call", callId: `c${i}`, name: "read", input: { i }, status: "done" }] },
+    { id: `t${i}`, role: "tool", parts: [{ type: "tool-result", callId: `c${i}`, name: "read", output: { text: `${i} ${filler}` } }] },
+  ];
+  const run = (): Message[] => [user("What does the contract say about notice?", "q"), ...[0, 1, 2, 3, 4, 5].flatMap(callStep)];
+  const small = () => createBudget(100_000, { history: 1_500 });
+  const ids = (ms: readonly Message[]) => ms.map((m) => m.id);
+
+  it("cuts the question first when it is not asked to keep it (the default)", async () => {
+    const built = await new ContextBuilder({ budget: small() }).build({ messages: run() });
+    expect(ids(built.messages)).not.toContain("q");
+  });
+
+  it("keeps the question in front of what was kept, within the same share", async () => {
+    const built = await new ContextBuilder({ budget: small(), pinQuestion: true }).build({ messages: run() });
+    expect(built.messages[0]!.id).toBe("q");
+    expect(ids(built.messages).slice(1)[0]).not.toBe("a0");
+    expect(built.messages.at(-1)!.id).toBe("t5");
+    expect(built.trace.totals.history).toBeLessThanOrEqual(1_500);
+    expect(built.trace.warnings.some((w) => w.includes("last message was kept"))).toBe(true);
+    // Never a tool answer first behind the question.
+    expect(built.messages[1]!.role).not.toBe("tool");
+  });
+
+  it("changes nothing when the question was not cut, or nothing was", async () => {
+    const asked = [...run().slice(0, 1)];
+    const none = await new ContextBuilder({ pinQuestion: true }).build({ messages: asked });
+    expect(ids(none.messages)).toEqual(["q"]);
+    expect(none.trace.warnings).toEqual([]);
+
+    // The last message the person wrote is the newest: it is kept by the cut itself.
+    const tail: Message[] = [...run(), user("And the term?", "q2")];
+    const built = await new ContextBuilder({ budget: small(), pinQuestion: true }).build({ messages: tail });
+    expect(built.messages.at(-1)!.id).toBe("q2");
+    expect(built.trace.warnings.some((w) => w.includes("last message was kept"))).toBe(false);
+  });
+
+  it("puts the question after the summary when there is one", async () => {
+    const built = await new ContextBuilder({
+      budget: small(),
+      pinQuestion: true,
+      keepRecent: 2,
+      summarizer: async () => "Earlier: it read five documents.",
+    }).build({ messages: run() });
+    expect(built.messages[0]!.metadata?.["superchat"]).toBe("compaction-summary");
+    expect(built.messages[1]!.id).toBe("q");
+  });
+
+  it("stubs old big results first, so less is cut", async () => {
+    const plain = await new ContextBuilder({ budget: createBudget(100_000, { history: 2_000 }) }).build({ messages: run() });
+    const stubbed = await new ContextBuilder({ budget: createBudget(100_000, { history: 2_000 }), stubToolResults: { keepSteps: 2, minChars: 500, headChars: 100 } }).build({ messages: run() });
+    expect(stubbed.messages.length).toBeGreaterThan(plain.messages.length);
+    const old = stubbed.messages.find((m) => m.id === "t0");
+    expect((old?.parts[0] as { output: { stub?: boolean } } | undefined)?.output.stub).toBe(true);
+    // The last two steps are whole.
+    expect(((stubbed.messages.find((m) => m.id === "t5")!.parts[0]) as { output: { stub?: boolean } }).output.stub).toBeUndefined();
+  });
+});

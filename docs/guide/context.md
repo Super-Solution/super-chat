@@ -592,6 +592,61 @@ Without a `summarizer`, history is trimmed at safe cut points — `safeCutIndex`
 never splits a tool call from its result, because a dangling `function_call` with
 no output 400s the entire thread permanently.
 
+## Long runs: keep the question, stub old results, count honestly
+
+A tool loop resends everything it has read with every step, and the first thing a plain cut takes
+is the oldest message, which in a run is the person's question. Four opt-in tools keep a long run
+usable. None changes anything until it is turned on.
+
+**Keep the question** (`pinQuestion: true`). When history is cut, the person's last message is put
+back in front of what was kept (after the summary, when there is one), and the rest is compacted
+into what is left of the share, so the request is no larger than planned. It acts only when the cut
+actually took the question; the trace then carries a warning saying so. With a `summarizer` the
+older span is compacted a second time in that case, so the model is called once more for it.
+
+**Stub old results** (`stubToolResults`, `stubOldToolResults(messages, options)`). A result that is
+big and from a step more than `keepSteps` (3) back is replaced by `{ stub: true, note, head }`: what
+it was, about how big, its first `headChars` (500) characters, and that the tool may be called again
+to read it. The step itself stays. Results under `minChars` (2,500) and failed results are never
+stubbed. `tools` (names, or `(name, output) => boolean`) says which results may be: leave out a
+result a later step quotes word for word. `note` sets the words. The builder does it before
+measuring, so the cut comes later or not at all. A run builds its context once and then grows its
+own message list, so to stub inside a long run also wrap the provider:
+
+```ts
+import { withToolResultStubs } from "@supersolutions/super-chat-core";
+
+const provider = withToolResultStubs(baseProvider, { tools: ["read_document", "search"] });
+```
+
+**A message limit on the provider** (`maxMessages` on a provider profile, or
+`withMessageLimit(provider, { maxMessages: 100 })`). Some endpoints refuse a request with more than N
+messages (Super Router takes 100, the system message included). On a chat-style wire every tool
+result is a message of its own, so a loop reaches that long before the token limit. The wrapper
+leaves out the oldest messages until the request fits, keeps the person's last message
+(`pinQuestion: false` to opt out), and never starts what it keeps with a tool answer whose step it
+cut. `count` and `margin` adjust the count (the default is one per message with content plus one per
+tool result, which over-counts for a wire that merges tool results); a request that already fits is
+passed as it is. `fitToMessageLimit` is the same cut as a function.
+
+**Count tokens the way your model service does** (`createTokenCounter`). `estimateTokens` assumes
+1.1 CJK characters per token and 3.7 other characters per token, with a 5% margin. It is the default
+and does not change. Where the model service counts Chinese higher, set the ratios and pass the
+counter to the builder:
+
+```ts
+import { ContextBuilder, createTokenCounter } from "@supersolutions/super-chat-core";
+
+const counter = createTokenCounter({ cjkCharsPerToken: 0.67, otherCharsPerToken: 3.3 });
+new ContextBuilder({ counter });
+```
+
+`margin` and `fullwidth` (count CJK punctuation and fullwidth forms with the characters) are the other
+options. The ratios above are what ONE measurement gave on a Chinese system prompt and tool block
+(16,785 input tokens at the model service, 11,543 by the default); they are an example, not a
+recommendation. Compare the counter with the `inputTokens` a run reports, for your model and your
+text, before relying on a number.
+
 ## Card placement
 
 When any card-capable tool is present, the builder appends a placement note to

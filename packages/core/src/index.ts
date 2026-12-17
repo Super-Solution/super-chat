@@ -80,7 +80,7 @@ export {
 export * from "./media/index.js";
 
 // tokens
-export { estimateTokens, estimateJsonTokens, MESSAGE_OVERHEAD_TOKENS, type TokenCounter } from "./tokens/estimate.js";
+export { estimateTokens, estimateJsonTokens, createTokenCounter, MESSAGE_OVERHEAD_TOKENS, type TokenCounter, type TokenCounterOptions } from "./tokens/estimate.js";
 export { createBudget, packByPriority, countMessageTokens, countMessagesTokens, totalAllocated, type TokenBudget, type BudgetShares } from "./tokens/budget.js";
 
 // skills
@@ -92,6 +92,17 @@ export { matchSkills, scoreSkill, tokenize } from "./skills/match.js";
 export * from "./context/types.js";
 export { ContextBuilder, type ContextBuilderOptions } from "./context/builder.js";
 export { compactHistory, trimHistory, safeCutIndex, buildSummaryPrompt, type CompactionResult, type Summarizer } from "./context/compaction.js";
+export {
+  stubOldToolResults,
+  isToolResultStub,
+  DEFAULT_STUB_KEEP_STEPS,
+  DEFAULT_STUB_MIN_CHARS,
+  DEFAULT_STUB_HEAD_CHARS,
+  type StubOptions,
+  type ToolResultStub,
+} from "./context/stub.js";
+export { fitToMessageLimit, wireMessageCount, lastUserMessage, type FitToMessageLimitOptions } from "./context/message-limit.js";
+export { mapProviderRequest, withMessageLimit, withToolResultStubs, type MessageLimitOptions } from "./providers/wrap.js";
 export {
   createModelSummarizer,
   buildRollingSummaryPrompt,
@@ -169,6 +180,7 @@ export { createVisualizeTool, createLoadSkillTool, createUpdateCardTool, createB
 export * from "./runtime/events.js";
 export * from "./runtime/metering.js";
 export { runAgent, type RunConfig } from "./runtime/run.js";
+export { FINISH_NUDGE_MARK, DEFAULT_MAX_FINISH_NUDGES, isFinishNudge, type BeforeFinish, type BeforeFinishContext, type BeforeFinishDecision } from "./runtime/finish-hook.js";
 export { executeToolCall, executeToolCalls, compactError, USER_DECLINED, type ToolCallRequest, type ToolCallOutcome, type ExecuteToolOptions } from "./runtime/execute-tools.js";
 export * from "./runtime/stop.js";
 export { canonicalJson, repeatMessage, type AgentLoopState, type CheckpointResult, type RepeatGuardOptions, type RunCheckpoint } from "./runtime/checkpoint.js";

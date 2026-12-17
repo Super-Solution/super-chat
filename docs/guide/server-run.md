@@ -207,6 +207,43 @@ identical calls through before blocking. With `consecutiveFailures(n)` in `stopW
 keeps repeating itself ends instead of using up `maxSteps`. It is off by default; `AgentClient` takes
 the same option.
 
+## Before the answer is accepted
+
+A model sometimes stops early: it asks which file to read, reads one of fifteen and writes as if it
+had read all. `beforeFinish` is called each time a step ends without a tool call, before the run
+takes that as its answer:
+
+```ts
+runAgent(messages, {
+  ...config,
+  beforeFinish: ({ text, step, nudges, messages }) =>
+    looksUnfinished(text, messages)
+      ? { action: "nudge", message: "Read the files you listed before you answer.", reason: "unread files" }
+      : undefined, // or { action: "accept" }
+  maxFinishNudges: 3, // default
+});
+```
+
+The hook only decides; what counts as unfinished, and the words of the reminder, are yours, and the
+kit adds none. A `nudge` appends the message as a user message (marked `metadata.superchat:
+"finish-nudge"`, `isFinishNudge`), emits a `finish-nudge` event (kept in `RunState.nudges`), and runs
+another step. A reminder uses a step of `maxSteps`, is not sent when no step is left, and at most
+`maxFinishNudges` (3) are sent in a run; the count is read back from the messages, so a resumed run
+keeps it. A hook that throws, or returns nothing, accepts the answer. It never rewrites an answer and
+never marks one as verified. Off unless set.
+
+What this does not do yet, and how it would fit:
+
+- **A silence timeout on a step.** A stream that stops sending without closing holds the run until the
+  transport's own timeout. A per-step idle timer (no event for N ms) would abort the step with an
+  `AgentError("timeout")`, which the retry policy already treats as retryable.
+- **A retry of a step whose stream broke.** `runAgent` ends the run on a provider error. Retrying the
+  step needs a rule for the partial text already shown (drop it, or keep it and ask the model to
+  continue), so it is a decision for the host's UI before it is a switch here.
+- **A fall back to the last good answer.** When a later pass (a reminder, a second look) fails, the host
+  can show the earlier answer instead of the error; the earlier answer is in the events it already
+  recorded, so this stays in the host.
+
 ## History
 
 The server owns the conversation, so load threads from it. Pass a `threadStore` whose `load` reads
