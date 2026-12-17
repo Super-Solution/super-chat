@@ -160,6 +160,7 @@ export * from "./surfaces/index.js";
 // tools
 export * from "./tools/types.js";
 export { approvalCard, humanizeFieldName } from "./tools/approval.js";
+export { createEgressGuard, withEgressGuard, egressRules, foldFullWidth, type EgressGuard, type EgressGuardOptions, type EgressMatch, type EgressRule, type EgressRemoval, type EgressRefusalReason, type EgressResult, type EgressEvent, type EgressToolOptions } from "./tools/egress.js";
 export { ToolRegistry } from "./tools/registry.js";
 export { repairToolArguments, normalizeToolName, type RepairResult } from "./tools/repair.js";
 export { PartialJsonParser, parsePartialJson } from "./tools/partial-json.js";
