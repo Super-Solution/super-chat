@@ -83,6 +83,43 @@ import { ChatPanel, ChatPanelProvider, Thread } from "@supersolutions/super-chat
 
 Without a provider nothing changes: a panel card is drawn in the conversation like any other.
 
+## Several cards, pinned, resizable
+
+A reader who opens a second card should not lose the first. Give the provider `tabs` and each card that is opened
+becomes a tab (the same id replaces its tab); `ChatPanel` draws the strip when there is more than one. It is off by
+default, so a layout built on the single card does not change.
+
+```tsx
+<ChatPanelProvider tabs storageKey="my-app.panel">
+  <div className="layout" style={{ display: "flex" }}>
+    <Thread />
+    {panel.card ? (
+      <>
+        <ChatPanelResizeHandle />
+        <aside style={{ width: `${panel.width}%` }}><ChatPanel /></aside>
+      </>
+    ) : null}
+  </div>
+</ChatPanelProvider>
+```
+
+- **Tabs.** Left and right arrows, Home and End move between tabs; each has a close button, and closing the active one
+  hands the panel to its neighbour (the last one closes the panel). `useChatPanel()` adds `cards`, `select(id)`,
+  `closeTab(id)`; `close()` hides the panel but keeps the tabs.
+- **Pin.** The pin in the heading (`pinned`, `setPinned`) holds what is being read: a card that arrives by itself waits
+  as a tab with a small mark (`unseen`) instead of taking over. `autoOpen` may be a function of the card.
+- **Resize.** `ChatPanelResizeHandle` is a vertical `separator` between the chat and the panel. Drag it, or use the arrow
+  keys (2 points, 10 with Shift), Home and End; a double click goes back to the default. `width` is a percentage of the
+  container, kept between `CHAT_PANEL_MIN_WIDTH` (25) and `CHAT_PANEL_MAX_WIDTH` (70).
+- **Remember.** With `storageKey`, the width and the pin are kept in `localStorage` and read right after mount, so a
+  server render and the first client render agree.
+- **A sheet for a narrow screen.** `ChatPanelSheet` shows the same `ChatPanel` as a bottom sheet: scrim, a dialog that
+  takes focus, Escape or a press on the scrim closes it, the page behind does not scroll. Choosing when to use it (a
+  media query) is the host's.
+
+Labels (`pin`, `unpin`, `tabs`, `closeTab`, `unseen`, `resize`, `sheet`) have English and zh-TW words like the rest of
+the panel. The playground's **Side panel** page shows all of it.
+
 ## What the card sees
 
 The same renderer draws the card in both places. It is told where it is drawn: built-in renderers get

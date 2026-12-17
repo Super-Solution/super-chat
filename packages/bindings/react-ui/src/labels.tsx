@@ -25,6 +25,16 @@ export type ChatPanelLabels = {
   close: string;
   /** The panel's heading for a card without a title. */
   untitled: string;
+  /** With tabs: the pin button, pressed or not. */
+  pin: string;
+  unpin: string;
+  /** With tabs: the name of the tab strip, a tab's close button, the mark on a tab that arrived unseen. */
+  tabs: string;
+  closeTab: (title: string) => string;
+  unseen: string;
+  /** The name of the draggable edge, and of the panel when it is a bottom sheet. */
+  resize: string;
+  sheet: string;
 };
 
 export type Labels = {
@@ -433,6 +443,13 @@ export const enLabels: Labels = {
     showing: "Showing",
     close: "Close panel",
     untitled: "Panel",
+    pin: "Pin the panel: new sources open beside it",
+    unpin: "Unpin the panel",
+    tabs: "Sources in the panel",
+    closeTab: (title) => `Close ${title}`,
+    unseen: "New",
+    resize: "Resize the panel",
+    sheet: "Panel",
   },
 };
 
@@ -618,6 +635,13 @@ export const zhTW: Labels = {
     showing: "顯示中",
     close: "關閉面板",
     untitled: "面板",
+    pin: "釘選面板：新的來源改放在分頁",
+    unpin: "取消釘選",
+    tabs: "面板裡的來源",
+    closeTab: (title) => `關閉「${title}」`,
+    unseen: "新",
+    resize: "調整面板寬度",
+    sheet: "面板",
   },
 };
 

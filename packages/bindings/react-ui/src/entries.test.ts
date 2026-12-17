@@ -41,7 +41,7 @@ describe("subpath entries", () => {
       "useComposer", "useComposerContext", "ComposerRoot", "ComposerInput", "ComposerSuggest", "ComposerClips",
       "ComposerQuotes", "ComposerRejected", "ComposerAttachments", "ComposerAttachButton", "ComposerTokenCount",
       "ComposerSend", "ComposerStop", "ComposerModelPicker", "ComposerToggles",
-      "ChatPanel", "ChatPanelProvider", "PanelCardLine", "useChatPanel", "useOptionalChatPanel",
+      "ChatPanel", "ChatPanelProvider", "ChatPanelTabs", "ChatPanelResizeHandle", "ChatPanelSheet", "CHAT_PANEL_MIN_WIDTH", "CHAT_PANEL_MAX_WIDTH", "CHAT_PANEL_DEFAULT_WIDTH", "clampChatPanelWidth", "PanelCardLine", "useChatPanel", "useOptionalChatPanel",
       "ContextInspector", "ToastProvider", "ConnectionBanner", "useToast", "ProseHtml",
       "MarkdownProvider", "useMarkdownOptions", "DocumentQuoteProvider", "useDocumentQuotes",
       "ContextClipProvider", "ClipChips", "SentClips", "clipLabel", "useContextClips",
@@ -49,6 +49,7 @@ describe("subpath entries", () => {
       "SideChat", "SideChatProvider", "useSideChat", "useOptionalSideChat", "sideChatConfigFrom",
       "MemoryPanel", "MemoryNotes", "MemoryIcon", "useMemoryManager", "memoryTime",
       "TemporaryChatToggle", "TemporaryChatNotice",
+      "FeedbackForm", "feedbackFormLabelsEn", "feedbackFormLabelsZhTW",
     ]);
     const missing = Object.keys(index).filter((k) => !reachable.has(k) && !threadOnly.has(k));
     expect(missing).toEqual([]);

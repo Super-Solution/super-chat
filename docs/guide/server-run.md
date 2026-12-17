@@ -207,6 +207,27 @@ identical calls through before blocking. With `consecutiveFailures(n)` in `stopW
 keeps repeating itself ends instead of using up `maxSteps`. It is off by default; `AgentClient` takes
 the same option.
 
+## Text that leaves for another service
+
+A tool that searches the web or calls a vendor sends words the model wrote from the person's conversation. Wrap it with
+`withEgressGuard` and give the host's own rules:
+
+```ts
+import { createEgressGuard, egressRules, withEgressGuard } from "@supersolutions/super-chat-core";
+
+const guard = createEgressGuard({
+  maxChars: 200,
+  rules: [egressRules.email, egressRules.url, egressRules.longNumber, { kind: "phone", action: "redact", find: /\b09\d{8}\b/g }],
+});
+const search = withEgressGuard(webSearch, { guard, fields: ["query"], onCheck: (e) => audit(e) });
+```
+
+A `refuse` rule stops the whole text (the model reads a `denied` result and the tool does not run); a `redact` rule removes each
+match and goes on; text that is empty, too long, or has too little left is refused too. Results and the `onCheck` event name the
+kinds and counts, never the text. The kit ships only the rules that are the same everywhere (email, link, long digit runs):
+names, ID numbers and phone formats differ by country and trade, so they are yours. **It is a heuristic filter, not a promise**:
+a bare name in prose passes, so pin your rules' misses in tests.
+
 ## Before the answer is accepted
 
 A model sometimes stops early: it asks which file to read, reads one of fifteen and writes as if it

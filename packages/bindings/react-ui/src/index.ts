@@ -80,6 +80,7 @@ export {
   type MessageViewProps,
   type MessageFeedback,
 } from "./Thread.js";
+export { FeedbackForm, feedbackFormLabelsEn, feedbackFormLabelsZhTW, type FeedbackFormProps, type FeedbackFormConfig, type FeedbackFormLabels } from "./feedback.js";
 export {
   useComposer,
   useComposerContext,
@@ -110,6 +111,13 @@ export { Suggestions, EmptyThread, type Suggestion, type SuggestionsProps } from
 export {
   ChatPanel,
   ChatPanelProvider,
+  ChatPanelTabs,
+  ChatPanelResizeHandle,
+  ChatPanelSheet,
+  CHAT_PANEL_MIN_WIDTH,
+  CHAT_PANEL_MAX_WIDTH,
+  CHAT_PANEL_DEFAULT_WIDTH,
+  clampChatPanelWidth,
   PanelCardLine,
   useChatPanel,
   useOptionalChatPanel,

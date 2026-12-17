@@ -38,8 +38,8 @@ const CASES = [
     name: "ui: Thread + Composer",
     dir: UI,
     code: `export { Thread, Composer } from "@supersolutions/super-chat-ui";`,
-    budget: 47,
-    note: "45 until Composer.RichInput (#64) and cards v0.5 (#71) landed together: 43.1 -> 46.4 KB measured. The Thread validates with every built-in kind (layout and the source schema, +1.1 KB, as on native) and CardRenderer carries the card source binding (foot line, timed refresh). Moving the binding behind CardSourceProvider would win some of it back",
+    budget: 48.5,
+    note: "47 until the feedback form (reasons, note, consent: it lives in the Thread, behind the bad thumb) and the panel's reducer and tab state landed together: 46.4 -> 47.9 KB measured. 45 before Composer.RichInput (#64) and cards v0.5 (#71): 43.1 -> 46.4 KB measured. The Thread validates with every built-in kind (layout and the source schema, +1.1 KB, as on native) and CardRenderer carries the card source binding (foot line, timed refresh). Moving the binding behind CardSourceProvider would win some of it back",
   },
   {
     name: "native: Thread + Composer",
