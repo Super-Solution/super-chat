@@ -126,8 +126,15 @@ function writeStored(key: string | undefined, name: string, value: string): void
 export function ChatPanelProvider({ children, initialCard = null, autoOpen = true, tabs = false, storageKey, onChange, labels }: ChatPanelProviderProps) {
   const [state, dispatch] = useReducer(panelReducer, initialCard, initialPanelState);
   const { cards, activeId, unseen: unseenIds } = state;
-  const [pinned, setPinnedState] = useState(() => readStored(storageKey, "pinned") === "1");
-  const [width, setWidthState] = useState(() => clampChatPanelWidth(readStored(storageKey, "width")));
+  // The first render is always the default, so a server render and the first client render agree; what this browser
+  // kept is read right after mount.
+  const [pinned, setPinnedState] = useState(false);
+  const [width, setWidthState] = useState(CHAT_PANEL_DEFAULT_WIDTH);
+  useEffect(() => {
+    if (!storageKey) return;
+    setPinnedState(readStored(storageKey, "pinned") === "1");
+    setWidthState(clampChatPanelWidth(readStored(storageKey, "width")));
+  }, [storageKey]);
   const current = useRef({ pinned, autoOpen, tabs, width });
   current.current = { pinned, autoOpen, tabs, width };
   const card = useMemo(() => cards.find((c) => c.id === activeId) ?? null, [cards, activeId]);

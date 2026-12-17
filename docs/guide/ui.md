@@ -212,7 +212,25 @@ should use the primitives.
 ```
 
 The thumbs are `aria-pressed` toggles. Without `onFeedback` they are not drawn: the kit does not imply a
-rating goes anywhere. `Copy` copies the answer's Markdown source, not its rendered text. A turn that called
+rating goes anywhere. To ask why, give `Thread` a `feedbackForm`. Pressing the down thumb then opens a small form under the answer: reasons the host
+lists, an optional note, and (only if the host supplies the words) a checkbox that lets the team read this question and
+answer. Pressing the thumb again takes the rating back. `onFeedback` gets a third argument with what the reader said, already
+cleaned by `normalizeFeedback` (a good rating carries nothing, `share` is true only when ticked, the note is cut to
+`FEEDBACK_NOTE_LIMIT`). It may return a promise: if it rejects, the rating goes back and the form shows the error.
+
+```tsx
+<Thread
+  feedbackForm={{
+    reasons: [{ key: "wrong", label: "Wrong" }, { key: "source", label: "Sources do not support it" }],
+    share: { label: "The team may read this question and answer" },
+  }}
+  onFeedback={async (message, value, detail) => await save(message.id, value, detail)}
+/>
+```
+
+Without `feedbackForm` the thumbs behave as before. Where the detail goes is the host's; the kit does not send it anywhere.
+
+`Copy` copies the answer's Markdown source, not its rendered text. A turn that called
 `remember` shows a small "Remembered" or "Forgot" note; with `onOpenMemory` it opens your memory screen
 ([Context: memory](context.md#memory-the-person-can-see-and-change)).
 
