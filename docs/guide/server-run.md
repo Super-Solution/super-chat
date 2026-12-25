@@ -253,11 +253,9 @@ another step. A reminder uses a step of `maxSteps`, is not sent when no step is 
 keeps it. A hook that throws, or returns nothing, accepts the answer. It never rewrites an answer and
 never marks one as verified. Off unless set.
 
-What this does not do yet, and how it would fit:
+What this does not do, and how it would fit:
 
-- **A silence timeout on a step.** A stream that stops sending without closing holds the run until the
-  transport's own timeout. A per-step idle timer (no event for N ms) would abort the step with an
-  `AgentError("timeout")`, which the retry policy already treats as retryable.
+- **A silence timeout on a step** is `withIdleTimeout` (see [Long runs](long-runs.md)): it aborts the call with a retryable `AgentError("timeout")`; retrying is still yours.
 - **A retry of a step whose stream broke.** `runAgent` ends the run on a provider error. Retrying the
   step needs a rule for the partial text already shown (drop it, or keep it and ask the model to
   continue), so it is a decision for the host's UI before it is a switch here.

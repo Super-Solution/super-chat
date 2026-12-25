@@ -102,7 +102,9 @@ export {
   type ToolResultStub,
 } from "./context/stub.js";
 export { fitToMessageLimit, wireMessageCount, lastUserMessage, type FitToMessageLimitOptions } from "./context/message-limit.js";
-export { mapProviderRequest, withMessageLimit, withToolResultStubs, type MessageLimitOptions } from "./providers/wrap.js";
+export { mapProviderRequest, wrapProvider, withMessageLimit, withToolResultStubs, type MessageLimitOptions, type ProviderInterceptors } from "./providers/wrap.js";
+export { withIdleTimeout, type IdleInfo, type IdleTimeoutOptions } from "./providers/idle.js";
+export { createCallIdAnonymizer, withAnonymousCallIds, type CallIdAnonymizer, type CallIdAnonymizerOptions } from "./providers/call-id.js";
 export {
   createModelSummarizer,
   buildRollingSummaryPrompt,
@@ -185,6 +187,7 @@ export { runAgent, type RunConfig } from "./runtime/run.js";
 export { FINISH_NUDGE_MARK, DEFAULT_MAX_FINISH_NUDGES, isFinishNudge, type BeforeFinish, type BeforeFinishContext, type BeforeFinishDecision } from "./runtime/finish-hook.js";
 export { executeToolCall, executeToolCalls, compactError, USER_DECLINED, type ToolCallRequest, type ToolCallOutcome, type ExecuteToolOptions } from "./runtime/execute-tools.js";
 export * from "./runtime/stop.js";
+export { createRunMeter, withUsageMeter, wrapUpTools, usageTokens, DEFAULT_WRAP_UP_NOTE, DEFAULT_FINISHING_NOTE, type MeterSnapshot, type RunMeter, type RunMeterOptions, type WrapUpOptions } from "./runtime/run-meter.js";
 export { canonicalJson, repeatMessage, type AgentLoopState, type CheckpointResult, type RepeatGuardOptions, type RunCheckpoint } from "./runtime/checkpoint.js";
 export { createMemoryJobStore, createLocalJobStore, resumeJobs, reap, isTerminal, awaitJob, type JobStore, type StoredJob, type ResumeResult } from "./runtime/jobs.js";
 export { createMemoryFileStore, createLocalFileStore, type FileStore, type StoredFile } from "./runtime/files.js";

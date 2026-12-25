@@ -3,7 +3,7 @@
 import type { Message } from "../content/types.js";
 import { fitToMessageLimit, lastUserMessage, wireMessageCount } from "../context/message-limit.js";
 import { stubOldToolResults, type StubOptions } from "../context/stub.js";
-import type { NormalizedRequest, Provider } from "./types.js";
+import type { CallOptions, GenerateResult, NormalizedRequest, Provider, StreamEvent } from "./types.js";
 
 /**
  * A provider that passes every request through `change` first (`generate`, `stream` and `startJob`). Everything else
@@ -20,6 +20,26 @@ export function mapProviderRequest(provider: Provider, change: (request: Normali
     const d = wrap(name);
     if (d) own[name] = d;
   }
+  return Object.create(provider, own) as Provider;
+}
+
+export type ProviderInterceptors = {
+  /** Replaces `stream`. `next` is the provider's own `stream`; call it (or not) and return the events the caller should see. */
+  stream?: (next: Provider["stream"], request: NormalizedRequest, options?: CallOptions) => AsyncIterable<StreamEvent>;
+  /** Replaces `generate`. `next` is the provider's own. */
+  generate?: (next: Provider["generate"], request: NormalizedRequest, options?: CallOptions) => Promise<GenerateResult>;
+};
+
+/**
+ * The one primitive the wrappers that act on a model call's events or result are built from (`withIdleTimeout`,
+ * `withUsageMeter`, `withAnonymousCallIds`). A provider whose `stream` and `generate` go through `interceptors`;
+ * everything else about it is the provider's own. Wrappers nest, so each does one thing and they compose.
+ */
+export function wrapProvider(provider: Provider, interceptors: ProviderInterceptors): Provider {
+  const own: PropertyDescriptorMap = {};
+  const { stream, generate } = interceptors;
+  if (stream) own.stream = { value: (request: NormalizedRequest, options?: CallOptions) => stream(provider.stream.bind(provider), request, options), enumerable: true };
+  if (generate) own.generate = { value: (request: NormalizedRequest, options?: CallOptions) => generate(provider.generate.bind(provider), request, options), enumerable: true };
   return Object.create(provider, own) as Provider;
 }
 
