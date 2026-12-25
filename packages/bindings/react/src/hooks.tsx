@@ -28,7 +28,9 @@ import {
   type SurfaceCardAnswer,
   type SurfaceSpec,
   type ThreadMeta,
+  type ThreadMetaPatch,
   type ToolDefinition,
+  applyMetaPatch,
 } from "@supersolutions/super-chat-core";
 import { AgentClient, type AgentClientConfig, type ThreadState } from "@supersolutions/super-chat-client";
 import { newestOnly } from "./latest.js";
@@ -438,14 +440,24 @@ export function useTemporaryChat(): { temporary: boolean; persisted: boolean; se
  * Refreshes whenever the ACTIVE thread id changes (open/new/switch) and after
  * every save-worthy status transition, so the list tracks reality without the
  * host wiring anything. No `threadStore` configured → empty list, inert actions.
+ *
+ * `running` is the set of thread ids with a run in flight (this client's open thread), for the
+ * running status. `rename`, `pin`, `setStatus` and `markRead` change a thread's metadata through the client, apply the
+ * change to `threads` at once and then read the store back, so a refused write puts the old value back by itself.
  */
 export function useThreadList(): {
   threads: ThreadMeta[];
   activeId: string;
+  running: ReadonlySet<string>;
   refresh: () => Promise<void>;
   open: (id: string) => Promise<boolean>;
   create: () => void;
   remove: (id: string) => Promise<void>;
+  rename: (id: string, title: string) => Promise<void>;
+  pin: (id: string, pinned: boolean) => Promise<void>;
+  /** `null` clears the status. */
+  setStatus: (id: string, status: string | null) => Promise<void>;
+  markRead: (id: string) => Promise<void>;
 } {
   const client = useAgentClient();
   const activeId = useAgentState((s) => s.id);
@@ -475,10 +487,22 @@ export function useThreadList(): {
     refresh().catch(() => {});
   }, [refresh, activeId, status]);
 
-  return useMemo(
-    () => ({
+  const running = useMemo<ReadonlySet<string>>(() => (status === "running" ? new Set([activeId]) : new Set<string>()), [activeId, status]);
+
+  return useMemo(() => {
+    // Show the change now, then let the store say what is true.
+    const change = async (id: string, patch: ThreadMetaPatch): Promise<void> => {
+      setThreads((all) => all.map((t) => (t.id === id ? applyMetaPatch(t, patch) : t)));
+      try {
+        await client.updateThreadMeta(id, patch);
+      } finally {
+        await refresh().catch(() => {});
+      }
+    };
+    return {
       threads,
       activeId,
+      running,
       refresh,
       open: (id: string) => client.openThread(id),
       create: () => client.newThread(),
@@ -487,9 +511,12 @@ export function useThreadList(): {
         if (id === client.store.get().id) client.newThread();
         await refresh();
       },
-    }),
-    [client, threads, activeId, refresh],
-  );
+      rename: (id: string, title: string) => change(id, { title }),
+      pin: (id: string, pinned: boolean) => change(id, { pinnedAt: pinned ? Date.now() : null }),
+      setStatus: (id: string, next: string | null) => change(id, { status: next }),
+      markRead: (id: string) => change(id, { readAt: Date.now() }),
+    };
+  }, [client, threads, activeId, running, refresh]);
 }
 
 /** Construct a client once and keep it stable across renders. */

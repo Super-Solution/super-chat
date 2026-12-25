@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **A thread list, with statuses that are data** (`@supersolutions/super-chat-core`, `-client`, `-react`, `-ui`). `ThreadList` (and `ThreadListView`, with no client) lists the conversations of the thread store: search, pin, rename, delete with a confirmation, filter chips, grouping by day or status, a row menu and keyboard use, with zh-TW words (`Labels.threads`). Statuses are a registry, not a fixed set: `assigned` ones a person picks (stored as `meta.status`) and `derived` ones a rule computes (`test(thread, ctx)`, never stored). The kit brings `running`, `unread` and `archived` (hidden until asked for); a host adds its own, replaces a built-in by id or leaves it out (`createThreadStatuses`, `ThreadStatus`, `BUILTIN_THREAD_STATUSES`; `statuses` and `omitStatuses` on the list). The pure parts (`filterThreads`, `sortThreads`, `groupThreads`, `threadIsUnread`) are exported. `ThreadMeta` gains optional `pinnedAt`, `status`, `readAt` and `titleLocked`; a store written before them reads as before. `ThreadStore` gains an optional `updateMeta(id, patch)` (memory and local stores have it; without it the kit loads and saves the thread), and `createRestThreadStore({ metaPatch: true })` adds `PATCH {url}/{id}` (off by default, so a backend with the four calls keeps working). `AgentClient.updateThreadMeta`; `useThreadList()` returns `running`, `rename`, `pin`, `setStatus` and `markRead`. Saving the open thread marks it read, and a rename keeps the title from being re-derived. On by default for whoever renders it; nothing changes for a host that does not. Not included: drag order, searching message bodies, folders, React Native. The playground has a Thread list page. See `docs/guide/threads.md`.
+
 ## 0.10.0
 
 Roll-up of everything merged since 0.9.0. What changes for an existing host without any new option:

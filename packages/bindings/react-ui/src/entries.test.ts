@@ -50,6 +50,7 @@ describe("subpath entries", () => {
       "MemoryPanel", "MemoryNotes", "MemoryIcon", "useMemoryManager", "memoryTime",
       "TemporaryChatToggle", "TemporaryChatNotice",
       "FeedbackForm", "feedbackFormLabelsEn", "feedbackFormLabelsZhTW",
+      "ThreadList", "ThreadListView",
     ]);
     const missing = Object.keys(index).filter((k) => !reachable.has(k) && !threadOnly.has(k));
     expect(missing).toEqual([]);

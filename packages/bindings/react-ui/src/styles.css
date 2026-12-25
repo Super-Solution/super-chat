@@ -3949,3 +3949,71 @@ button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text)
 .sc-feedback-form__note textarea { width: 100%; resize: vertical; font: inherit; }
 .sc-feedback-form__problem { margin: 0; }
 .sc-feedback-form__actions { display: flex; flex-wrap: wrap; gap: var(--sc-sp-8); }
+
+/* The thread list: search, status chips, grouped rows with a pin, a status and a menu. */
+.sc-threads { display: flex; flex-direction: column; gap: var(--sc-sp-8); min-height: 0; font-family: var(--sc-sans); font-size: var(--sc-fs-ui); color: var(--sc-text); }
+.sc-threads__head { display: flex; flex-direction: column; gap: var(--sc-sp-8); }
+.sc-threads__new { justify-content: center; }
+.sc-threads__search { position: relative; display: flex; align-items: center; }
+.sc-threads__searchicon { position: absolute; left: var(--sc-sp-8); display: inline-flex; color: var(--sc-text-muted); pointer-events: none; }
+.sc-threads__searchinput { width: 100%; box-sizing: border-box; padding: var(--sc-sp-6) var(--sc-sp-28, 28px); border: 1px solid var(--sc-border); border-radius: var(--sc-radius-sm); background: var(--sc-surface); color: inherit; font: inherit; font-size: var(--sc-fs-ui); }
+.sc-threads__searchinput::placeholder { color: var(--sc-text-muted); }
+.sc-threads__searchinput:focus-visible, .sc-threads__rename:focus-visible { outline: 2px solid var(--sc-live-accent-strong); outline-offset: -1px; }
+.sc-threads__clear { position: absolute; right: var(--sc-sp-4); display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: var(--sc-radius-xs); background: none; color: var(--sc-text-muted); cursor: pointer; }
+.sc-threads__clear:hover { background: var(--sc-surface-2); color: var(--sc-text); }
+.sc-threads__filters { display: flex; flex-wrap: wrap; gap: var(--sc-sp-4); }
+.sc-threads__chip { display: inline-flex; align-items: center; gap: var(--sc-sp-4); padding: var(--sc-sp-2) var(--sc-sp-8); border: 1px solid var(--sc-border); border-radius: var(--sc-radius-pill); background: transparent; color: var(--sc-text-muted); font: inherit; font-size: var(--sc-fs-meta); cursor: pointer; }
+.sc-threads__chip:hover { background: var(--sc-surface-2); color: var(--sc-text); }
+.sc-threads__chip[aria-pressed="true"] { background: var(--sc-text); border-color: var(--sc-text); color: var(--sc-bg); }
+.sc-threads__count { font-variant-numeric: tabular-nums; opacity: 0.7; }
+.sc-threads__problem { margin: 0; font-size: var(--sc-fs-meta); color: var(--sc-negative); }
+.sc-threads__empty { margin: var(--sc-sp-8) var(--sc-sp-4); font-size: var(--sc-fs-meta); color: var(--sc-text-muted); }
+.sc-threads__list, .sc-threads__rows { list-style: none; margin: 0; padding: 0; }
+.sc-threads__list { display: flex; flex-direction: column; gap: var(--sc-sp-12); overflow: auto; min-height: 0; }
+.sc-threads__groupname { margin: 0 0 var(--sc-sp-2); padding: 0 var(--sc-sp-8); font-size: var(--sc-fs-micro); font-weight: 600; letter-spacing: 0.02em; color: var(--sc-text-muted); }
+.sc-threads__item { position: relative; display: flex; align-items: center; border-radius: var(--sc-radius-sm); }
+.sc-threads__item:hover, .sc-threads__item--menu { background: var(--sc-surface-2); }
+.sc-threads__item--active { background: var(--sc-surface-2); box-shadow: inset 2px 0 0 var(--sc-accent); }
+.sc-threads__open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sc-sp-8); padding: var(--sc-sp-6) var(--sc-sp-28, 28px) var(--sc-sp-6) var(--sc-sp-8); border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sc-threads__open:focus-visible, .sc-threads__more:focus-visible, .sc-threads__menuitem:focus-visible, .sc-threads__chip:focus-visible, .sc-threads__clear:focus-visible { outline: 2px solid var(--sc-live-accent-strong); outline-offset: -2px; }
+.sc-threads__item--active .sc-threads__open { font-weight: 600; }
+.sc-threads__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-threads__badges { display: inline-flex; align-items: center; gap: var(--sc-sp-6); flex: none; }
+.sc-threads__pin { display: inline-flex; color: var(--sc-text-muted); }
+.sc-threads__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sc-text-muted); flex: none; }
+.sc-threads__dot--info { background: var(--sc-info); }
+.sc-threads__dot--accent { background: var(--sc-accent); }
+.sc-threads__dot--success { background: var(--sc-positive); }
+.sc-threads__dot--warning { background: var(--sc-warning); }
+.sc-threads__dot--danger { background: var(--sc-negative); }
+.sc-threads__status { padding: 0 var(--sc-sp-6); border-radius: var(--sc-radius-pill); border: 1px solid currentColor; font-size: var(--sc-fs-micro); line-height: 16px; color: var(--sc-text-muted); white-space: nowrap; }
+.sc-threads__status--info { color: var(--sc-info); }
+.sc-threads__status--accent { color: var(--sc-accent); }
+.sc-threads__status--success { color: var(--sc-positive); }
+.sc-threads__status--warning { color: var(--sc-warning); }
+.sc-threads__status--danger { color: var(--sc-negative); }
+.sc-threads__more { position: absolute; right: var(--sc-sp-2); display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: var(--sc-radius-xs); background: none; color: var(--sc-text-muted); cursor: pointer; opacity: 0; }
+.sc-threads__item:hover .sc-threads__more, .sc-threads__item:focus-within .sc-threads__more, .sc-threads__more[aria-expanded="true"] { opacity: 1; }
+.sc-threads__more:hover { background: var(--sc-border); color: var(--sc-text); }
+@media (hover: none) { .sc-threads__more { opacity: 1; width: 32px; height: 32px; } .sc-threads__open { padding-right: 40px; min-height: 40px; } }
+.sc-threads__menu { position: absolute; z-index: 20; top: calc(100% - 2px); right: var(--sc-sp-4); min-width: 11rem; max-width: 18rem; padding: var(--sc-sp-4); border: 1px solid var(--sc-border); border-radius: var(--sc-radius-sm); background: var(--sc-surface); box-shadow: var(--sc-shadow-overlay, 0 8px 24px rgb(0 0 0 / 0.16)); }
+.sc-threads__menuitem { display: flex; align-items: center; gap: var(--sc-sp-8); width: 100%; padding: var(--sc-sp-6) var(--sc-sp-8); border: 0; border-radius: var(--sc-radius-xs); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sc-threads__menuitem:hover { background: var(--sc-surface-2); }
+.sc-threads__menuitem--danger { color: var(--sc-negative); }
+.sc-threads__menugroup { margin: var(--sc-sp-4) 0; padding: var(--sc-sp-4) 0; border-top: 1px solid var(--sc-border); border-bottom: 1px solid var(--sc-border); }
+.sc-threads__menuheading { padding: var(--sc-sp-2) var(--sc-sp-8); font-size: var(--sc-fs-micro); font-weight: 600; color: var(--sc-text-muted); }
+.sc-threads__swatch { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--sc-line-strong); flex: none; }
+.sc-threads__swatch--info { background: var(--sc-info); border-color: var(--sc-info); }
+.sc-threads__swatch--accent { background: var(--sc-accent); border-color: var(--sc-accent); }
+.sc-threads__swatch--success { background: var(--sc-positive); border-color: var(--sc-positive); }
+.sc-threads__swatch--warning { background: var(--sc-warning); border-color: var(--sc-warning); }
+.sc-threads__swatch--danger { background: var(--sc-negative); border-color: var(--sc-negative); }
+.sc-threads__swatch--neutral { background: var(--sc-text-muted); border-color: var(--sc-text-muted); }
+.sc-threads__tick { margin-left: auto; display: inline-flex; }
+.sc-threads__rename { flex: 1; min-width: 0; box-sizing: border-box; padding: var(--sc-sp-6) var(--sc-sp-8); border: 1px solid var(--sc-accent); border-radius: var(--sc-radius-sm); background: var(--sc-surface); color: inherit; font: inherit; }
+.sc-threads__confirm { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sc-sp-6); padding: var(--sc-sp-6) var(--sc-sp-8); width: 100%; }
+.sc-threads__confirmtext { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .sc-threads__dot--live { animation: sc-threads-pulse 1.4s ease-in-out infinite; }
+  @keyframes sc-threads-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+}

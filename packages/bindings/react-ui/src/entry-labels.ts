@@ -9,4 +9,5 @@ export {
   type Labels,
   type LabelsOverride,
   type ChatPanelLabels,
+  type ThreadListLabels,
 } from "./labels.js";
