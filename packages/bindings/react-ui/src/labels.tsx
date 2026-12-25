@@ -37,6 +37,46 @@ export type ChatPanelLabels = {
   sheet: string;
 };
 
+/** The words of the thread list (`ThreadList`, `ThreadListView`). */
+export type ThreadListLabels = {
+  /** The accessible name of the list. */
+  list: string;
+  newThread: string;
+  search: string;
+  clearSearch: string;
+  /** The list is empty. */
+  empty: string;
+  /** A search or a filter matches nothing. */
+  noMatch: string;
+  untitled: string;
+  /** Heading of a group: `pinned`, a date bucket (`today` … `older`), a status id, `none` (no status). A status id the table lacks uses its own label. */
+  group: Record<string, string>;
+  /** The name of the row's menu button. */
+  options: (title: string) => string;
+  pin: string;
+  unpin: string;
+  rename: string;
+  /** The name of the rename field. */
+  renameField: string;
+  /** The menu's heading above the statuses a person can pick, and its entry that clears the status. */
+  setStatus: string;
+  noStatus: string;
+  remove: string;
+  confirmRemove: (title: string) => string;
+  confirmYes: string;
+  confirmNo: string;
+  /** The strip that narrows the list by status: its name and its first button. */
+  filter: string;
+  filterAll: string;
+  /** Words for the kit's own statuses, by id (`running`, `unread`, `archived`). A status of the host's carries its own `label`. */
+  status: Record<string, string>;
+  /** Added to a row's accessible name while it is open, pinned, or in a status. */
+  current: string;
+  pinned: string;
+  /** A change (pin, rename, status, delete) was refused. */
+  failed: string;
+};
+
 export type Labels = {
   // The conversation
   /** The accessible name of the message list (`role="log"`). */
@@ -255,6 +295,8 @@ export type Labels = {
   temporaryChatNote: (saved: boolean) => string;
   // The side panel
   panel: ChatPanelLabels;
+  // The thread list
+  threads: ThreadListLabels;
 };
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
@@ -451,6 +493,33 @@ export const enLabels: Labels = {
     resize: "Resize the panel",
     sheet: "Panel",
   },
+  threads: {
+    list: "Conversations",
+    newThread: "New chat",
+    search: "Search conversations",
+    clearSearch: "Clear search",
+    empty: "No conversations yet.",
+    noMatch: "Nothing matches.",
+    untitled: "Untitled",
+    group: { pinned: "Pinned", today: "Today", yesterday: "Yesterday", week: "Previous 7 days", month: "Previous 30 days", older: "Older", none: "No status" },
+    options: (title) => `Options for ${title}`,
+    pin: "Pin",
+    unpin: "Unpin",
+    rename: "Rename",
+    renameField: "New name",
+    setStatus: "Status",
+    noStatus: "No status",
+    remove: "Delete",
+    confirmRemove: (title) => `Delete “${title}”?`,
+    confirmYes: "Delete",
+    confirmNo: "Cancel",
+    filter: "Filter by status",
+    filterAll: "All",
+    status: { running: "Running", unread: "Unread", archived: "Archived" },
+    current: "Current",
+    pinned: "Pinned",
+    failed: "That didn’t go through.",
+  },
 };
 
 /** Traditional Chinese (Taiwan). Full-width punctuation, no spaces around numbers and CJK. */
@@ -643,11 +712,39 @@ export const zhTW: Labels = {
     resize: "調整面板寬度",
     sheet: "面板",
   },
+  threads: {
+    list: "對話",
+    newThread: "新對話",
+    search: "搜尋對話",
+    clearSearch: "清除搜尋",
+    empty: "還沒有對話。",
+    noMatch: "沒有符合的對話。",
+    untitled: "未命名",
+    group: { pinned: "已釘選", today: "今天", yesterday: "昨天", week: "過去 7 天", month: "過去 30 天", older: "更早", none: "沒有狀態" },
+    options: (title) => `「${title}」的選項`,
+    pin: "釘選",
+    unpin: "取消釘選",
+    rename: "重新命名",
+    renameField: "新名稱",
+    setStatus: "狀態",
+    noStatus: "沒有狀態",
+    remove: "刪除",
+    confirmRemove: (title) => `刪除「${title}」？`,
+    confirmYes: "刪除",
+    confirmNo: "取消",
+    filter: "依狀態篩選",
+    filterAll: "全部",
+    status: { running: "進行中", unread: "未讀", archived: "已封存" },
+    current: "目前開啟",
+    pinned: "已釘選",
+    failed: "沒有成功。",
+  },
 };
 
 /** What a host may pass: any subset, with `panel` itself partial. */
-export type LabelsOverride = Partial<Omit<Labels, "panel" | "providerTools">> & {
+export type LabelsOverride = Partial<Omit<Labels, "panel" | "threads" | "providerTools">> & {
   panel?: Partial<ChatPanelLabels>;
+  threads?: Partial<ThreadListLabels>;
   providerTools?: Record<string, string>;
 };
 
@@ -670,6 +767,7 @@ export function LabelsProvider({ labels, children }: { labels: LabelsOverride; c
       ...parent,
       ...labels,
       panel: { ...parent.panel, ...labels.panel },
+      threads: { ...parent.threads, ...labels.threads, group: { ...parent.threads.group, ...labels.threads?.group }, status: { ...parent.threads.status, ...labels.threads?.status } },
       providerTools: { ...parent.providerTools, ...labels.providerTools },
     }),
     [parent, labels],

@@ -55,8 +55,8 @@ const CASES = [
     name: "ui/labels: zh-TW preset",
     dir: UI,
     code: `export { LabelsProvider, zhTW } from "@supersolutions/super-chat-ui/labels";`,
-    budget: 5.5,
-    note: "no review figure; measured 3.7 KB. 5 until cards v0.5 (#71: refresh labels) and temporary chat (#68: its switch and notice) landed together: 4.9 -> 5.1 KB measured; each label set is the feature's own words in both languages",
+    budget: 6,
+    note: "no review figure; measured 3.7 KB. 5.5 until the thread list (threads.* words in both languages, statuses and menu: 5.1 -> 5.8 KB measured). 5 until cards v0.5 (#71: refresh labels) and temporary chat (#68: its switch and notice) landed together: 4.9 -> 5.1 KB measured; each label set is the feature's own words in both languages",
   },
   {
     name: "ui/cards: every card renderer",
@@ -72,8 +72,8 @@ const FILES = [
   {
     name: "styles.css (as served)",
     file: `${UI}/src/styles.css`,
-    budget: 41,
-    note: "review proposed 30, which the file did not meet before this work either (32.7 KB); 37.1 KB with the clip chips, selection bar and side chat. 40 until the roadmap merges of 2026-12 (rich input, card primitives and refresh, temporary chat, memory suggestions) took it to 40.04 KB; 41 leaves room for one more feature's styles, not a drift",
+    budget: 42.5,
+    note: "41 until the thread list (.sc-threads rules: 41.0 -> 41.8 KB measured). review proposed 30, which the file did not meet before this work either (32.7 KB); 37.1 KB with the clip chips, selection bar and side chat. 40 until the roadmap merges of 2026-12 (rich input, card primitives and refresh, temporary chat, memory suggestions) took it to 40.04 KB; 41 leaves room for one more feature's styles, not a drift",
   },
 ];
 

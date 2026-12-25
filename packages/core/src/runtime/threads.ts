@@ -30,6 +30,32 @@ export type ThreadMeta = {
    * list can leave these out or mark them; by default temporary chats are not saved at all.
    */
   temporary?: true;
+  /**
+   * When it was pinned, as epoch ms; absent when it is not. The time (not a flag) is what orders the pinned group,
+   * so two pins keep the order they were made in.
+   */
+  pinnedAt?: number;
+  /**
+   * The id of the status a person or the host gave it (see `createThreadStatuses`). Opaque to the store: an id
+   * the registry does not know any more is kept, not cleared.
+   */
+  status?: string;
+  /**
+   * Read up to here, as epoch ms. The client moves it to `updatedAt` whenever it saves the thread it has open; a result
+   * that lands in another thread (a background job) leaves it behind, which is what makes that thread read as unread.
+   * Absent on threads saved before this field existed, which read as read.
+   */
+  readAt?: number;
+  /** A person named the thread: the title is no longer re-derived from the first message on every save. */
+  titleLocked?: true;
+};
+
+/** The metadata a person or a host can change without touching the messages. `null` clears a field. */
+export type ThreadMetaPatch = {
+  title?: string;
+  pinnedAt?: number | null;
+  status?: string | null;
+  readAt?: number | null;
 };
 
 export const THREAD_SCHEMA_VERSION = 2 as const;
@@ -127,7 +153,45 @@ export type ThreadStore = {
   load(id: string): Promise<StoredThread | undefined>;
   save(thread: StoredThread): Promise<void>;
   remove(id: string): Promise<void>;
+  /**
+   * Change metadata without loading or rewriting the messages. Optional: without it `updateThreadMeta` loads the thread
+   * and saves it back, which is correct and costs a round trip per message list. Resolves to the new meta, or
+   * `undefined` when there is no such thread.
+   */
+  updateMeta?(id: string, patch: ThreadMetaPatch): Promise<ThreadMeta | undefined>;
 };
+
+/** Apply a patch to a meta. A blank title is ignored; setting a title locks it against re-deriving. */
+export function applyMetaPatch(meta: ThreadMeta, patch: ThreadMetaPatch): ThreadMeta {
+  const next: ThreadMeta = { ...meta };
+  if (typeof patch.title === "string") {
+    const title = patch.title.trim().slice(0, 200);
+    if (title) {
+      next.title = title;
+      next.titleLocked = true;
+    }
+  }
+  if (patch.pinnedAt === null) delete next.pinnedAt;
+  else if (typeof patch.pinnedAt === "number") next.pinnedAt = patch.pinnedAt;
+  if (patch.status === null || patch.status === "") delete next.status;
+  else if (typeof patch.status === "string") next.status = patch.status;
+  if (patch.readAt === null) delete next.readAt;
+  else if (typeof patch.readAt === "number") next.readAt = patch.readAt;
+  return next;
+}
+
+/**
+ * Change a thread's metadata through whatever the store offers: its own `updateMeta`, or load and save. Never throws
+ * for a missing thread (resolves `undefined`). Does not touch `updatedAt`: pinning a thread does not make it the newest.
+ */
+export async function updateThreadMeta(store: ThreadStore, id: string, patch: ThreadMetaPatch): Promise<ThreadMeta | undefined> {
+  if (store.updateMeta) return store.updateMeta(id, patch);
+  const stored = await store.load(id);
+  if (!stored) return undefined;
+  const meta = applyMetaPatch(stored.meta, patch);
+  await store.save({ ...stored, meta });
+  return meta;
+}
 
 const TITLE_MAX = 64;
 
@@ -177,17 +241,27 @@ export function threadSnapshot(
   messages: readonly Message[],
   prior?: ThreadMeta,
   headId?: string | null,
+  options: { read?: boolean } = {},
 ): StoredThread {
   const cloned = safeCloneMessages(messages);
-  const title = deriveTitle(cloned) ?? prior?.title;
+  // A name a person chose outlives every later save; otherwise the title follows the first user message.
+  const title = prior?.titleLocked && prior.title ? prior.title : (deriveTitle(cloned) ?? prior?.title);
+  const now = Date.now();
+  // Saving the thread that is open means it has been seen. A save for another thread (a job result) must not: the
+  // old `updatedAt` becomes the read mark, so the new one is ahead of it.
+  const readAt = options.read ? now : (prior?.readAt ?? prior?.updatedAt);
   return {
     version: THREAD_SCHEMA_VERSION,
     meta: {
       id,
       ...(title ? { title } : {}),
-      createdAt: prior?.createdAt ?? Date.now(),
-      updatedAt: Date.now(),
+      createdAt: prior?.createdAt ?? now,
+      updatedAt: now,
       messageCount: cloned.length,
+      ...(prior?.pinnedAt != null ? { pinnedAt: prior.pinnedAt } : {}),
+      ...(prior?.status ? { status: prior.status } : {}),
+      ...(prior?.titleLocked && prior.title ? { titleLocked: true as const } : {}),
+      ...(readAt != null ? { readAt } : {}),
     },
     messages: cloned,
     headId: headId !== undefined ? headId : (cloned.at(-1)?.id ?? null),
@@ -209,6 +283,13 @@ export function createMemoryThreadStore(): ThreadStore {
     },
     async remove(id) {
       threads.delete(id);
+    },
+    async updateMeta(id, patch) {
+      const t = threads.get(id);
+      if (!t) return undefined;
+      const meta = applyMetaPatch(t.meta, patch);
+      threads.set(id, { ...t, meta });
+      return meta;
     },
   };
 }
@@ -292,6 +373,27 @@ export function createLocalThreadStore(prefix = "superchat:threads"): ThreadStor
       }
       writeIndex(readIndex().filter((m) => m.id !== id));
     },
+
+    async updateMeta(id, patch) {
+      const store = globalThis.localStorage;
+      if (!store) return undefined;
+      let stored: StoredThread | undefined;
+      try {
+        const raw = store.getItem(threadKey(id));
+        stored = raw ? migrate(JSON.parse(raw) as StoredThread) : undefined;
+      } catch {
+        stored = undefined;
+      }
+      if (!stored) return undefined;
+      const meta = applyMetaPatch(stored.meta, patch);
+      try {
+        store.setItem(threadKey(id), JSON.stringify({ ...stored, meta }));
+      } catch {
+        return undefined; // quota: the previous meta stays
+      }
+      writeIndex(readIndex().map((m) => (m.id === id ? meta : m)));
+      return meta;
+    },
   };
 }
 
@@ -303,12 +405,18 @@ export type RestThreadStoreConfig = {
   credentials?: RequestCredentials;
   fetchImpl?: typeof fetch;
   /**
+   * Your API also answers `PATCH {url}/{id}` with a `ThreadMetaPatch` body and the new `ThreadMeta` (200; 404 for no such
+   * thread). With it, pinning, renaming and setting a status move a few bytes instead of the whole thread. Off by default:
+   * a backend built for the four calls below does not know the fifth, so without this flag a change is a load and a save.
+   */
+  metaPatch?: boolean;
+  /**
    * Called when a request fails. Default: swallow. Persistence is
    * fire-and-forget at the call site, so a thrown error would surface as an
    * unhandled rejection rather than anything a user can act on — but a host
    * that wants telemetry needs the hook.
    */
-  onError?: (error: unknown, op: "list" | "load" | "save" | "remove") => void;
+  onError?: (error: unknown, op: "list" | "load" | "save" | "remove" | "patch") => void;
 };
 
 /**
@@ -319,6 +427,8 @@ export type RestThreadStoreConfig = {
  *   GET    {url}/{id}     → StoredThread (404 = absent, not an error)
  *   PUT    {url}/{id}     ← StoredThread
  *   DELETE {url}/{id}
+ *
+ * and, only with `metaPatch: true`, a fifth: `PATCH {url}/{id}` ← ThreadMetaPatch → ThreadMeta.
  *
  * Reads stay defensive in the same way the localStorage store is: a failed or
  * malformed response degrades to "not found" / "empty list" rather than
@@ -333,15 +443,15 @@ export function createRestThreadStore(config: RestThreadStoreConfig): ThreadStor
   const headers = async (): Promise<Record<string, string>> =>
     typeof config.headers === "function" ? await config.headers() : (config.headers ?? {});
 
-  const request = async (input: string, init: RequestInit, op: "list" | "load" | "save" | "remove"): Promise<Response | undefined> => {
+  const request = async (input: string, init: RequestInit, op: "list" | "load" | "save" | "remove" | "patch"): Promise<Response | undefined> => {
     try {
       const res = await doFetch(input, {
         ...init,
         headers: { ...(init.body ? { "content-type": "application/json" } : {}), ...(await headers()), ...init.headers },
         credentials: config.credentials ?? "same-origin",
       });
-      // 404 on load is a legitimate "no such thread", not a failure.
-      if (!res.ok && !(op === "load" && res.status === 404)) {
+      // 404 on load or patch is a legitimate "no such thread", not a failure.
+      if (!res.ok && !((op === "load" || op === "patch") && res.status === 404)) {
         config.onError?.(new Error(`Thread store ${op} failed: ${res.status}`), op);
         return undefined;
       }
@@ -385,6 +495,21 @@ export function createRestThreadStore(config: RestThreadStoreConfig): ThreadStor
     async remove(id) {
       await request(path(id), { method: "DELETE" }, "remove");
     },
+
+    ...(config.metaPatch
+      ? {
+          async updateMeta(id: string, patch: ThreadMetaPatch): Promise<ThreadMeta | undefined> {
+            const res = await request(path(id), { method: "PATCH", body: JSON.stringify(patch) }, "patch");
+            if (!res || res.status === 404) return undefined;
+            try {
+              const meta = (await res.json()) as ThreadMeta;
+              return typeof meta?.id === "string" ? meta : undefined;
+            } catch {
+              return undefined; // 204 or a body that is not a meta: the change was made, the new meta is not known
+            }
+          },
+        }
+      : {}),
   };
 }
 

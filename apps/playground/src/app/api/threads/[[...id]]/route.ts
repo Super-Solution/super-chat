@@ -1,5 +1,5 @@
 // The server half of `createRestThreadStore` — the four calls that contract
-// names, and nothing else.
+// names, plus the optional PATCH for metadata.
 //
 // Storage here is a module-level Map: enough to prove the wire contract and to
 // let the /run panel switch between localStorage and a server without touching
@@ -7,7 +7,7 @@
 // thing this deliberately omits: per-user scoping in `authorize`, so thread ids
 // are not a shared namespace.
 
-import type { StoredThread, ThreadMeta } from "@supersolutions/super-chat-core";
+import { applyMetaPatch, type StoredThread, type ThreadMeta, type ThreadMetaPatch } from "@supersolutions/super-chat-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,6 +69,23 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id?: string
   threads.set(id, { ...body, meta: { ...body.meta, id } });
   evictOldest();
   return new Response(null, { status: 204 });
+}
+
+/** The fifth call, for `createRestThreadStore({ metaPatch: true })`: change a thread's metadata and nothing else. */
+export async function PATCH(request: Request, ctx: { params: Promise<{ id?: string[] }> }): Promise<Response> {
+  const id = idFrom(await ctx.params);
+  if (!id) return json({ error: { message: "Thread id required." } }, 400);
+  const thread = threads.get(id);
+  if (!thread) return json({ error: { message: "Not found" } }, 404);
+  let patch: ThreadMetaPatch;
+  try {
+    patch = (await request.json()) as ThreadMetaPatch;
+  } catch {
+    return json({ error: { message: "Body must be a ThreadMetaPatch." } }, 400);
+  }
+  const meta = applyMetaPatch(thread.meta, patch);
+  threads.set(id, { ...thread, meta });
+  return json(meta);
 }
 
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id?: string[] }> }): Promise<Response> {

@@ -22,6 +22,7 @@ import {
   type RunState,
   type StoredJob,
   type ThreadMeta,
+  type ThreadMetaPatch,
   type ThreadStore,
   type ToolCallRequest,
   type ToolRegistry,
@@ -33,6 +34,9 @@ import {
   pathTo,
   siblingsOf,
   threadSnapshot,
+  threadIsUnread,
+  applyMetaPatch,
+  updateThreadMeta as storeUpdateThreadMeta,
   userMessage,
   withQuotes,
   formatQuotes,
@@ -833,7 +837,8 @@ export class AgentClient {
       // hand; read the stored one so createdAt and title survive the reload.
       const prior = this.threadMeta ?? (await store.load(s.id))?.meta;
       // The TREE persists — abandoned branches included — plus the active head.
-      const snapshot = threadSnapshot(s.id, s.tree, prior, s.headId);
+      // The thread that is open has been seen: its read mark moves up with every save.
+      const snapshot = threadSnapshot(s.id, s.tree, prior, s.headId, { read: true });
       if (s.temporary) snapshot.meta.temporary = true;
       this.threadMeta = snapshot.meta;
       await store.save(snapshot);
@@ -856,6 +861,8 @@ export class AgentClient {
     this.halt(false);
     this.surfaceQueue = [];
     this.threadMeta = stored.meta;
+    // Opening an unread thread reads it. Best effort and quiet: the list refreshes to whatever the store ends up holding.
+    if (threadIsUnread(stored.meta)) void this.updateThreadMeta(stored.meta.id, { readAt: Date.now() });
     const tree = linkLinear(stored.messages);
     const headId = stored.headId ?? tree.at(-1)?.id ?? null;
     this.store.set((s) => onPath({
@@ -874,6 +881,21 @@ export class AgentClient {
       temporary: stored.meta.temporary === true,
     }));
     return true;
+  }
+
+  /**
+   * Pin, rename, give a status to, or mark read any stored thread, without loading its messages when the store can avoid it
+   * (`ThreadStore.updateMeta`). Goes through the client, not the store, because the client keeps the open thread's meta in
+   * hand for its next save: a change made behind its back would be written over by that save. Resolves the new meta, or
+   * `undefined` when there is no store or no such thread (a thread that has not been saved yet cannot be changed).
+   */
+  async updateThreadMeta(id: string, patch: ThreadMetaPatch): Promise<ThreadMeta | undefined> {
+    const store = this.config.threadStore;
+    if (!store) return undefined;
+    if (this.threadMeta?.id === id) this.threadMeta = applyMetaPatch(this.threadMeta, patch);
+    const meta = await storeUpdateThreadMeta(store, id, patch);
+    if (meta && this.threadMeta?.id === id) this.threadMeta = meta;
+    return meta;
   }
 
   /**

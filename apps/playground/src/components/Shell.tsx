@@ -27,6 +27,7 @@ export const PANEL_GROUPS: { label: string; panels: Panel[] }[] = [
       { href: "/documents", label: "Documents", hint: "Previewer, quotes, edit refusals", icon: "doc" },
       { href: "/side-chat", label: "Side chat", hint: "Select words: add to chat, ask aside", icon: "run" },
       { href: "/panel", label: "Side panel", hint: "Tabs, pin, resize, sheet; feedback form", icon: "run" },
+      { href: "/threads", label: "Thread list", hint: "Search, pin, rename, statuses you define", icon: "run" },
     ],
   },
   {

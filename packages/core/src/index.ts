@@ -193,12 +193,16 @@ export {
   createLocalThreadStore,
   createRestThreadStore,
   threadSnapshot,
+  updateThreadMeta,
+  applyMetaPatch,
   THREAD_SCHEMA_VERSION,
   type ThreadStore,
   type StoredThread,
   type ThreadMeta,
+  type ThreadMetaPatch,
   type RestThreadStoreConfig,
 } from "./runtime/threads.js";
+export * from "./runtime/thread-list.js";
 
 // memory, retrieval & app-state seams
 export * from "./memory/index.js";

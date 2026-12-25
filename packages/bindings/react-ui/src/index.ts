@@ -126,6 +126,7 @@ export {
   type ChatPanelProviderProps,
   type ChatPanelState,
 } from "./panel.js";
+export { ThreadList, ThreadListView, type ThreadListProps, type ThreadListViewProps } from "./thread-list.js";
 export {
   SurfaceView,
   SurfaceHostProvider,
@@ -186,6 +187,7 @@ export {
   formatBytes,
   type Labels,
   type LabelsOverride,
+  type ThreadListLabels,
 } from "./labels.js";
 export { MarkdownProvider, useMarkdownOptions, type MarkdownProviderProps } from "./markdown-options.js";
 export type { CardRef, CardRefEvent, CardRefHost, CardRefResult } from "@supersolutions/super-chat-core";
