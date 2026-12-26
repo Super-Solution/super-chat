@@ -4,6 +4,8 @@
 
 ### Changed
 
+- The thread list reads the store again when the person comes back to the page (`useThreadList`, so `ThreadList` too).
+- The provider adapters and the MCP client no longer need `AbortSignal.timeout`, which Safari before 16 lacks.
 - `ChatPanelSheet` stays above the on-screen keyboard: while it is open it takes only the visible part of the page,
   where on iOS the keys covered the composer.
 - `renderMarkdown` draws a `<br>` in a table cell as a line break, where it showed the letters. Only that tag, with no
@@ -11,6 +13,8 @@
 
 ### Added
 
+- **Polling that waits for the person** (`client`). `startVisiblePoll({ run, everyMs?, minGapMs? })` runs on return to
+  the page and, if asked, on an interval while it is visible.
 - **The keyboard-aware viewport** (`ui-core`, `ui`). `watchKeyboardViewport(onChange)` and `useKeyboardViewport()` say
   how much of the page is visible and whether a keyboard is open, for a full-screen chat shell of your own.
 - **Citation check** (`@supersolutions/super-chat-core`). `checkCitations(answer, messages, { known })` returns the

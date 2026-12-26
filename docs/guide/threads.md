@@ -65,7 +65,8 @@ Saving the open thread sets `readAt`; a result that arrives while the person is 
 
 - `ThreadList`: the list wired to `useThreadList()`. Props: `statuses`, `omitStatuses`, `groupBy` (`"date" | "status" | "none"`), `sort`, `statusFilter`, `renderMeta`, `actions`, `onOpen`.
 - `ThreadListView`: the same list with no client in it. It takes `threads` and handlers (`onOpen`, `onRename`, `onPin`, `onSetStatus`, `onDelete`, `onNew`); an action is drawn only when its handler is given.
-- `useThreadList()` (react) also returns `running`, `rename`, `pin`, `setStatus` and `markRead`. Each updates the list at once and tells the store.
+- `useThreadList()` (react) also returns `running`, `rename`, `pin`, `setStatus` and `markRead`. Each updates the list at once and tells the store. It also reads the store again when the person comes back to the page (at most every 10 s).
+- `startVisiblePoll({ run, everyMs?, minGapMs?, onError? })` (client) is the piece under that, for your own data: on return, and on an interval only while the page is visible.
 - Words: `Labels.threads` (English and zh-TW), overridden with `LabelsOverride.threads`.
 
 Keyboard: the row opens the thread; the options button opens a menu (arrows, Enter, Escape returns focus); rename commits on Enter (not while an IME composes) and Blur, cancels on Escape; delete asks first; Up and Down move between rows.

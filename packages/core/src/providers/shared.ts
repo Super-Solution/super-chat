@@ -4,6 +4,7 @@
 // duplicating them risks the copies drifting apart.
 
 import { AgentError } from "../errors.js";
+import { timeoutSignal } from "../timeout-signal.js";
 
 /**
  * Collect the ids of "answer" markers from a flat list, via a callback that
@@ -85,17 +86,17 @@ const DEFAULT_TIMEOUT_MS = 120_000;
  * overridden by the default.
  */
 export function withDefaultTimeout(signal: AbortSignal | undefined, ms: number = DEFAULT_TIMEOUT_MS): AbortSignal {
-  const timeoutSignal = AbortSignal.timeout(ms);
-  if (!signal) return timeoutSignal;
-  if (typeof AbortSignal.any === "function") return AbortSignal.any([signal, timeoutSignal]);
+  const timeout = timeoutSignal(ms);
+  if (!signal) return timeout;
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([signal, timeout]);
 
   // Manual combine for a runtime without AbortSignal.any.
   const controller = new AbortController();
   const relay = (from: AbortSignal) => () => controller.abort(from.reason);
   if (signal.aborted) controller.abort(signal.reason);
   else signal.addEventListener("abort", relay(signal), { once: true });
-  if (timeoutSignal.aborted) controller.abort(timeoutSignal.reason);
-  else timeoutSignal.addEventListener("abort", relay(timeoutSignal), { once: true });
+  if (timeout.aborted) controller.abort(timeout.reason);
+  else timeout.addEventListener("abort", relay(timeout), { once: true });
   return controller.signal;
 }
 
