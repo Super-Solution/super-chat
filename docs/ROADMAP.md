@@ -55,7 +55,7 @@
 - **SuperChat 是一套素材 kit。** 它交付的是可重現、可拆開、可換皮的素材，不是 app，也不是起始專案。規則在下層（core、client、react），素材在上層（ui），而且只負責畫。所以拆掉、搬走或換掉一塊，行為照樣成立。
 - **主打兩件事：** Agent Card 的廣度（24 種內建，含 `layout`），以及開發者自定義 Agent Card 的能力。
 - **兩套自己維護的 flavor 範本：** B Instrument 和 C Tactile。現行的 Phase 4 外觀只留作參考。其他外觀由使用者用 token 自己建。
-- **不做：** 讓模型直接寫 UI 的 DSL、DB／auth／hosting、visual builder、multi-agent（沿用 HANDOFF 的排除），也不做 `create-superchat` 這類起始專案。原稿也把 plugin system 列在這裡，後來在共用的 `super-protocol` 合約上做了一個（`@supersolutions/super-chat-plugin`），見 [guide/integrations.md](guide/integrations.md)。
+- **不做：** 讓模型直接寫 UI 的 DSL、DB／auth／hosting、visual builder、multi-agent 編排（沿用 HANDOFF 的排除；`createSubAgentTool` 只是一層、一次一件事的工具，不算），也不做 `create-superchat` 這類起始專案。原稿也把 plugin system 列在這裡，後來在共用的 `super-protocol` 合約上做了一個（`@supersolutions/super-chat-plugin`），見 [guide/integrations.md](guide/integrations.md)。
 
 ## 為什麼是這個順序
 

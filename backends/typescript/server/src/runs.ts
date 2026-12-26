@@ -16,6 +16,7 @@
 
 import {
   AgentError,
+  canonicalJson,
   initialRunState,
   reduceRunEvent,
   runAgent,
@@ -290,6 +291,7 @@ export function createRunHost(options: RunHostOptions): RunHost {
       const out = wire(event, run.id, publish);
       if (!out) return;
       state = reduceRunEvent(state, out);
+      if (out.type === "awaiting-user") questions.set(out.card.id, canonicalJson(out.card.spec));
       events.push(out);
       if (out.type === "awaiting-user" || out.type === "user-responded") {
         if (out.type === "awaiting-user") asking.add(out.callId);
@@ -322,19 +324,22 @@ export function createRunHost(options: RunHostOptions): RunHost {
       },
     };
 
-    // How many times each call has asked, so a second question under one call gets the second answer. A call
-    // approved before a takeover is not asked about again, but its approval is still the first answer.
-    const asked = new Map<string, number>((run.checkpoint?.state.approved ?? []).map((callId) => [callId, 1]));
+    // An answer is used for the question it was given to and no other: a call run again after a takeover may ask
+    // something else, and an old "yes" must not approve it. So answers are matched by what the card said, each once.
+    const questions = new Map<string, string>(); // card id -> what it asked
+    const used = new Set<number>();
     const decide = async (callId: string, card: Card): Promise<CardAction> => {
-      const nth = (asked.get(callId) ?? 0) + 1;
-      asked.set(callId, nth);
+      const question = canonicalJson(card.spec);
       self.waiting += 1;
       void take();
       try {
         for (;;) {
           if (abort.signal.aborted) return { cardId: card.id, callId, kind: "cancel", type: "cancel", at: now() };
-          const answer = answers.filter((a) => a.callId === callId)[nth - 1];
-          if (answer) return { ...answer, cardId: card.id };
+          const at = answers.findIndex((a, i) => !used.has(i) && a.callId === callId && questions.get(a.cardId) === question);
+          if (at >= 0) {
+            used.add(at);
+            return { ...answers[at]!, cardId: card.id };
+          }
           await new Promise<void>((resolve) => waiters.add(resolve));
         }
       } finally {
@@ -369,7 +374,10 @@ export function createRunHost(options: RunHostOptions): RunHost {
 
     const work = async () => {
       const log = await readAll(run.id);
-      for (const { event } of log) state = reduceRunEvent(state, event);
+      for (const { event } of log) {
+        state = reduceRunEvent(state, event);
+        if (event.type === "awaiting-user") questions.set(event.card.id, canonicalJson(event.card.spec));
+      }
       const finished = (finishReason: "cancelled" | "error"): RunEvent => ({
         type: "run-finish",
         runId: run.id,
@@ -515,6 +523,10 @@ export function createRunHost(options: RunHostOptions): RunHost {
     },
     async respond(subject, id, action) {
       if (!action?.callId || !(await owned(subject, id))) return false;
+      // The answer has to name a card this run showed for that call: it is how the answer is matched to the question.
+      const log = await readAll(id);
+      const shown = log.some(({ event }) => event.type === "awaiting-user" && event.callId === action.callId && event.card.id === action.cardId);
+      if (!shown) return false;
       const recorded = await store.respond(id, action.callId, action);
       if (recorded) await driven.get(id)?.poke();
       return recorded;
@@ -664,8 +676,8 @@ export function createRunHandler(host: RunHost, options: RunHandlerOptions): (re
     if (action === "cancel") return (await host.cancel(subject, id!)) ? empty(204) : fail("Not found.", 404);
     if (action === "respond") {
       const answer = body as CardAction;
-      if (typeof answer.callId !== "string" || !["submit", "select", "confirm", "cancel", "dismiss"].includes(answer.type)) {
-        return fail("Send the card's answer: `callId` and `type`.", 400);
+      if (typeof answer.callId !== "string" || typeof answer.cardId !== "string" || !["submit", "select", "confirm", "cancel", "dismiss"].includes(answer.type)) {
+        return fail("Send the card's answer: `cardId`, `callId` and `type`.", 400);
       }
       return (await host.respond(subject, id!, answer)) ? empty(204) : fail("Nothing is waiting on that answer.", 409);
     }

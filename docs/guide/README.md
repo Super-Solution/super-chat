@@ -15,14 +15,14 @@ This guide is the other axis: one page per subsystem, in the order you meet them
 | 2 | [Context assembly](context.md) | A budgeted context you can read a trace out of |
 | 3 | [Connecting Router, Chart and Editor](integrations.md) | An agent served through Super Router that uses Chart and Editor |
 | 4 | [Surfaces](surfaces.md) | An agent that assembles working interfaces |
-| 5 | [Run the agent on your server](server-run.md) | The same client and UI following a turn that runs on your server |
+| 5 | [Run the agent on your server](server-run.md) | The same client and UI following a turn that runs on your server, durable across reloads and restarts |
 | 6 | [Cards beside the chat](panel.md) | An agent that opens a chart or a document in a side panel |
 | 7 | [Selecting words](selection.md) | "Add to chat" and "Ask in side chat" on selected text, and the clips that ride with a message |
 | 8 | [Make the transcript yours](ui.md) | Your language, highlighter, starting prompts, ratings, citations and reading width |
 | 9 | [Actions](actions.md) | One action definition used by the agent, your buttons, an HTTP route and an MCP server |
 | 10 | [Custom cards](custom-cards.md) | A card kind of your own, defined, drawn with the card primitives and registered in one place; `layout`, cards that refresh from a tool (`source`), `CardCatalog` |
 | 11 | [Thread list](threads.md) | A list of conversations with pin, rename, unread and statuses you define, on the thread store you already have |
-| 12 | [Long runs](long-runs.md) | A run that cuts a silent model call, wraps up before its hard limit and hides the vendor's tool-call ids |
+| 12 | [Long runs](long-runs.md) | A run that cuts a silent model call, wraps up before its hard limit, hides the vendor's tool-call ids and hands long reading to a sub-agent |
 
 Still being written: requests & transports, skills, tools, cards, React. Until
 they land, the package READMEs ([core](../../packages/core/README.md),

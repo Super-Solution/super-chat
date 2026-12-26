@@ -435,7 +435,10 @@ What is genuinely open:
 
 
 Deliberately *not* done, and worth leaving alone unless asked: multi-agent
-orchestration and any kind of visual builder. The framework's value is that it
+orchestration and any kind of visual builder. (`createSubAgentTool` is not that:
+one task, one level, one answer back, as an ordinary tool. It exists so long
+reading stays out of the caller's context. Roles, shared memory, handoffs and
+nesting stay out.) The framework's value is that it
 is a library with sharp edges in the right places. (This list once also named a
 plugin system. One has since been built on the shared `super-protocol`
 contract: `packages/integrations/plugin` installs a `ChatPlugin`'s tools and

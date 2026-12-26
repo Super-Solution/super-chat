@@ -238,6 +238,50 @@ describe("a durable run", () => {
     expect(state.pendingCard).toBeUndefined();
   });
 
+  it("does not let an old yes approve a different question after a takeover", async () => {
+    let attempt = 0;
+    const done: string[] = [];
+    const remove: ToolDefinition = {
+      name: "remove",
+      description: "remove",
+      side: "confirm",
+      confirmation: "tool",
+      inputSchema: { type: "object", properties: {} },
+      execute: async (_input, ctx) => {
+        const file = `file-${++attempt}`; // what it would remove changes between the two attempts
+        const answer = (await ctx.requestCard!({ kind: "confirm", title: `Remove ${file}?`, summary: [] })) as { confirmed?: boolean };
+        if (!answer.confirmed) return { output: { removed: false } };
+        if (attempt === 1) await new Promise(() => {}); // the worker dies before this is recorded
+        done.push(file);
+        return { output: { removed: true } };
+      },
+    };
+    const model = script([{ calls: [{ callId: "c1", name: "remove", input: {} }] }, { text: "Done." }]);
+    const store = createMemoryRunStore();
+    const first = mortal(store);
+    const a = host(first.store, model.provider, [remove]);
+    const b = host(store, model.provider, [remove]);
+    const yes = async (on: RunHost, id: string) => {
+      const card = (await on.snapshot("ann", id))!.pendingCard!;
+      return on.respond("ann", id, { cardId: card.id, callId: "c1", kind: "confirm", type: "confirm", at: 0 });
+    };
+    a.work();
+    const { id } = await a.start("ann", turn);
+    await until(a, id, (l) => l.event.type === "awaiting-user");
+    expect(await b.respond("ann", id, { cardId: "made-up", callId: "c1", kind: "confirm", type: "confirm", at: 0 })).toBe(false);
+    expect(await yes(a, id)).toBe(true);
+    await vi.waitFor(() => expect(attempt).toBe(1));
+    first.kill();
+    b.work();
+
+    await vi.waitFor(async () => expect((await b.snapshot("ann", id))!.pendingCard?.spec).toMatchObject({ title: "Remove file-2?" }));
+    await new Promise((r) => setTimeout(r, 60));
+    expect(done).toEqual([]);
+    expect(await yes(b, id)).toBe(true);
+    await collect(b, id);
+    expect(done).toEqual(["file-2"]);
+  });
+
   it("stops when asked, mid-answer or before a worker took it, and frees the thread", async () => {
     const statuses: string[] = [];
     const store = createMemoryRunStore();
@@ -318,7 +362,7 @@ describe("the run routes", () => {
     expect((await call(`/api/runs/${id}`, {}, "bob")).status).toBe(404);
     expect((await call(`/api/runs/${id}/events`, {}, "bob")).status).toBe(404);
     expect((await post(`/api/runs/${id}/cancel`, {}, "bob")).status).toBe(404);
-    expect((await post(`/api/runs/${id}/respond`, { callId: "c1", type: "confirm" }, "bob")).status).toBe(409);
+    expect((await post(`/api/runs/${id}/respond`, { cardId: "k", callId: "c1", type: "confirm" }, "bob")).status).toBe(409);
     expect((await post(`/api/runs/${id}/respond`, { type: "confirm" })).status).toBe(400);
     expect((await call(`/api/runs/${id}/events`, { method: "DELETE" })).status).toBe(405);
   });
