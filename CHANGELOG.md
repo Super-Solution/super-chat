@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
+
+Everything merged since 0.10.0. A host that sets nothing new gets the fixes under **Changed**; the rest is off until used, except that `SkillMode` has a new member (see Routed skills) and whoever renders `ThreadList` gets its built-in statuses.
 
 ### Changed
 
