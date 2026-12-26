@@ -519,6 +519,7 @@
 .sc-panel-sheet { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; justify-content: flex-end; }
 .sc-panel-sheet__scrim { position: absolute; inset: 0; border: 0; padding: 0; background: rgb(0 0 0 / 0.4); cursor: default; }
 .sc-panel-sheet__body { position: relative; display: flex; flex-direction: column; height: 88dvh; overflow: hidden; background: var(--sc-bg); border-top: 1px solid var(--sc-border); border-radius: var(--sc-radius) var(--sc-radius) 0 0; outline: none; }
+.sc-panel-sheet[data-sc-keyboard="open"] .sc-panel-sheet__body { height: 100%; }
 .sc-panel-sheet__grip { width: 40px; height: 4px; flex: none; margin: var(--sc-sp-8) auto 0; border-radius: var(--sc-radius-pill); background: var(--sc-border); }
 
 /* Memory: the facts the agent keeps across conversations. The screen fills the
@@ -683,6 +684,8 @@ button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text)
 .sc-stat__label { font-size: var(--sc-fs-meta); color: var(--sc-text-muted); }
 .sc-stat__value { font-size: var(--sc-fs-stat); font-weight: 600; line-height: var(--sc-lh-tight); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .sc-stat__delta { font-size: var(--sc-fs-meta); font-variant-numeric: tabular-nums; }
+.sc-stat__delta.sc-tone--positive { color: var(--sc-rise, var(--sc-positive)); }
+.sc-stat__delta.sc-tone--negative { color: var(--sc-fall, var(--sc-negative)); }
 .sc-stat__hint { font-size: var(--sc-fs-micro); margin-top: var(--sc-sp-2); }
 
 /* key/value */
@@ -717,8 +720,8 @@ button.sc-memnote:hover { background: var(--sc-surface-2); color: var(--sc-text)
 .sc-chart__annotation { stroke: currentColor; stroke-width: 1; stroke-dasharray: 4 3; }
 .sc-candle line { stroke: currentColor; stroke-width: 1; }
 .sc-candle rect { fill: currentColor; }
-.sc-candle--up { color: var(--sc-positive); }
-.sc-candle--down { color: var(--sc-negative); }
+.sc-candle--up { color: var(--sc-rise, var(--sc-positive)); }
+.sc-candle--down { color: var(--sc-fall, var(--sc-negative)); }
 .sc-legend { display: flex; flex-wrap: wrap; gap: var(--sc-sp-12); margin-top: var(--sc-sp-8); font-size: var(--sc-fs-meta); }
 .sc-legend__item { display: inline-flex; align-items: center; gap: var(--sc-sp-4); }
 .sc-legend__swatch { width: 9px; height: 9px; border-radius: var(--sc-radius-xs); }

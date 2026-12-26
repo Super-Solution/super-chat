@@ -140,6 +140,7 @@ export {
   type CardSourceApplied,
 } from "./cards/source.js";
 export * from "./cards/card-ref.js";
+export { checkCitations, type CitationCheck, type CheckCitationsOptions, type CitedSource } from "./cards/citation-check.js";
 export {
   BUILTIN_CARDS,
   tableCard,
@@ -178,6 +179,7 @@ export { createEgressGuard, withEgressGuard, egressRules, foldFullWidth, type Eg
 export { ToolRegistry } from "./tools/registry.js";
 export { repairToolArguments, normalizeToolName, type RepairResult } from "./tools/repair.js";
 export { PartialJsonParser, parsePartialJson } from "./tools/partial-json.js";
+export { createSubAgentTool, type SubAgentConfig, type SubAgentOptions } from "./tools/sub-agent.js";
 export { createVisualizeTool, createLoadSkillTool, createUpdateCardTool, createBuiltinTools, type VisualizeToolOptions, type VisualizePlacement } from "./tools/builtin.js";
 
 // runtime

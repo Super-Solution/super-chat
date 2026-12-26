@@ -1,9 +1,47 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
+
+Everything merged since 0.10.0. A host that sets nothing new gets the fixes under **Changed**; the rest is off until used, except that `SkillMode` has a new member (see Routed skills) and whoever renders `ThreadList` gets its built-in statuses.
+
+### Changed
+
+- The thread list reads the store again when the person comes back to the page (`useThreadList`, so `ThreadList` too).
+- The provider adapters and the MCP client no longer need `AbortSignal.timeout`, which Safari before 16 lacks.
+- `ChatPanelSheet` stays above the on-screen keyboard: while it is open it takes only the visible part of the page,
+  where on iOS the keys covered the composer.
+- A number that rounds to zero carries no sign (`ui-core`): `0%`, never `+0%`, `-0` or `$-0.00`.
+- `renderMarkdown` draws a `<br>` in a table cell as a line break, where it showed the letters. Only that tag, with no
+  attributes, only in table cells; everywhere else raw HTML is still text.
 
 ### Added
 
+- **Red for up** (`ui`). `--sc-rise` and `--sc-fall` colour candles and the change under a stat. Unset, they stay
+  `--sc-positive` and `--sc-negative`. See `docs/guide/ui.md`.
+- **Polling that waits for the person** (`client`). `startVisiblePoll({ run, everyMs?, minGapMs? })` runs on return to
+  the page and, if asked, on an interval while it is visible.
+- **The keyboard-aware viewport** (`ui-core`, `ui`). `watchKeyboardViewport(onChange)` and `useKeyboardViewport()` say
+  how much of the page is visible and whether a keyboard is open, for a full-screen chat shell of your own.
+- **Citation check** (`@supersolutions/super-chat-core`). `checkCitations(answer, messages, { known })` returns the
+  `ref:…?cite=` markers that land on a source, the ones that land on nothing, and the sources `known` does not
+  recognise. It checks that a source exists, not that it supports the claim. See `docs/guide/ui.md`.
+- **Chunks with a place** (`@supersolutions/super-chat-core`). `chunkText(text | parts, { maxChars, locator })` cuts
+  between paragraphs, then sentences, and names where each piece is. `RetrievalDoc` and `RetrievedChunk` take an optional
+  `locator`, shown beside the title in the evidence layer; `createVectorRetriever`'s `chunk` may return
+  `{ text, locator }`. No file parsing or OCR. See `docs/guide/context.md`.
+- **Routed skills** (`@supersolutions/super-chat-core`). `mode: "routed"` with the registry's `route(ctx)` picks which
+  rule packs, and the tools they unlock, a turn starts with. No route, nothing returned, a throw or an unknown id loads
+  them all (`onRouteError` hears the last two), and the prompt is then the same text as with `always` skills.
+  `SkillContext` gains `messages`. `SkillMode` has a new member, so an exhaustive switch over it needs a case. See
+  `docs/guide/context.md`.
+- **Durable runs** (`server`, `client`): `createRunHost` + `createRunHandler` queue a turn, drive `runAgent` in a
+  worker and keep a gap-free, numbered event log with checkpoints (`createMemoryRunStore`, `createSqlRunStore`,
+  `runSqlSchema`). Another worker continues a dead one's run; `createRunRunner` follows a run from the last event it
+  saw, resumes it after a reload, answers cards and cancels on stop. See `docs/guide/server-run.md`.
+- **A sub-agent as a tool** (`@supersolutions/super-chat-core`). `createSubAgentTool({ name, description, config })`
+  runs one task in its own `runAgent` with its own instructions, model and tools, and hands back only the answer. One
+  level, approvals asked through the calling run, stopped with it. Not orchestration. See `docs/guide/long-runs.md`.
+- **A door for people's own agents** (`@supersolutions/super-chat-server`). `createAccessTokens({ store })` issues, lists and revokes personal access tokens (only a SHA-256 is stored; 90 days by default, at most 365, 20 live per person), with `createMemoryAccessTokenStore`, `createSqlAccessTokenStore({ query })` / `accessTokenSqlSchema()` and `createAccessTokenHandler` for the account page. `createMcpServer`'s `authenticate` may now return `{ subject, vars }` (the tokens' `authenticate` does): calls run as that person, `authorize` sees `subject`, a session belongs to them, and they are limited to 60 tool calls a minute by default (`limit`, `createRateLimiter`, per process). `enabled` switches the server off (default on) and `onCall` is told who called which tool and how it went, never the input or output. An `authenticate` that returns a boolean behaves as before. See `docs/guide/actions.md`.
 - **Valves for long runs** (`@supersolutions/super-chat-core`). Three small pieces that wrap the provider or the tools you already pass, so they work with `runAgent`, `AgentClient` and a server runner and nest; none is inside `runAgent`, and all are off until used. `withIdleTimeout(provider, { idleMs, firstEventMs?, generateMs?, onIdle? })` cuts a model call that goes silent with a retryable `AgentError("timeout")`. `createRunMeter({ maxMs, maxTokens, maxSteps, maxToolCalls, limits })` with `withUsageMeter(provider, meter)` and `wrapUpTools(tools, meter, { note, allow, allowCalls, onWrapUp })`: once a limit is reached the tools stop running and the model reads `{ budgetReached, reason, note }` and answers, except named tools that may still run a few times (a save). `withAnonymousCallIds(provider, { key })` and `createCallIdAnonymizer({ key, prefix, length })` rewrite tool-call ids so no vendor's shape reaches a stored message or an event; the mapping is a keyed function, the same for the same key and id, so a resumed run needs no table (not for `useServerHistory`). `wrapProvider(provider, { stream, generate })` is the primitive they are built on. Extracted from FirstFa's run-guard and anonymize and Lawsis's idle watchdog; the Lawsis last-good fallback and step retry stay with the host. See `docs/guide/long-runs.md`.
 - **A thread list, with statuses that are data** (`@supersolutions/super-chat-core`, `-client`, `-react`, `-ui`). `ThreadList` (and `ThreadListView`, with no client) lists the conversations of the thread store: search, pin, rename, delete with a confirmation, filter chips, grouping by day or status, a row menu and keyboard use, with zh-TW words (`Labels.threads`). Statuses are a registry, not a fixed set: `assigned` ones a person picks (stored as `meta.status`) and `derived` ones a rule computes (`test(thread, ctx)`, never stored). The kit brings `running`, `unread` and `archived` (hidden until asked for); a host adds its own, replaces a built-in by id or leaves it out (`createThreadStatuses`, `ThreadStatus`, `BUILTIN_THREAD_STATUSES`; `statuses` and `omitStatuses` on the list). The pure parts (`filterThreads`, `sortThreads`, `groupThreads`, `threadIsUnread`) are exported. `ThreadMeta` gains optional `pinnedAt`, `status`, `readAt` and `titleLocked`; a store written before them reads as before. `ThreadStore` gains an optional `updateMeta(id, patch)` (memory and local stores have it; without it the kit loads and saves the thread), and `createRestThreadStore({ metaPatch: true })` adds `PATCH {url}/{id}` (off by default, so a backend with the four calls keeps working). `AgentClient.updateThreadMeta`; `useThreadList()` returns `running`, `rename`, `pin`, `setStatus` and `markRead`. Saving the open thread marks it read, and a rename keeps the title from being re-derived. On by default for whoever renders it; nothing changes for a host that does not. Not included: drag order, searching message bodies, folders, React Native. The playground has a Thread list page. See `docs/guide/threads.md`.
 

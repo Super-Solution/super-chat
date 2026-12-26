@@ -64,6 +64,37 @@ for await (const event of runAgent(messages, config)) {
 }
 ```
 
+## Load only what a turn needs
+
+The system prompt and the tool definitions are sent on every step of a run. When some rules only matter for some
+questions, give those skills `mode: "routed"` and tell the registry how to pick them:
+
+```ts
+const skills = new SkillRegistry(
+  [
+    { id: "core", name: "Core", description: "Always on.", mode: "always", body: coreRules },
+    { id: "research", name: "Research", description: "Looking things up.", mode: "routed", body: researchRules, tools: ["search"] },
+    { id: "drafting", name: "Drafting", description: "Writing documents.", mode: "routed", body: draftingRules, tools: ["save_draft"] },
+  ],
+  {
+    // Plain code over the question: no model call, the same answer every time.
+    route: ({ query }) => (/^(shorter|as a table)/i.test(query) ? [] : undefined),
+    onRouteError: (error) => console.error(error),
+  },
+);
+```
+
+- The route returns the ids of the routed skills this turn needs. `[]` is none of them.
+- Return nothing when unsure and **all of them load**. With no `route`, a routed skill behaves as an `always` one, and
+  the assembled prompt is the same text. Test that for your own packs before you move rules out of one long prompt.
+- A route that throws, or names an id that is not a routed skill, also loads everything and reports to `onRouteError`.
+- A loaded routed skill is pinned like an `always` one. Routed skills are not listed in the `loadSkill` index.
+- A skill's `tools` are unlocked only when it loads. That withholds a tool only if the tool is in no preset.
+- `ctx.messages` is there when the last message is not enough (a follow-up, an attachment). `forceSkillIds` still adds
+  a skill the route left out.
+- This saves tokens. It is not a permission check, and a different route from one turn to the next gives up some
+  prompt caching.
+
 ## Sources
 
 A source is a named contributor. Sources run **in parallel**, so one slow
@@ -457,6 +488,26 @@ createRecallTool(store, { rank });
   pgvector, with no driver dependency: pass `(sql, params) => pool.query(sql, params)`.
   `pgVectorSchema({ dimensions, table?, ann? })` returns the DDL to run once in a migration
   (a `(namespace, id)` primary key, a `jsonb` metadata column and an HNSW cosine index). Server-side only.
+
+### Chunks that say where they came from
+
+`chunkText` cuts a document into pieces of at most `maxChars` (default 1200), between paragraphs first, then after a
+sentence (CJK included). Each piece has a `locator`, which travels with the hit: it is shown beside the title in the
+evidence layer, and the `citations` card has a `locator` field for it.
+
+```ts
+import { chunkText, createVectorRetriever, createKeywordRetriever } from "@supersolutions/super-chat-core";
+
+createVectorRetriever({ embedder, chunk: chunkText });          // locators are "¶3", "¶3–¶5"
+
+// When your parser knows pages, rows or headings, say so and word the locator yourself.
+const chunks = chunkText(pages.map((p) => ({ text: p.text, at: p.number })), {
+  locator: (from, to) => (from === to ? `page ${from}` : `pages ${from}–${to}`),
+});
+createKeywordRetriever(chunks.map((c, i) => ({ id: `${fileId}#${i}`, text: c.text, locator: c.locator, title: fileName })));
+```
+
+It takes text. Reading a PDF or a scan is the host's job.
 
 ### Referencing past chats
 

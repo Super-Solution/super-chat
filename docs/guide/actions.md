@@ -200,6 +200,47 @@ importing host's own form card (`elicitViaCard`). Construct that `McpClient` wit
 (even one that declines): without it the client does not declare elicitation, and the server
 refuses `confirm` tools rather than run them unasked.
 
+## Let people bring their own agent
+
+Someone connects their own Claude or Cursor to your app: the call has to run as them, you have to be
+able to cut it off, and you want to know what was called. Issue them a personal access token and give
+the MCP server the tokens' `authenticate`.
+
+```ts
+import {
+  accessTokenSqlSchema, createAccessTokenHandler, createAccessTokens, createMcpServer, createSqlAccessTokenStore,
+} from "@supersolutions/super-chat-server";
+
+// Run accessTokenSqlSchema() once. `query` is your driver's: (text, params) => pool.query(text, params).
+const tokens = createAccessTokens({ store: createSqlAccessTokenStore({ query }) });
+
+// The account page: GET / POST { name, days? } / DELETE {id}, for the person in your web session.
+export const tokenRoutes = createAccessTokenHandler(tokens, { subject: async (req) => (await session(req))?.userId ?? false });
+
+export const mcp = createMcpServer({
+  actions: [searchDocuments, readDocument],
+  presets: ["observer"],
+  authenticate: tokens.authenticate,           // Authorization: Bearer sct_…
+  enabled: (who) => teamAllowsAgents(who),     // the switch; on when left out
+  onCall: (record) => auditLog.insert(record), // who, which tool, how it went: never input or output
+});
+```
+
+What you get without asking:
+
+- A token is shown once; only its SHA-256 is stored. It lives 90 days unless the person asks for
+  another life (at most 365), a person holds at most 20, and revoking works on the next call.
+- Each call has `ctx.vars = { userId }` (change it with `vars` on `createAccessTokens`; return nothing
+  there to refuse a disabled account), and `authorize` sees `call.subject`. **Permissions are still
+  yours**: read and write as that person, through the same checks your web pages use.
+- A session belongs to the person who opened it.
+- 60 tool calls a minute per person, unknown tool names included. The count is per process: with
+  several instances pass `limit` a shared counter, `(key) => msToWait`, or `createRateLimiter` numbers
+  of your own. `limit: false` turns it off.
+
+Keep the token to this door: do not accept it as a web session. Start with read-only actions; anything
+else still needs `authorize`, and a `confirm` action still asks the person.
+
 ## The playground: SupWallet over MCP
 
 SupWallet's actions are defined once in `apps/playground/src/agent/experiences/defi.ts`

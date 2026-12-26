@@ -155,9 +155,78 @@ Yielding nothing means there was nothing to follow, and the thread is left as it
 reads as running until the runner returns, so call `resume()` when you have reason to think a turn
 is live rather than on every mount. On a client without a `runner` it does nothing.
 
+## Durable runs, ready made
+
+Everything above is a contract you can serve yourself. The server package also serves it: a turn is queued, a worker
+drives `runAgent`, and every event and checkpoint goes to a store. A closed tab, a dropped connection or a deploy loses
+nothing.
+
+```ts
+// server
+import { createRunHandler, createRunHost, createSqlRunStore, runSqlSchema } from "@supersolutions/super-chat-server";
+
+await query(runSqlSchema(), []); // once; two tables, Postgres
+
+const runs = createRunHost({
+  store: createSqlRunStore({ query }), // (text, params) => Promise<{ rows }>
+  // The config for one run. Called again when a run is taken over, so build it from what it is given.
+  prepare: ({ subject }) => ({ provider, model, contextBuilder, tools, toolResolution, vars: { userId: subject } }),
+  // Save the answer. May be called again for the same run: write by `id`.
+  onFinish: ({ id, threadId, state }) => threads.saveReply(id, threadId, state.parts, state.cards),
+});
+runs.work(); // in every process that runs turns
+process.once("SIGTERM", () => void runs.stop()); // hands unfinished runs to another process at once
+
+export const handle = createRunHandler(runs, {
+  subject: (req) => sessionUserId(req) ?? false,
+  // Check the thread is theirs and load ITS history; a history taken from the browser can say anything.
+  turn: async (body, subject) => {
+    const thread = await threads.ownedBy(subject, body.threadId);
+    if (!thread) return new Response(null, { status: 404 });
+    return { threadId: thread.id, messages: await threads.append(thread.id, body.message) };
+  },
+});
+```
+
+```ts
+// client
+import { AgentClient, createRunRunner, serverRunConfig } from "@supersolutions/super-chat-client";
+
+const client = new AgentClient(serverRunConfig({ runner: createRunRunner(), cards, threadStore }));
+```
+
+`createRunRunner` starts the turn, follows its events and, when the connection drops, asks again from the last number
+it saw. `resume()` picks a live turn up after a reload, a waiting card included. Stop cancels the run; opening another
+thread does not.
+
+What holds:
+
+- **The log has no gaps.** Events are numbered 1, 2, 3, … per run, written with the checkpoint that goes with them, and
+  only by the worker that holds the run.
+- **One unfinished run per thread.** A second start answers 409.
+- **A dead worker's run is continued** when its lease runs out (`leaseMs`, 30 s). The new worker resumes from the
+  checkpoint and logs a `run-snapshot` first, so a follower drops the half-written step before it is written again.
+- **It ends.** After `maxAttempts` (5) a run that keeps killing its worker is finished as failed.
+- **A card can wait for days.** A waiting run does not count against `concurrency`; its worker keeps holding it, and a
+  restart takes it over and asks again.
+- **The system prompt and metering records stay on the server.** The default `publish` (`publicRunEvent`) drops
+  `context-built` and `metering`. Pass your own to send or hide more. Meter with `RunConfig.meter`, in `prepare`.
+
+What does not:
+
+- Tools are **at-least-once** across a takeover, and a model step that had not answered is asked again (and billed
+  again). Use the `callId` as the idempotency key of a tool that writes.
+- A follower served by another process than the worker learns of new events by polling (`pollMs`, 500 ms).
+- Runs need a process that stays up. On a serverless platform, run `work()` on a worker service; the routes can stay.
+- Finished runs stay in the tables until you delete them (and their `_events` rows).
+- `mode: "background"` jobs are resumed by their job handle, not by this.
+
+`createMemoryRunStore()` keeps runs in one process, for development and tests. Any other database is a `RunStore`
+(`run-store.ts` states the three rules it must keep).
+
 ## Survive a restart
 
-A turn on a server can outlive the process running it: a deploy, a crash, a worker that is recycled
+If you write your own server loop, this is the piece to build on. A turn on a server can outlive the process running it: a deploy, a crash, a worker that is recycled
 while the person is still deciding on an approval card. `runAgent` can say what a new process needs
 and pick the run up again.
 

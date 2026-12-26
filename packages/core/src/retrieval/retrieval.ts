@@ -23,6 +23,8 @@ export type RetrievedChunk = {
   source?: string;
   title?: string;
   uri?: string;
+  /** Where in the source (a page, a heading, a paragraph range), shown with it so the answer can cite the place. */
+  locator?: string;
   /** Higher is better; used only for ordering, scale is the retriever's. */
   score?: number;
 };
@@ -60,6 +62,7 @@ function readable(hits: unknown): RetrievedChunk[] {
       ...(str(c.source) ? { source: str(c.source)! } : {}),
       ...(str(c.title) ? { title: str(c.title)! } : {}),
       ...(str(c.uri) ? { uri: str(c.uri)! } : {}),
+      ...(str(c.locator) ? { locator: str(c.locator)! } : {}),
       ...(typeof c.score === "number" && Number.isFinite(c.score) ? { score: c.score } : {}),
     });
   }
@@ -80,10 +83,10 @@ export function createRetrievalSource(retriever: Retriever, opts: RetrievalSourc
 
       const text = [
         "Reference material retrieved for this question. Ground your answer in it when relevant:",
-        ...chunks.map(
-          (c, i) =>
-            `[${i + 1}] ${c.title ?? c.id}${c.source ? ` (${c.source})` : ""}\n${c.text.trim()}`,
-        ),
+        ...chunks.map((c, i) => {
+          const where = [c.source, c.locator].filter(Boolean).join(", ");
+          return `[${i + 1}] ${c.title ?? c.id}${where ? ` (${where})` : ""}\n${c.text.trim()}`;
+        }),
         "When your answer draws on a reference, cite it — use the `citations` card via the visualize tool, quoting the passage you relied on, so the reader can check the work.",
       ].join("\n\n");
 
@@ -102,7 +105,7 @@ export function createRetrievalSource(retriever: Retriever, opts: RetrievalSourc
   };
 }
 
-export type RetrievalDoc = { id: string; text: string; title?: string; source?: string; uri?: string };
+export type RetrievalDoc = { id: string; text: string; title?: string; source?: string; uri?: string; locator?: string };
 
 /**
  * Zero-dependency lexical retriever: paragraphs scored by token overlap with
@@ -125,6 +128,7 @@ export function createKeywordRetriever(docs: readonly RetrievalDoc[]): Retriever
           ...(doc.title ? { title: doc.title } : {}),
           ...(doc.source ? { source: doc.source } : {}),
           ...(doc.uri ? { uri: doc.uri } : {}),
+          ...(doc.locator ? { locator: doc.locator } : {}),
           terms: new Set(tokenize(paragraph)),
         })),
     )

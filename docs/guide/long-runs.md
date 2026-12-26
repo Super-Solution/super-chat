@@ -65,3 +65,39 @@ Providers mint tool-call ids in their own shapes (`toolu_…`, `call_…`, `fc_�
 ## Not included
 
 Retrying a step, falling back to an earlier answer when a later pass fails, and a nudge when the model ends without finishing (`beforeFinish` covers that) stay with the host. A cost cap needs a price table, which the kit does not have: `maxTokens` is an approximation, and your own cap stays the authority.
+
+## Hand a sub-task to a sub-agent
+
+Reading twenty sources to answer one question fills the context with text the rest of the run does not need.
+`createSubAgentTool` gives the model a tool that runs a second `runAgent` on one task and hands back only the answer:
+
+```ts
+import { createSubAgentTool } from "@supersolutions/super-chat-core";
+
+const research = createSubAgentTool({
+  name: "research",
+  description: "Read sources and report what they say about one question.",
+  config: () => ({
+    provider,
+    model: smallModel,
+    contextBuilder: researcherContext,
+    tools: registry,
+    toolResolution: { presets: ["observer"] }, // the fewest tools the job needs
+    meter,
+  }),
+  onEvent: (event, ctx) => log(ctx.callId, event),
+});
+```
+
+The model calls it with `{ task }` and reads `{ answer, steps }`.
+
+- The sub-agent sees **only the task**, not the conversation. Its `vars` are the caller's plus its own, so tools still
+  run as the same person.
+- **One level.** A sub-agent that reaches another sub-agent tool gets `denied`.
+- A tool inside that needs approval asks through the calling run. Where that run cannot ask, it is denied.
+- Stop stops both. `toolTimeoutMs` on the caller covers the whole task, waits for the person included.
+- Its usage is not in the caller's `run-finish`: pass the same `meter` (or `withUsageMeter` on the provider) to count both.
+- Under a [durable run](server-run.md#durable-runs-ready-made) the sub-agent has no checkpoint of its own: after a
+  takeover its task starts over, so its writing tools must be safe to repeat.
+
+It is not orchestration: there are no roles, no shared memory and no handoffs.

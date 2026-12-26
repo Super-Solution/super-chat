@@ -32,7 +32,7 @@ import {
   type ToolDefinition,
   applyMetaPatch,
 } from "@supersolutions/super-chat-core";
-import { AgentClient, type AgentClientConfig, type ThreadState } from "@supersolutions/super-chat-client";
+import { startVisiblePoll, AgentClient, type AgentClientConfig, type ThreadState } from "@supersolutions/super-chat-client";
 import { newestOnly } from "./latest.js";
 
 const AgentContext = /* @__PURE__ */ createContext<AgentClient | null>(null);
@@ -486,6 +486,9 @@ export function useThreadList(): {
     // A store that fails to list leaves the picker as it was; it is not an unhandled rejection of the page.
     refresh().catch(() => {});
   }, [refresh, activeId, status]);
+
+  // Back from another tab or app, the stored list may have moved on (another device, another window).
+  useEffect(() => startVisiblePoll({ run: refresh, minGapMs: 10_000 }), [refresh]);
 
   const running = useMemo<ReadonlySet<string>>(() => (status === "running" ? new Set([activeId]) : new Set<string>()), [activeId, status]);
 

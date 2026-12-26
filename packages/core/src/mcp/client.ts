@@ -15,6 +15,7 @@ import { AgentError } from "../errors.js";
 import { errorFromResponse } from "../transport/retry.js";
 import { parseSSEJson } from "../transport/sse.js";
 import type { Transport, TransportRequest } from "../transport/types.js";
+import { timeoutSignal } from "../timeout-signal.js";
 import type {
   JsonRpcRequest,
   JsonRpcResponse,
@@ -244,7 +245,7 @@ export class McpClient {
     // Every call gets bounded by DEFAULT_RPC_TIMEOUT_MS, even when the caller
     // supplies its own signal — a caller's signal is typically for run-level
     // cancellation, not a guarantee the server will ever respond.
-    const combined = combineSignals([signal, AbortSignal.timeout(DEFAULT_RPC_TIMEOUT_MS)]);
+    const combined = combineSignals([signal, timeoutSignal(DEFAULT_RPC_TIMEOUT_MS)]);
     const res = await this.transport.fetch({ ...this.request("POST", body), signal: combined });
     const sid = res.headers.get("mcp-session-id");
     if (sid) this.sessionId = sid;
