@@ -31,6 +31,8 @@ export type ActionCall = {
   side: ToolSide;
   /** Which door it came through. */
   via: "http" | "mcp";
+  /** Who is calling, when the MCP server's `authenticate` named them. */
+  subject?: string;
 };
 
 /**
