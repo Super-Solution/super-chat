@@ -12,4 +12,5 @@ export {
   type TurnRunner,
 } from "./client.js";
 export { serverRunConfig, type ServerRunOptions } from "./server-run.js";
+export { createRunRunner, type RunRunnerOptions } from "./run-runner.js";
 export { Store, type Listener } from "./store.js";
