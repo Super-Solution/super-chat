@@ -2,7 +2,7 @@
 //
 // The distinction that makes this worth a subsystem: a system prompt is one
 // blob that every turn pays for, whereas a skill is a *unit* with a trigger, a
-// cost, and a delivery mode. Three modes, and picking the right one per skill is
+// cost, and a delivery mode. Four modes, and picking the right one per skill is
 // the whole game:
 //
 //   always  — injected every turn. For rules that must never be missed
@@ -15,11 +15,18 @@
 //             call when it decides it needs one. Progressive disclosure: the
 //             model sees a one-line index and pulls the body on demand.
 //
+//   routed  — an `always` rule that the host may leave out of a turn. The
+//             registry's `route` function, plain code over the question, names
+//             the ones this turn needs. With no route, or when it is unsure,
+//             they all load.
+//
 // A skill can also declare `tools`, which lets loading a skill unlock the tools
 // it describes — so the model isn't shown twenty DeFi tools until it is
 // actually doing DeFi.
 
-export type SkillMode = "always" | "matched" | "manual";
+import type { Message } from "../content/types.js";
+
+export type SkillMode = "always" | "matched" | "manual" | "routed";
 
 /** A sub-topic within a skill, matched and loaded independently. */
 export type SkillSection = {
@@ -34,7 +41,15 @@ export type SkillContext = {
   query: string;
   /** Host-supplied values (user id, network, locale) for dynamic bodies. */
   vars?: Record<string, unknown>;
+  /** The conversation so far, for a `route` that needs more than the last message. */
+  messages?: readonly Message[];
 };
+
+/**
+ * Picks the `routed` skills for one turn, by id. Return nothing when unsure: every
+ * routed skill loads then, so a wrong guess costs tokens and not a rule.
+ */
+export type SkillRouter = (ctx: SkillContext) => readonly string[] | undefined | Promise<readonly string[] | undefined>;
 
 export type Skill = {
   id: string;

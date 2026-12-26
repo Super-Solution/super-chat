@@ -112,15 +112,15 @@ export class ContextBuilder {
     if (this.opts.skills) {
       const started = Date.now();
       try {
-        skills = await this.opts.skills.resolveForTurn({ query, vars }, { forceIds: input.forceSkillIds });
+        skills = await this.opts.skills.resolveForTurn({ query, vars, messages: input.messages }, { forceIds: input.forceSkillIds });
         for (const s of skills) {
           layers.push({
             id: `skill:${s.id}`,
             kind: "skills",
             text: s.text,
             tokens: s.tokens,
-            // `always` skills are pinned; matched ones compete for budget.
-            pinned: s.mode === "always",
+            // `always` and `routed` skills are rules, so they are pinned; matched ones compete for budget.
+            pinned: s.mode === "always" || s.mode === "routed",
             priority: s.score,
           });
           for (const t of s.tools) unlockedTools.add(t);

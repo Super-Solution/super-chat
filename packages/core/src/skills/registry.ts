@@ -1,9 +1,9 @@
-// The skill registry: one store, three delivery modes, plus the tool surface
+// The skill registry: one store, four delivery modes, plus the tool surface
 // that makes `manual` skills reachable by the model.
 
 import { estimateTokens } from "../tokens/estimate.js";
 import { matchSkills } from "./match.js";
-import type { ResolvedSkill, Skill, SkillContext, SkillMatch, SkillSection } from "./types.js";
+import type { ResolvedSkill, Skill, SkillContext, SkillMatch, SkillRouter, SkillSection } from "./types.js";
 
 export type SkillMatcher = (skills: readonly Skill[], query: string) => SkillMatch[];
 
@@ -13,6 +13,14 @@ export type SkillRegistryOptions = {
   /** Max `matched`-mode skills injected per turn. Guards against a query that hits everything. */
   maxMatched?: number;
   threshold?: number;
+  /**
+   * Which `routed` skills a turn gets. Keep it pure and cheap: it runs again when a run is rebuilt, and a different
+   * answer changes the system prompt half way through. It is not a permission check: put rules that must never be
+   * left out in `always` skills.
+   */
+  route?: SkillRouter;
+  /** Told when `route` throws or names no routed skill. Every routed skill loads then. */
+  onRouteError?: (error: unknown) => void;
 };
 
 /** Render a skill (or just its matched sections) to the text that goes in context. */
@@ -42,6 +50,8 @@ export class SkillRegistry {
   private readonly matcher: SkillMatcher;
   private readonly maxMatched: number;
   private readonly threshold: number;
+  private readonly route: SkillRouter | undefined;
+  private readonly onRouteError: ((error: unknown) => void) | undefined;
   /** Cached `manualIndex()` render; invalidated by `register`/`unregister`. */
   private manualIndexCache: string | undefined;
 
@@ -49,6 +59,8 @@ export class SkillRegistry {
     this.threshold = options.threshold ?? 1.5;
     this.matcher = options.matcher ?? ((s, q) => matchSkills(s, q, this.threshold));
     this.maxMatched = options.maxMatched ?? 3;
+    this.route = options.route;
+    this.onRouteError = options.onRouteError;
     for (const s of skills) this.register(s);
   }
 
@@ -78,7 +90,7 @@ export class SkillRegistry {
 
   /**
    * The skills that should be *pushed* into this turn's context: every `always`
-   * skill, plus the top-scoring `matched` ones.
+   * skill, the `routed` ones the route picks, plus the top-scoring `matched` ones.
    *
    * `manual` skills are excluded by design — they are pulled by the model via
    * `loadSkill`, and pushing them would defeat the point of having the mode.
@@ -89,7 +101,10 @@ export class SkillRegistry {
     // `this.match`, which would call `this.list()` again) — one array
     // allocation per turn instead of two.
     const list = this.list();
-    const always = list.filter((s) => s.mode === "always" || forced.has(s.id));
+    const picked = await this.pickRouted(list, ctx);
+    const always = list.filter(
+      (s) => s.mode === "always" || forced.has(s.id) || (s.mode === "routed" && (!picked || picked.has(s.id))),
+    );
     const matched = this.matcher(list, ctx.query)
       .filter((m) => m.skill.mode === "matched" && !forced.has(m.skill.id))
       .slice(0, this.maxMatched);
@@ -121,6 +136,22 @@ export class SkillRegistry {
       });
     }
     return out.sort((a, b) => b.score - a.score);
+  }
+
+  /** The routed ids for this turn, or nothing for "all of them". */
+  private async pickRouted(list: readonly Skill[], ctx: SkillContext): Promise<Set<string> | undefined> {
+    const routed = new Set(list.filter((s) => s.mode === "routed").map((s) => s.id));
+    if (!this.route || !routed.size) return undefined;
+    try {
+      const ids = await this.route(ctx);
+      if (!ids) return undefined;
+      const unknown = ids.filter((id) => !routed.has(id));
+      if (unknown.length) throw new Error(`route named no routed skill: ${unknown.join(", ")}`);
+      return new Set(ids);
+    } catch (e) {
+      this.onRouteError?.(e);
+      return undefined;
+    }
   }
 
   /**

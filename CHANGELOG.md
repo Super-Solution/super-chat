@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Routed skills** (`@supersolutions/super-chat-core`). `mode: "routed"` with the registry's `route(ctx)` picks which
+  rule packs, and the tools they unlock, a turn starts with. No route, nothing returned, a throw or an unknown id loads
+  them all (`onRouteError` hears the last two), and the prompt is then the same text as with `always` skills.
+  `SkillContext` gains `messages`. `SkillMode` has a new member, so an exhaustive switch over it needs a case. See
+  `docs/guide/context.md`.
 - **Durable runs** (`server`, `client`): `createRunHost` + `createRunHandler` queue a turn, drive `runAgent` in a
   worker and keep a gap-free, numbered event log with checkpoints (`createMemoryRunStore`, `createSqlRunStore`,
   `runSqlSchema`). Another worker continues a dead one's run; `createRunRunner` follows a run from the last event it
