@@ -489,6 +489,26 @@ createRecallTool(store, { rank });
   `pgVectorSchema({ dimensions, table?, ann? })` returns the DDL to run once in a migration
   (a `(namespace, id)` primary key, a `jsonb` metadata column and an HNSW cosine index). Server-side only.
 
+### Chunks that say where they came from
+
+`chunkText` cuts a document into pieces of at most `maxChars` (default 1200), between paragraphs first, then after a
+sentence (CJK included). Each piece has a `locator`, which travels with the hit: it is shown beside the title in the
+evidence layer, and the `citations` card has a `locator` field for it.
+
+```ts
+import { chunkText, createVectorRetriever, createKeywordRetriever } from "@supersolutions/super-chat-core";
+
+createVectorRetriever({ embedder, chunk: chunkText });          // locators are "¶3", "¶3–¶5"
+
+// When your parser knows pages, rows or headings, say so and word the locator yourself.
+const chunks = chunkText(pages.map((p) => ({ text: p.text, at: p.number })), {
+  locator: (from, to) => (from === to ? `page ${from}` : `pages ${from}–${to}`),
+});
+createKeywordRetriever(chunks.map((c, i) => ({ id: `${fileId}#${i}`, text: c.text, locator: c.locator, title: fileName })));
+```
+
+It takes text. Reading a PDF or a scan is the host's job.
+
 ### Referencing past chats
 
 Facts are what the person (or the model) chose to save. Past-chat reference is the other half, as

@@ -6,6 +6,7 @@ export {
   type RetrievalDoc,
   type RetrievalSourceOptions,
 } from "./retrieval.js";
+export { chunkText, type ChunkPart, type TextChunk, type ChunkTextOptions } from "./chunk.js";
 export {
   createOpenAICompatibleEmbedder,
   withEmbeddingCache,

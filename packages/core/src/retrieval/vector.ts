@@ -100,8 +100,11 @@ export type VectorRetrieverOptions = {
   scope?: (vars: Record<string, unknown>) => string | undefined | null;
   /** Hits scoring below this are left out. Default 0. */
   minScore?: number;
-  /** How a document is cut before embedding. Default: paragraphs (blank-line separated), as `createKeywordRetriever` does. */
-  chunk?: (text: string) => string[];
+  /**
+   * How a document is cut before embedding. Default: paragraphs (blank-line separated), as `createKeywordRetriever`
+   * does. Return pieces with a `locator` (`chunk: chunkText`) and each hit says where it was.
+   */
+  chunk?: (text: string) => ReadonlyArray<string | { text: string; locator?: string }>;
   /**
    * Answers instead when the embedder fails (a network error, a quota), e.g. a
    * `createKeywordRetriever` over the same documents. Without it the failure is thrown and the
@@ -156,13 +159,14 @@ export function createVectorRetriever(opts: VectorRetrieverOptions): VectorRetri
         if (!doc || typeof doc.id !== "string" || typeof doc.text !== "string") continue;
         stale.push(...(known.get(doc.id) ?? []));
         const ids: string[] = [];
-        chunk(doc.text).forEach((text, i) => {
+        chunk(doc.text).forEach((piece, i) => {
+          const { text, locator = doc.locator } = typeof piece === "string" ? { text: piece } : piece;
           const id = `${doc.id}#${i}`;
           ids.push(id);
           records.push({
             id,
             text,
-            metadata: { docId: doc.id, ...(doc.title ? { title: doc.title } : {}), ...(doc.source ? { source: doc.source } : {}), ...(doc.uri ? { uri: doc.uri } : {}) },
+            metadata: { docId: doc.id, ...(doc.title ? { title: doc.title } : {}), ...(doc.source ? { source: doc.source } : {}), ...(doc.uri ? { uri: doc.uri } : {}), ...(locator ? { locator } : {}) },
           });
         });
         known.set(doc.id, ids);
@@ -215,6 +219,7 @@ export function createVectorRetriever(opts: VectorRetrieverOptions): VectorRetri
           ...(str(meta.title) ? { title: str(meta.title)! } : {}),
           ...(str(meta.source) ? { source: str(meta.source)! } : {}),
           ...(str(meta.uri) ? { uri: str(meta.uri)! } : {}),
+          ...(str(meta.locator) ? { locator: str(meta.locator)! } : {}),
         };
       });
     },

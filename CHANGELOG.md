@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Chunks with a place** (`@supersolutions/super-chat-core`). `chunkText(text | parts, { maxChars, locator })` cuts
+  between paragraphs, then sentences, and names where each piece is. `RetrievalDoc` and `RetrievedChunk` take an optional
+  `locator`, shown beside the title in the evidence layer; `createVectorRetriever`'s `chunk` may return
+  `{ text, locator }`. No file parsing or OCR. See `docs/guide/context.md`.
 - **Routed skills** (`@supersolutions/super-chat-core`). `mode: "routed"` with the registry's `route(ctx)` picks which
   rule packs, and the tools they unlock, a turn starts with. No route, nothing returned, a throw or an unknown id loads
   them all (`onRouteError` hears the last two), and the prompt is then the same text as with `always` skills.
