@@ -8,11 +8,14 @@
 - The provider adapters and the MCP client no longer need `AbortSignal.timeout`, which Safari before 16 lacks.
 - `ChatPanelSheet` stays above the on-screen keyboard: while it is open it takes only the visible part of the page,
   where on iOS the keys covered the composer.
+- A number that rounds to zero carries no sign (`ui-core`): `0%`, never `+0%`, `-0` or `$-0.00`.
 - `renderMarkdown` draws a `<br>` in a table cell as a line break, where it showed the letters. Only that tag, with no
   attributes, only in table cells; everywhere else raw HTML is still text.
 
 ### Added
 
+- **Red for up** (`ui`). `--sc-rise` and `--sc-fall` colour candles and the change under a stat. Unset, they stay
+  `--sc-positive` and `--sc-negative`. See `docs/guide/ui.md`.
 - **Polling that waits for the person** (`client`). `startVisiblePoll({ run, everyMs?, minGapMs? })` runs on return to
   the page and, if asked, on an interval while it is visible.
 - **The keyboard-aware viewport** (`ui-core`, `ui`). `watchKeyboardViewport(onChange)` and `useKeyboardViewport()` say

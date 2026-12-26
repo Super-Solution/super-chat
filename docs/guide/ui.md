@@ -306,6 +306,19 @@ characters. The tool's real name stays in the row's tooltip.
 The stylesheet also answers `forced-colors: active` (Windows high contrast): borders, focus rings, the
 selected and pointed states and the thumbs keep a visible outline instead of relying on colour.
 
+## Red for up
+
+Candles and the change under a stat are green for a rise and red for a fall. Markets in Taiwan, China and Japan read
+them the other way round: set the two variables and only those change. Errors, success marks and danger buttons keep
+their colours.
+
+```css
+:root {
+  --sc-rise: var(--sc-negative);
+  --sc-fall: var(--sc-positive);
+}
+```
+
 ## What a screen reader gets
 
 The transcript is `role="log"` and says `aria-busy` while a turn streams; a polite live region announces

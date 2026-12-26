@@ -21,6 +21,22 @@ describe("formatValue options", () => {
   });
 });
 
+describe("a value that rounds to zero", () => {
+  it("never carries a sign", () => {
+    expect(formatValue(-0.0000001, "number", STABLE_FORMAT)).toBe("0");
+    expect(formatValue(-0.000000001, "currency", STABLE_FORMAT)).toBe("$0.00");
+    expect(formatValue(-0.001, "percent", STABLE_FORMAT)).toBe("0%");
+    for (const delta of [0.001, -0.001, -0]) expect(formatDelta(delta, "percent", STABLE_FORMAT)).toBe("0%");
+    expect(formatDelta(-0.000000001, "currency", STABLE_FORMAT)).toBe("$0.00");
+  });
+
+  it("keeps the sign of a small value that does show", () => {
+    expect(formatValue(-0.04, "percent", STABLE_FORMAT)).toBe("-0.04%");
+    expect(formatDelta(0.04, "percent", STABLE_FORMAT)).toBe("+0.04%");
+    expect(formatValue(-0.0001, "currency", STABLE_FORMAT)).toBe("$-0.0001");
+  });
+});
+
 describe("formatValue on values that are not the kind the format needs", () => {
   it("does not turn an empty string, a flag or a list into a number", () => {
     for (const format of ["number", "currency", "percent", "bytes", "duration"] as const) {
