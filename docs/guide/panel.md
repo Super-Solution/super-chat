@@ -115,7 +115,10 @@ default, so a layout built on the single card does not change.
   server render and the first client render agree.
 - **A sheet for a narrow screen.** `ChatPanelSheet` shows the same `ChatPanel` as a bottom sheet: scrim, a dialog that
   takes focus, Escape or a press on the scrim closes it, the page behind does not scroll. Choosing when to use it (a
-  media query) is the host's.
+  media query) is the host's. While an on-screen keyboard is open the sheet takes only what is still visible.
+- **Your own full-screen shell.** iOS draws the keyboard over the page, so a composer pinned to the bottom of `100dvh`
+  ends up behind it. `useKeyboardViewport()` gives `{ height, offsetTop, keyboardOpen }` (or `null`) to size the shell
+  with; `watchKeyboardViewport` in `ui-core` is the same without React. Tested against a fake viewport, not on a phone.
 
 Labels (`pin`, `unpin`, `tabs`, `closeTab`, `unseen`, `resize`, `sheet`) have English and zh-TW words like the rest of
 the panel. The playground's **Side panel** page shows all of it.

@@ -18,6 +18,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import type { Card } from "@supersolutions/super-chat-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 // Used only while rendering, so the two modules may import each other.
+import { useKeyboardViewport } from "./keyboard-viewport.js";
 import { CardRenderer } from "./renderer-registry.js";
 import { useLabels, type ChatPanelLabels } from "./labels.js";
 import { initialPanelState, panelReducer } from "./panel-state.js";
@@ -393,6 +394,9 @@ export function ChatPanelResizeHandle({ className }: { className?: string }) {
 export function ChatPanelSheet({ open, onClose, label, className, children }: { open: boolean; onClose: () => void; label?: string; className?: string; children: ReactNode }) {
   const panel = useOptionalChatPanel();
   const ref = useRef<HTMLElement>(null);
+  // iOS draws the keyboard over the page: while it is open the sheet takes only what is still visible.
+  const viewport = useKeyboardViewport(open);
+  const above = viewport?.keyboardOpen ? { top: viewport.offsetTop, height: viewport.height, bottom: "auto" } : undefined;
   useEffect(() => {
     if (!open) return;
     ref.current?.focus({ preventScroll: true });
@@ -405,7 +409,7 @@ export function ChatPanelSheet({ open, onClose, label, className, children }: { 
   if (!open) return null;
   const name = label ?? panel?.labels.sheet ?? "Panel";
   return (
-    <div className={`sc-panel-sheet${className ? ` ${className}` : ""}`}>
+    <div className={`sc-panel-sheet${className ? ` ${className}` : ""}`} style={above} data-sc-keyboard={above ? "open" : undefined}>
       <button type="button" className="sc-panel-sheet__scrim" aria-label={panel?.labels.close ?? "Close panel"} tabIndex={-1} onClick={onClose} />
       <section
         ref={ref}

@@ -3,6 +3,7 @@ export { threadToMarkdown, downloadThread } from "./export.js";
 export * from "./markdown.js";
 export { highlightCode, HIGHLIGHT_LANGUAGES } from "./highlight.js";
 export { tableToTsv, tableToMarkdown } from "./table.js";
+export { watchKeyboardViewport, type KeyboardViewport } from "./keyboard-viewport.js";
 export {
   createMemoryManager,
   memoryNotesOf,

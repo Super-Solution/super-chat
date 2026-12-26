@@ -519,6 +519,7 @@
 .sc-panel-sheet { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; justify-content: flex-end; }
 .sc-panel-sheet__scrim { position: absolute; inset: 0; border: 0; padding: 0; background: rgb(0 0 0 / 0.4); cursor: default; }
 .sc-panel-sheet__body { position: relative; display: flex; flex-direction: column; height: 88dvh; overflow: hidden; background: var(--sc-bg); border-top: 1px solid var(--sc-border); border-radius: var(--sc-radius) var(--sc-radius) 0 0; outline: none; }
+.sc-panel-sheet[data-sc-keyboard="open"] .sc-panel-sheet__body { height: 100%; }
 .sc-panel-sheet__grip { width: 40px; height: 4px; flex: none; margin: var(--sc-sp-8) auto 0; border-radius: var(--sc-radius-pill); background: var(--sc-border); }
 
 /* Memory: the facts the agent keeps across conversations. The screen fills the

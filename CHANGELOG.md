@@ -4,11 +4,15 @@
 
 ### Changed
 
+- `ChatPanelSheet` stays above the on-screen keyboard: while it is open it takes only the visible part of the page,
+  where on iOS the keys covered the composer.
 - `renderMarkdown` draws a `<br>` in a table cell as a line break, where it showed the letters. Only that tag, with no
   attributes, only in table cells; everywhere else raw HTML is still text.
 
 ### Added
 
+- **The keyboard-aware viewport** (`ui-core`, `ui`). `watchKeyboardViewport(onChange)` and `useKeyboardViewport()` say
+  how much of the page is visible and whether a keyboard is open, for a full-screen chat shell of your own.
 - **Citation check** (`@supersolutions/super-chat-core`). `checkCitations(answer, messages, { known })` returns the
   `ref:…?cite=` markers that land on a source, the ones that land on nothing, and the sources `known` does not
   recognise. It checks that a source exists, not that it supports the claim. See `docs/guide/ui.md`.

@@ -232,3 +232,5 @@ export {
   type AgentSkill,
   type AgentAttachment,
 } from "./agent/index.js";
+export { useKeyboardViewport } from "./keyboard-viewport.js";
+export type { KeyboardViewport } from "@supersolutions/super-chat-ui-core";
