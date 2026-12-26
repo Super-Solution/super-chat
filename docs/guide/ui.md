@@ -255,6 +255,26 @@ import { pluginCardRefHost } from "@supersolutions/super-chat-plugin";
 A marker whose card is not mounted (an old turn, a card the user closed) reads as plain text with the reason
 as its tooltip.
 
+### Check that the markers point at something
+
+A model can write a marker for a source that is not there, or list one that nothing looked up. `checkCitations` reads
+the thread and says which; what you do about it is yours.
+
+```ts
+import { checkCitations, type BeforeFinish } from "@supersolutions/super-chat-core";
+
+const beforeFinish: BeforeFinish = ({ text, messages }) => {
+  const { invalid, unverified } = checkCitations(text, messages, {
+    known: (source) => lookedUp.has(source.url ?? ""),   // what your tools and retrieval returned
+  });
+  if (!invalid.length && !unverified.length) return;
+  return { action: "nudge", message: "Some citations do not match a source you looked up. Fix or remove them." };
+};
+```
+
+`invalid` is markers with no card or no source behind them; `unverified` is sources on this turn's cards (or behind a
+marker) that `known` rejected. It cannot tell whether a source says what the sentence claims.
+
 ## How a tool call reads
 
 By default a call shows the tool's name. A tool can say how it reads:

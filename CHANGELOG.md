@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Citation check** (`@supersolutions/super-chat-core`). `checkCitations(answer, messages, { known })` returns the
+  `ref:…?cite=` markers that land on a source, the ones that land on nothing, and the sources `known` does not
+  recognise. It checks that a source exists, not that it supports the claim. See `docs/guide/ui.md`.
 - **Chunks with a place** (`@supersolutions/super-chat-core`). `chunkText(text | parts, { maxChars, locator })` cuts
   between paragraphs, then sentences, and names where each piece is. `RetrievalDoc` and `RetrievedChunk` take an optional
   `locator`, shown beside the title in the evidence layer; `createVectorRetriever`'s `chunk` may return

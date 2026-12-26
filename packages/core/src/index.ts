@@ -140,6 +140,7 @@ export {
   type CardSourceApplied,
 } from "./cards/source.js";
 export * from "./cards/card-ref.js";
+export { checkCitations, type CitationCheck, type CheckCitationsOptions, type CitedSource } from "./cards/citation-check.js";
 export {
   BUILTIN_CARDS,
   tableCard,
