@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- `renderMarkdown` draws a `<br>` in a table cell as a line break, where it showed the letters. Only that tag, with no
+  attributes, only in table cells; everywhere else raw HTML is still text.
+
 ### Added
 
 - **Citation check** (`@supersolutions/super-chat-core`). `checkCitations(answer, messages, { known })` returns the

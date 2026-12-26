@@ -26,7 +26,8 @@ a first translation: improve it by overriding, or send a fix.
 ## Markdown: what it does and the three slots
 
 The renderer handles what models write: headings, lists (including task lists), tables with alignment,
-fenced code, block quotes, links, images, inline code, strikethrough. Four
+fenced code, block quotes, links, images, inline code, strikethrough. A `<br>` inside a table cell is a line break
+(Markdown has no other way to write one there); it is the only HTML tag read, and only there. Four
 choices are the host's, through `MarkdownProvider`:
 
 ```tsx

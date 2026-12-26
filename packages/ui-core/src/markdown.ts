@@ -255,7 +255,7 @@ function autolinkMatches(matcher: NonNullable<MarkdownOptions["autolink"]>, text
   return out;
 }
 
-function inline(raw: string, ctx: Ctx): string {
+function inline(raw: string, ctx: Ctx, breaks = false): string {
   const spans: string[] = [];
   const spanSource: string[] = []; // what each code span looked like, for where it must stay literal
   let s = escapeHtml(raw);
@@ -334,6 +334,11 @@ function inline(raw: string, ctx: Ctx): string {
       })
       .join("");
   }
+
+  // A table cell cannot hold a line break in Markdown, so models write `<br>`. In a cell, and only that tag with no
+  // attributes, it becomes one; code and link text are already lifted out. The space keeps the words apart when the
+  // cell is copied, and is not drawn at the start of a line.
+  if (breaks) s = s.replace(/&lt;br\s*\/?&gt;/gi, "<br/> ");
 
   s = emphasize(s.replace(ESCAPED_ENTITY, "&$1;"));
 
@@ -440,7 +445,9 @@ function renderTable(lines: string[], ctx: Ctx): string | null {
   // strict CSP can ship this without allowing inline styles.
   const cell = (tag: "th" | "td", text: string, i: number) => {
     const a = align[i];
-    return `<${tag}${a ? ` class="sc-md-${a}"` : ""}>${inline(text, ctx)}</${tag}>`;
+    // A break at either edge would only draw an empty line.
+    const words = text.replace(/^(?:<br\s*\/?>\s*)+|(?:\s*<br\s*\/?>)+$/gi, "");
+    return `<${tag}${a ? ` class="sc-md-${a}"` : ""}>${inline(words, ctx, true)}</${tag}>`;
   };
 
   const body = lines
