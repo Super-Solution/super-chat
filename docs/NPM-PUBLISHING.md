@@ -13,6 +13,11 @@ an empty environment, and permission for direct `npm publish`:
 - `@supersolutions/super-chat-ui`
 - `@supersolutions/super-chat-plugin`
 - `@supersolutions/super-chat-react-native`
+- `@supersolutions/super-chat-web`
+- `@supersolutions/super-chat-element`
+- `@supersolutions/super-chat-vue`
+- `@supersolutions/super-chat-svelte`
+- `@supersolutions/super-chat-solid`
 
 This is the order the workflow publishes in.
 
@@ -29,20 +34,20 @@ already exists, so a package that has never been published needs a placeholder v
 need to be republished. Configure near the next intended release: a new trust
 configuration expires if unused for two days.
 
-For a release, commit the same reviewed version in all nine package manifests,
+For a release, commit the same reviewed version in all ten package manifests,
 then manually run **Publish npm packages** on `main` with that exact version.
 Use `latest` for stable versions, or `next` for `X.Y.Z-next.N` versions. The workflow
 does not bump versions. It first checks that every manifest has the requested
 version, the expected name, and is not `private`. It then installs locked
 dependencies, builds once, packs using pnpm to replace `workspace:*` references, and
 publishes the packed tarballs in dependency order (core, client, server, ui-core, router, react,
-ui, plugin, react-native) using npm OIDC. Never run `npm publish` in a package folder: it would ship
+ui, plugin, react-native, web, element, vue, svelte, solid) using npm OIDC. Never run `npm publish` in a package folder: it would ship
 the literal `workspace:*` ranges. It uses GitHub-hosted runners and needs no npm secret or
 Actions artifact upload. There are no push/PR publication triggers or new tests.
 
 Already published versions cannot be overwritten. A partial release requires
 inspection before another dispatch; this workflow does not unpublish, move tags,
-or silently skip existing versions. After publication, check all nine registry
+or silently skip existing versions. After publication, check all ten registry
 versions and dist-tags. Keep existing tokens until any other consumers have been
 accounted for and the first OIDC release has succeeded. No paid usage or secret
 changes are authorized by this workflow setup.

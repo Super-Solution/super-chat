@@ -56,9 +56,18 @@ Pass `locale="zh-TW"` to the thread or card host to localize chart controls,
 media placeholders and card notices.
 
 The built-in views cover text, tables, comparisons, statistics, charts,
-timelines, progress, checklists, citations, document previews, email drafts,
-diffs, trees, media, funnels and gauges. Choices, forms, confirmations and edit
-reviews answer through the existing card action protocol.
+timelines, progress, checklists, citations, documents, email drafts, diffs,
+trees, media, funnels and gauges, and the interfaces the agent composes
+(`surface` cards). Choices, forms, confirmations and edit reviews answer through
+the existing card action protocol.
+
+Tables sort on a header press and fold after 30 rows. Tables, documents, code
+and diffs have Share, and Copy where the host gives `onCopy` (on `Thread` or
+`CardRegistryProvider`). An email draft is editable and opens in a mail app;
+`CardRegistryProvider onSendEmail` adds a Send button. A `ref:` link opens the
+card it names with the cited source marked, unless `Thread onRef` takes it.
+Put `CardSourceProvider` above the cards to refresh the ones bound to a read
+tool.
 
 The chart view draws up to ten series and samples dense visual marks. Its
 expandable data view gives access to exact readings with pagination. Media
@@ -66,14 +75,58 @@ cards preview supported inline raster images. Supply
 `CardRegistryProvider renderMedia={...}` to handle approved remote images,
 audio or video using the host's media policy.
 
-## Web parity
+## The rest of the chat
 
-- Thread text and Markdown previews currently use selectable plain text. Hosts
-  can supply rich thread text and attachment rendering. Styled Markdown,
-  citation navigation, card references and rich document previews are pending.
-- Advanced card controls, adaptive conversation menus and the Web selection,
-  quote and clip actions are pending. Native selection menus can be supplied
-  through the message action slot.
+```tsx
+import { useState } from "react";
+import { Modal } from "react-native";
+import {
+  AgentProvider, CardPanel, Composer, SideChat, Thread, ThreadList, Toasts, createToasts,
+} from "@supersolutions/super-chat-react-native";
+
+const toasts = createToasts();
+
+function Chat({ client }: { client: Parameters<typeof AgentProvider>[0]["client"] }) {
+  const [draft, setDraft] = useState("");
+  const [history, setHistory] = useState(false);
+  const [aside, setAside] = useState<string>();
+  return <AgentProvider client={client}>
+    <CardPanel>
+      <Thread
+        onQuote={(text) => setDraft(`> ${text}\n\n`)}
+        onAskAside={setAside}
+        onCopy={() => toasts.push("Copied")}
+      />
+      <Composer value={draft} onChangeText={setDraft} />
+    </CardPanel>
+    <Modal visible={history} onRequestClose={() => setHistory(false)}>
+      <ThreadList onOpen={() => setHistory(false)} />
+    </Modal>
+    <SideChat visible={aside !== undefined} quote={aside} onClose={() => setAside(undefined)} />
+    <Toasts toasts={toasts} />
+  </AgentProvider>;
+}
+```
+
+`onCopy` receives the text; put it on the clipboard with the host's clipboard
+module. Also exported: `MemoryPanel`, `ContextInspector`, `SurfaceView`,
+`SurfaceProvider`, `Markdown`, `CodeBlock`, `StreamingText`, `Thinking`,
+`TodoList`, `PlanProgress` and `Orb`. Pass `Thread` a `welcome`, `onFeedback`
+and `feedbackForm` for the empty screen and ratings. `Composer` takes `models`,
+`toolToggles` and `temporaryChat`, and suggests on `/` and `@`.
+
+## Where the phone differs from the Web
+
+- The card panel is a sheet from the bottom. Its handle drags it taller, shorter or away.
+- A phone cannot report which words were selected in drawn text, so "Pick sentences"
+  lists a message's (or a document card's) sentences to quote the ones you choose.
+- The composer is a plain text box: the skills and tools a draft names are listed as
+  chips above it.
+- The orb draws the same variants, without the blur the Web adds to some of them.
+
+Also here: `useComposer` for a composer of your own, `CardCatalog` for every card
+kind with samples and a replay, and `Orb variant="C3"`.
+
 - See the [QA record](../../../docs/qa/react-native-chat.md) for device and
   transport checks.
 

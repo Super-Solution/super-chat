@@ -9,36 +9,10 @@
 
 import { useState, type FormEvent } from "react";
 import { FEEDBACK_NOTE_LIMIT, normalizeFeedback, type FeedbackDetail, type FeedbackReason, type Message } from "@supersolutions/super-chat-core";
+import { feedbackFormLabelsEn, type FeedbackFormLabels } from "@supersolutions/super-chat-ui-core";
 
-export type FeedbackFormLabels = {
-  /** The heading of the reasons. */
-  reasons: string;
-  note: string;
-  send: string;
-  cancel: string;
-  /** Withdraws an earlier bad verdict; shown only when there is one. */
-  takeBack: string;
-  /** Shown when the host's callback failed and gave no words of its own. */
-  failed: string;
-};
+export { feedbackFormLabelsEn, feedbackFormLabelsZhTW, type FeedbackFormLabels } from "@supersolutions/super-chat-ui-core";
 
-export const feedbackFormLabelsEn: FeedbackFormLabels = {
-  reasons: "What was wrong? (pick any)",
-  note: "Anything to add? (optional)",
-  send: "Send",
-  cancel: "Cancel",
-  takeBack: "Take back",
-  failed: "Not sent. Please try again.",
-};
-
-export const feedbackFormLabelsZhTW: FeedbackFormLabels = {
-  reasons: "哪裡有問題？（可複選）",
-  note: "想補充的話（選填）",
-  send: "送出",
-  cancel: "取消",
-  takeBack: "收回",
-  failed: "沒有送出，請稍後再試",
-};
 
 /** What a host gives `Thread` (`feedbackForm`) to turn the bad thumb into a form. */
 export type FeedbackFormConfig = {

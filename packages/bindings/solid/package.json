@@ -1,0 +1,70 @@
+{
+  "name": "@supersolutions/super-chat-solid",
+  "version": "0.12.0",
+  "engines": { "node": ">=20" },
+  "description": "Super Chat for Solid: a <SuperChat> component where your own cards are Solid components. No React.",
+  "license": "Apache-2.0",
+  "author": "SUPER SOLUTION LABS INC",
+  "homepage": "https://github.com/Super-Solution/super-chat/tree/main/packages/bindings/solid#readme",
+  "bugs": {
+    "url": "https://github.com/Super-Solution/super-chat/issues"
+  },
+  "keywords": [
+    "agent",
+    "llm",
+    "ai",
+    "chat",
+    "ui",
+    "solid",
+    "solidjs"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": "./src/styles.css"
+  },
+  "files": [
+    "dist",
+    "src/styles.css",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Super-Solution/super-chat.git",
+    "directory": "packages/bindings/solid"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "prepublishOnly": "pnpm run build",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@solidjs/web": "^2.0.0",
+    "solid-js": "^2.0.0"
+  },
+  "dependencies": {
+    "@supersolutions/super-chat-client": "workspace:*",
+    "@supersolutions/super-chat-core": "workspace:*",
+    "@supersolutions/super-chat-web": "workspace:*"
+  },
+  "devDependencies": {
+    "@solidjs/web": "2.0.6",
+    "solid-js": "2.0.6",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2"
+  }
+}

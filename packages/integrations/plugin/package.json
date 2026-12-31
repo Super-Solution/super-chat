@@ -1,8 +1,8 @@
 {
   "name": "@supersolutions/super-chat-plugin",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "engines": { "node": ">=20" },
-  "description": "Plugin host for super-chat: install a super-protocol ChatPlugin into the card registry and render its cards in React.",
+  "description": "Plugin host for super-chat: install a super-protocol ChatPlugin into the card registry and render its cards in React, or with no framework through `./headless`.",
   "license": "Apache-2.0",
   "author": "SUPER SOLUTION LABS INC",
   "homepage": "https://github.com/Super-Solution/super-chat/tree/main/packages/integrations/plugin#readme",
@@ -25,6 +25,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./headless": {
+      "types": "./dist/headless.d.ts",
+      "import": "./dist/headless.js",
+      "default": "./dist/headless.js"
     }
   },
   "files": [
@@ -46,19 +51,28 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
+    "@supersolutions/super-chat-ui": "workspace:*",
     "react": "^18.0.0 || ^19.0.0"
   },
   "dependencies": {
     "@supersolutions/super-chat-core": "workspace:*",
-    "@supersolutions/super-chat-ui": "workspace:*",
     "@supersolutions/super-protocol": "0.6.0"
   },
   "devDependencies": {
+    "@supersolutions/super-chat-ui": "workspace:*",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tsup": "^8.3.5",
     "typescript": "^5.7.2"
+  },
+  "peerDependenciesMeta": {
+    "@supersolutions/super-chat-ui": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
   }
 }

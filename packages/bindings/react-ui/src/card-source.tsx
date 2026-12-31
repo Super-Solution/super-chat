@@ -20,56 +20,24 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  applyCardSourceOutput,
   CARD_SOURCE_LIMITS,
   getCardSource,
   type Card,
   type CardRegistry,
   type CardSource,
-  type CardSourceRunner,
   type CardSpec,
 } from "@supersolutions/super-chat-core";
+import {
+  refreshCardSource,
+  startTimedRefresh,
+  type CardSourceRuntime,
+  type CardSourceState,
+} from "@supersolutions/super-chat-ui-core";
+
+export { CardSourceStore, type CardSourceCheck, type CardSourceRuntime, type CardSourceState } from "@supersolutions/super-chat-ui-core";
 import { useLabels } from "./labels.js";
 
-/** Where a bound card's data stands. */
-export type CardSourceState = {
-  /** The refreshed spec, once a refresh succeeded. Until then the card shows the reply's own. */
-  spec?: CardSpec;
-  status: "idle" | "loading" | "error" | "refused";
-  /** When the data shown was fetched. Absent while the card shows the reply's data. */
-  updatedAt?: number;
-  /** Why the last refresh failed or was refused. */
-  message?: string;
-};
-
-/**
- * Whether a source may run, asked before the button is drawn and before every timed refresh. A runner that cannot
- * say (one wired to `invokeTool`) leaves it out: its card gets a Refresh button and no timer.
- */
-export type CardSourceCheck = (source: CardSource) => { ok: true } | { ok: false; reason: string };
-
-type Listener = () => void;
-
-/** Refreshed card data, by card id. One per provider; it outlives the card views that remount as a turn commits. */
-export class CardSourceStore {
-  private states = new Map<string, CardSourceState>();
-  private listeners = new Set<Listener>();
-  get(cardId: string): CardSourceState | undefined {
-    return this.states.get(cardId);
-  }
-  set(cardId: string, patch: Partial<CardSourceState>): void {
-    const prev = this.states.get(cardId) ?? { status: "idle" as const };
-    this.states.set(cardId, { ...prev, ...patch });
-    for (const l of this.listeners) l();
-  }
-  subscribe = (listener: Listener): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-}
-
 /** What a `CardSourceProvider` hands the cards below it. */
-export type CardSourceRuntime = { run: CardSourceRunner; check?: CardSourceCheck; store: CardSourceStore };
 
 // `null` (no provider, or one that turned refreshing off): a bound card shows the reply's data and nothing else.
 // The provider lives in its own module (card-source-provider.tsx), so a Thread that never refreshes a card does not
@@ -111,29 +79,8 @@ export function useCardSourceBinding(card: Card, registry: CardRegistry, enabled
   const canRefresh = Boolean(active && source) && refusal === undefined;
 
   const refresh = useCallback(async () => {
-    if (!active || !source) return;
-    const current = active.store.get(card.id);
-    if (current?.status === "loading") return;
-    active.store.set(card.id, { status: "loading" });
-    let outcome;
-    try {
-      outcome = await active.run(source, { cardId: card.id });
-    } catch (e) {
-      outcome = { state: "failed" as const, message: e instanceof Error ? e.message : String(e) };
-    }
-    if (outcome.state === "done") {
-      const applied = applyCardSourceOutput(registry, card.spec, outcome.output);
-      if (applied.ok) active.store.set(card.id, { spec: applied.spec, status: "idle", updatedAt: Date.now(), message: undefined });
-      else active.store.set(card.id, { status: "error", message: applied.error });
-    } else if (outcome.state === "refused" && outcome.failure !== "rate-limited") {
-      active.store.set(card.id, { status: "refused", message: outcome.message ?? "" });
-    } else if (outcome.state === "failed") {
-      active.store.set(card.id, { status: "error", message: outcome.message ?? "" });
-    } else {
-      // Cancelled, or asked again too soon: nothing changed, so neither does what the card says.
-      active.store.set(card.id, { status: current?.status === "error" ? "error" : "idle" });
-    }
-  }, [active, source, card.id, card.spec, registry]);
+    if (active && source) await refreshCardSource(active, card, source, registry);
+  }, [active, source, card, registry]);
 
   if (!source || !bindable || !active) return null;
   const refreshSpec = source.refresh;
@@ -151,8 +98,6 @@ export function useCardSourceBinding(card: Card, registry: CardRegistry, enabled
   };
 }
 
-const isVisible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
-
 /**
  * Runs a timed source while its card is on screen and the page is visible. Coming back after a pause refreshes at
  * once if the card is due.
@@ -165,34 +110,7 @@ export function useTimedRefresh(binding: CardSourceBinding | null, target: { cur
   if (updatedAt !== undefined) lastRef.current = updatedAt;
   useEffect(() => {
     if (!everyMs || !refresh) return;
-    let onScreen = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = () => {
-      if (timer) clearTimeout(timer);
-      timer = undefined;
-      if (!onScreen || !isVisible()) return;
-      const due = lastRef.current + everyMs - Date.now();
-      timer = setTimeout(() => {
-        lastRef.current = Date.now();
-        void refresh().finally(schedule);
-      }, Math.max(0, due));
-    };
-    const observer =
-      typeof IntersectionObserver !== "undefined" && target.current
-        ? new IntersectionObserver((entries) => {
-            onScreen = entries.some((e) => e.isIntersecting);
-            schedule();
-          })
-        : undefined;
-    if (observer && target.current) observer.observe(target.current);
-    const onVisibility = () => schedule();
-    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
-    schedule();
-    return () => {
-      if (timer) clearTimeout(timer);
-      observer?.disconnect();
-      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
-    };
+    return startTimedRefresh({ everyMs, refresh, target: target.current, last: lastRef });
   }, [everyMs, refresh, target]);
 }
 

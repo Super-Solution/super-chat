@@ -10,7 +10,10 @@ Packages depend only downward. Install the layers you need.
 | gateway binding | `-router` | `core`, `super-protocol` |
 | React | `-react` → `-ui` | `client`, `core`, `ui-core` |
 | React Native | `-react-native` | `core`, `react`, platform-neutral `ui/mobile-agent` entries |
-| plugin host | `-plugin` | `core`, `ui`, `super-protocol` |
+| no framework | `-web` | `core`, `client`, `ui-core`, `super-protocol` |
+| Vue, Svelte, Solid | `-vue`, `-svelte`, `-solid` | `core`, `client`, `web` |
+| web component | `-element` | `core`, `client`, `web` |
+| plugin host | `-plugin` | `core`, `super-protocol`; `ui` and React only for its React views |
 
 Licence boundary: every package here is Apache-2.0 and none may depend on a GPL/AGPL Super package
 (super-editor, super-chart). Those plug in through `super-protocol`; `license-boundary.test.ts`
@@ -28,6 +31,9 @@ packages/
     react/             -react   (hooks)
     react-ui/          -ui      (card renderers and chat primitives)
     react-native/      -react-native (native thread, composer and card host)
+    web/               -web     (thread, composer and cards with no framework)
+    vue/ svelte/ solid/  -vue, -svelte, -solid (a component each, over -web)
+    element/           -element (`<super-chat>` for plain HTML, Angular and any framework)
   integrations/        plug into something else
     plugin/            -plugin  (chat plugin host)
     router/            -router  (Super Router / InferenceGateway binding)
@@ -36,7 +42,11 @@ backends/
     server/            -server  (createProxyHandler)
 ```
 
-A Vue, Svelte or Solid binding goes in `packages/bindings/<framework>/`. `super-protocol` (the
+`-web` draws the thread, the composer and the cards into an element. It shares its logic (`ui-core`) and its
+stylesheet with `-ui`, so the two look and behave alike; a new card kind or thread behaviour is added to both.
+The Vue, Svelte and Solid packages add only what their framework needs: a component, your own cards as its
+components, and its context. They do not have the thread list, memory panel, side chat or context inspector yet.
+`super-protocol` (the
 shared contract, with its Go and Python ports and the language-neutral conformance data) now lives in
 [Super-Solution/super-protocol](https://github.com/Super-Solution/super-protocol) and is installed from npm.
 A Go or Rust backend goes in `backends/<language>/`; it implements the same contract instead of

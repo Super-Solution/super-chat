@@ -46,7 +46,7 @@ import { Orb } from "./agent/Orb.js";
 import { Thinking } from "./agent/Thinking.js";
 import { useLabels, type Labels } from "./labels.js";
 import { TemporaryChatNotice } from "./temporary.js";
-import { describeCall, previewJson } from "./tool-display.js";
+import { describeCall, previewJson } from "@supersolutions/super-chat-ui-core";
 import { EmptyThread, type Suggestion } from "./Suggestions.js";
 import { MemoryNotes } from "./memory.js";
 import { FeedbackForm, type FeedbackFormConfig } from "./feedback.js";

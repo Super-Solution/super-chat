@@ -24,11 +24,14 @@ import type { ContentPart, MemoryEntry, MemoryStore, MemorySuggestionQueue } fro
 import {
   createMemoryManager,
   memoryNotesOf,
+  memoryTime,
   type MemoryManager,
   type MemoryManagerSnapshot,
   type MemoryNote,
 } from "@supersolutions/super-chat-ui-core";
-import { useLabels, type Labels } from "./labels.js";
+import { useLabels } from "./labels.js";
+
+export { memoryTime };
 
 export type UseMemoryManagerOptions = {
   /** Host scoping passed to every store call (a user id, a workspace), as the agent passes it. */
@@ -70,19 +73,6 @@ export function useMemoryManager(source: MemoryStore | MemoryManager, options: U
     }),
     [snapshot, manager],
   );
-}
-
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** `Today 14:05`, `Yesterday 09:30`, or the date. 24-hour, so it reads the same in every language. */
-export function memoryTime(at: number, labels: Pick<Labels, "today" | "yesterday">, now = Date.now()): string {
-  const d = new Date(at);
-  const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const days = Math.round((midnight(new Date(now)) - midnight(d)) / 86_400_000);
-  const clock = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  if (days === 0) return `${labels.today} ${clock}`;
-  if (days === 1) return `${labels.yesterday} ${clock}`;
-  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
 function PencilIcon() {

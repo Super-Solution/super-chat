@@ -35,6 +35,11 @@ you need (for example `core` + `server` for a headless proxy, or `core` +
 | [`@supersolutions/super-chat-react`](packages/bindings/react/README.md) | React bindings over `client`: hooks, thread state, card actions |
 | [`@supersolutions/super-chat-ui`](packages/bindings/react-ui/README.md) | card renderers, chat primitives, composer primitives and `useComposer`, context inspector, portable Mobile Agent assets |
 | [`@supersolutions/super-chat-react-native`](packages/bindings/react-native/README.md) | native React binding for iOS and Android — virtualized thread, composer, native card host |
+| [`@supersolutions/super-chat-web`](packages/bindings/web/README.md) | the thread, composer and cards with no framework: `mountSuperChat(element, { client })` |
+| [`@supersolutions/super-chat-vue`](packages/bindings/vue/README.md) | `<SuperChat>` for Vue; your own cards are Vue components |
+| [`@supersolutions/super-chat-svelte`](packages/bindings/svelte/README.md) | `<SuperChat>` for Svelte; your own cards are Svelte components |
+| [`@supersolutions/super-chat-solid`](packages/bindings/solid/README.md) | `<SuperChat>` for Solid; your own cards are Solid components |
+| [`@supersolutions/super-chat-element`](packages/bindings/element/README.md) | `<super-chat>` web component for plain HTML, Angular or any framework |
 | [`apps/playground`](apps/playground/README.md) | Three product-shaped agent experiences plus inspectable dev panels, **no API key needed** |
 
 **Try it without a key first.** The playground runs the real adapter, runtime,
@@ -502,7 +507,7 @@ proxy streaming are all exercised with no key and no network.
 
 ## Status
 
-v0.11.0. Working and tested; API not frozen.
+v0.12.0. Working and tested; API not frozen.
 
 **Built:** OpenAI adapter (Responses + Chat Completions + background jobs) and
 Anthropic adapter (`/v1/messages`, thinking-signature replay), Gemini adapter

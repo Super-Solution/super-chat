@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.12.0
+
+### Added
+
+- **Super Chat without React.** `@supersolutions/super-chat-web` draws the thread (streaming, tools, reasoning,
+  retry, edit and branches), the composer (attachments, document quotes), every built-in card, plugin cards and
+  interfaces the agent composes, with the same stylesheet as the React views. `mountSuperChat(element, { client })`.
+- `@supersolutions/super-chat-vue`, `-svelte` and `-solid` (Solid 2): a `<SuperChat>` component each, where your
+  own cards are components of that framework.
+- `@supersolutions/super-chat-element`: the same as a `<super-chat>` web component.
+- They carry the React views' other screens too: thread list, memory panel, side chat, card panel, context
+  inspector, toasts, surfaces drawn elsewhere and your own surface components, `/` and `@` suggestions, rich
+  input, the feedback form, card data refresh, selection actions and the agent widgets, plus one card on its own,
+  the card catalogue, the composer drawn in another element and your own empty screen. Only the composable composer
+  parts stay React only.
+- To draw your own screen without React: framework-free state in `super-chat-web` (`threadState`, `composerState`,
+  `threadListState` and the rest), as composables in `-vue` and `-solid` and stores in `-svelte`.
+- `@supersolutions/super-chat-plugin/headless`: installs a plugin without React, for the packages above.
+- `@supersolutions/super-chat-react-native` catches up with the Web views: styled Markdown and code blocks, message
+  actions (copy, retry, rating and feedback form, edit, branches, "Add to chat", "Ask in side chat"), reasoning and
+  memory notes, `/` and `@` suggestions, model, tool and temporary chat controls, thread list, memory panel, side
+  chat, card panel, context inspector, surfaces, toasts, agent widgets, sorting, sharing and editing on cards,
+  `ref:` links, card data refresh, picking sentences to quote, a card panel you drag, sliders you drag, chips for
+  named skills and tools, the orb's variants, the card catalogue and `useComposer` for a composer of your own. The
+  package README lists where the phone differs.
+
+### Changed
+
+- `@supersolutions/super-chat-plugin`: `@supersolutions/super-chat-ui` and `react` are optional peer dependencies.
+  A React app that uses its card views has both already; one that does not list `super-chat-ui` itself must now.
+- Logic the React views shared with no one (labels, tool rows, prose editing, chart layout, composer rules) moved
+  to `@supersolutions/super-chat-ui-core`. `@supersolutions/super-chat-ui` exports what it did.
+
 ## 0.11.0
 
 Everything merged since 0.10.0. A host that sets nothing new gets the fixes under **Changed**; the rest is off until used, except that `SkillMode` has a new member (see Routed skills) and whoever renders `ThreadList` gets its built-in statuses.

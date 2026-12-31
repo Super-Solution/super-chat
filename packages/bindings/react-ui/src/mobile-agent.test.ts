@@ -88,9 +88,10 @@ describe("SuperChat Mobile Agent contract", () => {
     expect(Array.from({ length: 8 }, (_, index) => superChatMobileAgentRingPhaseOffset("C4", index)))
       .toEqual([0, 0.5, 0, 0.5, 0, 0.5, 0, 0.5]);
 
-    const orb = read("./agent/Orb.tsx");
+    // The geometry is shared with the views without React, so it lives in ui-core.
+    const orb = read("../../../../ui-core/src/orb.ts");
     const css = read("./styles.css");
-    expect(orb).toContain("const STAGE = 28");
+    expect(orb).toContain("const ORB_STAGE = 28");
     expect(orb).toContain("const RING_N = 8");
     expect(orb).toContain("const RING_R = 8");
     for (const motion of Object.values(SUPERCHAT_MOBILE_AGENT_ORB.motion)) {

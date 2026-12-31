@@ -25,13 +25,20 @@ const LAYERS = {
   "@supersolutions/super-chat-server": 1,
   "@supersolutions/super-chat-router": 1,
   "@supersolutions/super-chat-react": 2,
+  "@supersolutions/super-chat-web": 2,
+  "@supersolutions/super-chat-vue": 3,
+  "@supersolutions/super-chat-svelte": 3,
+  "@supersolutions/super-chat-solid": 3,
   "@supersolutions/super-chat-ui": 3,
   "@supersolutions/super-chat-plugin": 4,
   "@supersolutions/super-chat-react-native": 4,
+  "@supersolutions/super-chat-element": 4,
 };
 /** Layers that must stay independent of any UI framework. */
 const FRAMEWORK_FREE_MAX_LAYER = 1;
 const UI_FRAMEWORKS = ["react", "react-dom", "react-native", "preact", "solid-js", "vue", "svelte", "next"];
+/** Above that layer and still without a framework: what the other bindings are built on, and the web component. */
+const ALSO_FRAMEWORK_FREE = ["@supersolutions/super-chat-web", "@supersolutions/super-chat-element"];
 
 // Workspace globs from pnpm-workspace.yaml (each is `dir/*` or `dir/*/*`).
 const globs = [...readFileSync(join(root, "pnpm-workspace.yaml"), "utf8").matchAll(/^\s*-\s*"?([^"\n]+)"?\s*$/gm)].map((m) => m[1].trim());
@@ -122,7 +129,7 @@ for (const p of packages) {
     }
   }
 
-  if (isPublic && layer <= FRAMEWORK_FREE_MAX_LAYER) {
+  if (isPublic && (layer <= FRAMEWORK_FREE_MAX_LAYER || ALSO_FRAMEWORK_FREE.includes(p.json.name))) {
     for (const dep of depsOf(p)) {
       if (UI_FRAMEWORKS.includes(dep)) fail(p, `is framework-free (layer ${layer}) but depends on ${dep}`);
     }

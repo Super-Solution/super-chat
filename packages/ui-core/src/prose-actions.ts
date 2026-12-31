@@ -5,7 +5,7 @@
 // `ProseHtml` keeps up to date. Everything a button changes about itself is an attribute
 // starting `data-ui-` (or its own text), which a later render of the same block leaves alone.
 
-import { tableToMarkdown, tableToTsv } from "@supersolutions/super-chat-ui-core";
+import { tableToMarkdown, tableToTsv } from "./table.js";
 import type { Labels } from "./labels.js";
 
 /** Longer than this and a code block is cut off at this height until "Show all" is pressed. */
