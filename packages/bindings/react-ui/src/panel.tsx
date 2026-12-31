@@ -22,6 +22,9 @@ import { useKeyboardViewport } from "./keyboard-viewport.js";
 import { CardRenderer } from "./renderer-registry.js";
 import { useLabels, type ChatPanelLabels } from "./labels.js";
 import { initialPanelState, panelReducer } from "./panel-state.js";
+import { CHAT_PANEL_DEFAULT_WIDTH, CHAT_PANEL_MAX_WIDTH, CHAT_PANEL_MIN_WIDTH, clampChatPanelWidth } from "@supersolutions/super-chat-ui-core";
+
+export { CHAT_PANEL_DEFAULT_WIDTH, CHAT_PANEL_MAX_WIDTH, CHAT_PANEL_MIN_WIDTH, clampChatPanelWidth };
 
 export type { ChatPanelLabels };
 
@@ -65,18 +68,6 @@ export function useChatPanel(): ChatPanelState {
 /** The panel, or `null` when the host has none. */
 export function useOptionalChatPanel(): ChatPanelState | null {
   return useContext(ChatPanelContext);
-}
-
-/** The narrowest, widest and default width of the panel, in percent of its container. */
-export const CHAT_PANEL_MIN_WIDTH = 25;
-export const CHAT_PANEL_MAX_WIDTH = 70;
-export const CHAT_PANEL_DEFAULT_WIDTH = 40;
-
-/** A width the panel may have: a finite number held between the narrowest and the widest; anything else is the default. */
-export function clampChatPanelWidth(value: unknown): number {
-  const n = typeof value === "string" ? (value.trim() === "" ? NaN : Number(value)) : value;
-  if (typeof n !== "number" || !Number.isFinite(n)) return CHAT_PANEL_DEFAULT_WIDTH;
-  return Math.min(CHAT_PANEL_MAX_WIDTH, Math.max(CHAT_PANEL_MIN_WIDTH, Math.round(n * 10) / 10));
 }
 
 export type ChatPanelProviderProps = {

@@ -40,3 +40,11 @@ export const pencilIcon = (): VNode =>
   svg(14, 16, [path("M10.6 2.6a1.5 1.5 0 0 1 2.1 0l.7.7a1.5 1.5 0 0 1 0 2.1L6 12.8 2.5 13.5l.7-3.5 7.4-7.4Z", { ...stroke, "stroke-width": 1.4 })]);
 
 export const classed = (node: VNode, name: string): VNode => ({ ...node, props: { ...node.props, class: name } });
+
+/** A dashed circle: here now, not kept. */
+export const temporaryIcon = (): VNode =>
+  h(
+    "svg",
+    { viewBox: "0 0 16 16", width: 12, height: 12, "aria-hidden": true, fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-dasharray": "2.4 2.2" },
+    h("circle", { cx: "8", cy: "8", r: "5.75" }),
+  );

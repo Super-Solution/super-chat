@@ -10,6 +10,8 @@ import { choice, confirm, editReview, email, form } from "./cards/ask.js";
 import { documentCard } from "./cards/document.js";
 import { fallback, mounted } from "./mount.js";
 import { surfaceCard } from "./surface.js";
+import { bindable, boundCard } from "./source.js";
+import { panelLine } from "./panel.js";
 
 const layout = ({ env, spec, card, partial, placement }: CardProps<any>): VNode => {
   const grid = spec.arrange === "grid";
@@ -75,6 +77,11 @@ export function cardView({ env, card, respond, answered, partial, placement, key
   const kind = (card.spec as { kind?: string }).kind ?? "unknown";
   const id = key ?? card.id;
   if (partial && isInteractive(env, kind)) return null;
+  // A card meant for the side panel leaves a line that reopens it. With no panel, or for a card that asks something,
+  // it is drawn here as any other.
+  if (card.placement === "panel" && (placement ?? "inline") === "inline" && env.panel && !isInteractive(env, kind) && !card.expired && !partial) {
+    return panelLine({ key: `panel-line:${id}`, env, card, panel: env.panel });
+  }
   if (card.expired) {
     return h(
       "div",
@@ -82,6 +89,12 @@ export function cardView({ env, card, respond, answered, partial, placement, key
       h("div", { class: "sc-muted" }, kind === SURFACE_CARD_KIND ? "This interface expired from saved history. Ask the agent to rebuild it." : "This result expired from saved history. Ask again to refresh it."),
     );
   }
+  const draw = (shown: Card) => drawCard({ env, card: shown, respond, answered, partial, placement }, kind, id);
+  if (!partial && bindable(env, card)) return boundCard({ key: `bound:${kind}:${id}`, env, card, draw: (shown) => draw(shown) ?? fallback(shown.spec) });
+  return draw(card);
+}
+
+function drawCard({ env, card, respond, answered, partial, placement }: CardViewProps, kind: string, id: string | number): VNode | null {
   const props: CardProps<any> = { env, spec: card.spec, card, respond, answered, partial, placement };
   const custom = Object.hasOwn(env.renderers, kind) ? env.renderers[kind] : undefined;
   if (custom) return keyed(mounted({ ...props, mount: custom }), `${kind}:${id}`);

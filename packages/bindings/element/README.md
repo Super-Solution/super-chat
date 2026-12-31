@@ -42,6 +42,7 @@ The element fills its parent's height, so give the parent one.
 | `cardRefHost` | property | Makes `[words](ref:…)` links point at their card |
 | `welcome` | property | `{ title, text, suggestions }` for the empty conversation |
 | `labels` | property | UI strings, any subset, for example `zhTW` |
+| `options` | property | Every other chat option: `models`, `toolToggles`, `richInput`, `onFeedback`, `panel`, `sideChat`, `clips`, `surfaces`, `cardSources`, `temporaryChat` |
 | `newChat()` | method | Starts an empty conversation; saved ones are kept |
 
 To follow the conversation (a message count, a "New chat" button), subscribe to `client.store`.
@@ -68,8 +69,26 @@ chat.renderers = Object.assign({}, ...plugins.map((plugin) => plugin.mounts));
 chat.cardRefHost = pluginCardRefHost;
 ```
 
-## Not in this element yet
+## The other elements
 
-The thread list, memory panel, side chat and context inspector are React only (`@supersolutions/super-chat-ui`).
+Each draws when its `options` property is set, and takes the same options as the mount of the same name in `@supersolutions/super-chat-web`. `defineSuperElements()` registers all of them, `<super-chat>` included.
+
+| Element | Define with | `options` |
+| --- | --- | --- |
+| `<super-thread-list>` | `defineSuperThreadList()` | `{ client }`, or `{ threads, activeId, onOpen, … }` |
+| `<super-memory-panel>` | `defineSuperMemoryPanel()` | `{ store }` |
+| `<super-context-inspector>` | `defineSuperContextInspector()` | `{ client }` |
+| `<super-chat-panel>` | `defineSuperChatPanel()` | `{ client, panel: createChatPanel() }` |
+| `<super-side-chat>` | `defineSuperSideChat()` | `{ side: createSideChat({ client }) }` |
+
+```ts
+import { createSideChat, defineSuperElements } from "@supersolutions/super-chat-element";
+
+defineSuperElements();
+const side = createSideChat({ client });
+document.querySelector("super-thread-list")!.options = { client };
+document.querySelector("super-side-chat")!.options = { side };
+document.querySelector("super-chat")!.options = { sideChat: side };
+```
 
 Licensed Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

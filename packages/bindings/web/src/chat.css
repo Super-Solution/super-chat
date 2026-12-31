@@ -11,3 +11,50 @@
 :where(.sc-chat) :where(.sc-thread) {
   min-height: 0;
 }
+
+/* The side chat mounts a chat of its own inside its body. */
+.sc-sidehost,
+.sc-panelhost {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+}
+
+.sc-sidehost[hidden],
+.sc-panelhost[hidden],
+.sc-sidehost:empty {
+  display: none;
+}
+
+.sc-sidehost > .sc-sidechat,
+.sc-panelhost > .sc-panel {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-sidechat__body > .sc-chat {
+  min-width: 0;
+}
+
+.sc-sidechat .sc-composer {
+  flex: none;
+  margin: var(--sc-sp-8) var(--sc-sp-12) var(--sc-sp-12);
+}
+
+.sc-threadshost {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.sc-memoryhost {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}

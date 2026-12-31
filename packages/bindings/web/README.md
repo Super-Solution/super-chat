@@ -1,6 +1,6 @@
 # @supersolutions/super-chat-web
 
-The Super Chat thread, composer and cards with no UI framework. `-element`, `-vue`, `-svelte` and `-solid` are built on it; use it directly for plain TypeScript or a framework without a package. It looks and behaves like the React views and shares their stylesheet.
+Super Chat's screens with no UI framework: the thread, composer and cards, the thread list, memory panel, side chat and the rest. `-element`, `-vue`, `-svelte` and `-solid` are built on it; use it directly for plain TypeScript or a framework without a package. It looks and behaves like the React views and shares their stylesheet.
 
 ```bash
 npm install @supersolutions/super-chat-web @supersolutions/super-chat-client @supersolutions/super-chat-core
@@ -80,7 +80,14 @@ mountSuperChat(host, { client, registry: cards, renderers: { vendorQuote: quote 
 | `labels` | UI strings, any subset, for example `zhTW` |
 | `placeholder`, `accept`, `maxFileBytes`, `maxInputTokens` | The composer |
 | `resume` | Reopens the conversation saved last. Needs a `threadStore` on the client |
-| `markdown`, `format`, `formatError`, `onFeedback`, `onAttachFile` | How text, numbers and errors are written, thumbs, and your own file handling |
+| `markdown`, `format`, `formatError`, `onAttachFile` | How text, numbers and errors are written, and your own file handling |
+| `suggest` | The `/` and `@` menu over skills and tools. On unless `false` |
+| `richInput` | A composer with chips inside the text |
+| `models`, `model`, `onModelChange`, `toolToggles`, `temporaryChat` | A model picker, tool switches and the temporary chat switch |
+| `onFeedback`, `feedbackForm`, `actions`, `onOpenMemory` | Thumbs and the form behind them, your own message actions, and what a memory note opens |
+| `selectionActions` | The bar over picked words ("Add to chat", "Ask in side chat"). On unless `false` |
+| `sideChat`, `panel`, `clips` | A side chat, a card panel, and passages waiting to go with the next message |
+| `surfaces`, `cardSources` | Your surface components and placement; refresh for cards with a data source |
 
 ## Plugin cards
 
@@ -95,8 +102,40 @@ export const renderers = Object.assign({}, ...plugins.map((plugin) => plugin.mou
 
 Pass `registry`, `renderers` and `cardRefHost` to the chat.
 
-## Not here yet
+## The other screens
 
-The thread list, memory panel, side chat, context inspector, `/` and `@` suggestions, the feedback form and card data refresh are only in the React views (`@supersolutions/super-chat-ui`).
+Each is a mount with the same shape: `mountX(element, options)` returns `{ update, destroy }`.
+
+| Mount | What it is | Options |
+| --- | --- | --- |
+| `mountThreadList` | Saved conversations: search, groups, statuses, rename, pin, delete | `{ client }`, or `{ threads, activeId, onOpen, … }` |
+| `mountMemoryPanel` | What the agent remembers, with edit and undo | `{ store }` |
+| `mountContextInspector` | What went into the last request | `{ client }` |
+| `mountChatPanel` | Cards held beside the conversation | `{ client, panel: createChatPanel() }` |
+| `mountSideChat` | A second conversation about a piece of the first | `{ side: createSideChat({ client }) }` |
+| `mountSurface` | One interface the agent composed, outside the chat | `{ client, surfaceId }` |
+| `mountToasts` | Short notices and the offline banner | `{ toasts: createToasts() }` |
+| `mountOrb`, `mountThinking`, `mountTodoList`, `mountPlanProgress`, `mountStreamingText`, `mountCodeBlock` | The agent widgets on their own | as in the React components |
+
+```ts
+import { createChatPanel, createSideChat, mountChatPanel, mountSideChat, mountSuperChat, mountThreadList } from "@supersolutions/super-chat-web";
+
+const panel = createChatPanel({ tabs: true });
+const side = createSideChat({ client });
+mountThreadList(sidebar, { client }); // needs a threadStore on the client
+mountSuperChat(main, { client, panel, sideChat: side });
+mountSideChat(aside, { side });
+mountChatPanel(aside2, { client, panel });
+```
+
+Your own surface components are functions that draw into an element:
+
+```ts
+mountSuperChat(main, { client, surfaces: { catalogue, components: { Signature: signaturePart } } });
+```
+
+## Only in React
+
+The card catalogue page (`CardCatalog`, a development gallery) and the composable composer parts (`ComposerRoot` and friends) stay in `@supersolutions/super-chat-ui`. Here the composer is one piece with options.
 
 Licensed Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

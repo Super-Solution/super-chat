@@ -4,7 +4,7 @@
  */
 @import "@supersolutions/super-chat-web/styles.css";
 
-:where(super-chat) {
+:where(super-chat, super-thread-list, super-memory-panel, super-context-inspector, super-chat-panel, super-side-chat) {
   display: flex;
   flex-direction: column;
   min-height: 0;

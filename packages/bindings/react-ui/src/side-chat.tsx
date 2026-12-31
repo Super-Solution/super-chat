@@ -24,6 +24,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ExcerptClip } from "@supersolutions/super-chat-core";
 import { AgentClient } from "@supersolutions/super-chat-client";
+import { sideChatConfigFrom } from "@supersolutions/super-chat-ui-core";
+
+export { sideChatConfigFrom };
 import { AgentProvider, useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { ContextClipProvider, useContextClips } from "./clips.js";
 import { useLabels } from "./labels.js";
@@ -74,12 +77,6 @@ export type SideChatProviderProps = {
   /** Called whenever it opens or closes, for a host that lays itself out around it. */
   onOpenChange?: (open: boolean) => void;
 };
-
-/** The main client's configuration, for a thread of its own: nothing carried over, nothing saved. */
-export function sideChatConfigFrom(main: AgentClient): ConstructorParameters<typeof AgentClient>[0] {
-  const { threadStore: _store, initialMessages: _messages, initialHeadId: _head, threadId: _id, ...rest } = main.getConfig();
-  return rest;
-}
 
 export function SideChatProvider({ children, createClient, onOpenChange }: SideChatProviderProps) {
   const main = useOptionalAgentClient();

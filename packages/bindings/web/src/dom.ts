@@ -42,6 +42,8 @@ type Meta = {
   props: Props;
   /** Outermost view first. */
   views: Instance[];
+  /** Drawn after the element's own children, whichever view drew them (a `append` prop). */
+  append?: Child;
   handlers: Record<string, ((event: Event) => unknown) | undefined>;
 };
 
@@ -229,7 +231,7 @@ function create(next: VNode | string, parent: Element): Node {
   }
   const svg = out.tag === "svg" || parent.namespaceURI === SVG;
   const el = svg ? document.createElementNS(SVG, out.tag) : document.createElement(out.tag);
-  const meta: Meta = { tag: out.tag, key: next.props.key, props: {}, views: chain, handlers: {} };
+  const meta: Meta = { tag: out.tag, key: next.props.key, props: {}, views: chain, handlers: {}, append: next.props["append"] as Child };
   metaOf.set(el, meta);
   for (const inst of chain) inst.el = el;
   apply(el as HTMLElement, meta, out);
@@ -240,12 +242,15 @@ function create(next: VNode | string, parent: Element): Node {
 /** Make `el` match `next`, whose first `depth` views are already drawn. */
 function patchElement(el: HTMLElement, next: VNode, depth: number): void {
   const meta = metaOf.get(el)!;
+  const appended = depth === 0 ? (next.props["append"] as Child) : meta.append;
+  const sameAppend = appended === meta.append;
+  meta.append = appended;
   if (next.view) {
     const inst = meta.views[depth];
     if (inst && inst.view === next.view) {
       inst.props = next.props;
       const memo = next.view.memo?.(next.props);
-      if (memo && sameMemo(memo, inst.memo)) return;
+      if (memo && sameAppend && sameMemo(memo, inst.memo)) return;
       draw(inst);
       return;
     }
@@ -261,7 +266,7 @@ function patchElement(el: HTMLElement, next: VNode, depth: number): void {
     // The view now returns another tag: swap the element and carry the views over.
     const parent = el.parentElement!;
     const swap = document.createElement(next.tag);
-    const carried: Meta = { tag: next.tag, key: meta.key, props: {}, views: meta.views, handlers: {} };
+    const carried: Meta = { tag: next.tag, key: meta.key, props: {}, views: meta.views, handlers: {}, append: meta.append };
     metaOf.set(swap, carried);
     for (const child of el.childNodes) release(child);
     metaOf.delete(el);
@@ -300,7 +305,7 @@ function apply(el: HTMLElement, meta: Meta, next: VNode): void {
   const names = new Set([...Object.keys(before), ...Object.keys(props)]);
   let value: unknown;
   for (const name of names) {
-    if (name === "key" || name === "html" || name === "external" || name === "ref") continue;
+    if (name === "key" || name === "html" || name === "external" || name === "ref" || name === "append") continue;
     const now = props[name];
     if (name.startsWith("on")) {
       const type = name.slice(2).toLowerCase();
@@ -316,7 +321,7 @@ function apply(el: HTMLElement, meta: Meta, next: VNode): void {
   if (typeof props["html"] === "string") {
     if (before["html"] !== props["html"]) el.innerHTML = props["html"];
   } else if (!props["external"]) {
-    patchChildren(el, flatten(next.children, []));
+    patchChildren(el, flatten(meta.append ? [next.children, meta.append] : next.children, []));
   }
   // After the children: a <select> can only take a value one of its options has.
   if (value !== undefined && value !== null) {

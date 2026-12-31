@@ -12,7 +12,7 @@ const GAP = 4;
 const MAX_H = 180;
 const FADE = 16;
 
-type Props = { env: Env; text: string; streaming?: boolean; elapsedMs?: number; key?: string | number };
+type Props = { env: Pick<Env, "labels">; text: string; streaming?: boolean; elapsedMs?: number; key?: string | number };
 type State = { open: boolean; top: boolean; bottom: boolean; startedAt?: number; measured?: number };
 
 export const thinking = view<Props, State>({

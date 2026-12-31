@@ -15,6 +15,7 @@ import {
   type CardAction,
   type ContentPart,
   type ContextClip,
+  type FeedbackDetail,
   type MediaSource,
   type Message,
   type RunState,
@@ -30,25 +31,44 @@ import {
   type Labels,
 } from "@supersolutions/super-chat-ui-core";
 import { h, view, type Child, type VNode } from "./dom.js";
-import { chevron, fileIcon, imageIcon, pencilIcon, speakerIcon, statusMark, thumbIcon, toolIcon } from "./icons.js";
+import { chevron, fileIcon, imageIcon, pencilIcon, speakerIcon, statusMark, temporaryIcon, thumbIcon, toolIcon } from "./icons.js";
 import { prose } from "./prose.js";
 import { thinking } from "./thinking.js";
 import { cardView, isInteractive, skeleton } from "./renderer.js";
 import type { Env, MessageFeedback, Respond } from "./env.js";
+import { clipChips } from "./clips.js";
+import { feedbackForm, type FeedbackFormConfig } from "./feedback.js";
+import { memoryNotes } from "./notes.js";
+import { orb } from "./orb.js";
 
 export type ToolCallPart = Extract<ContentPart, { type: "tool-call" }>;
 export type ToolResultPart = Extract<ContentPart, { type: "tool-result" }>;
 type MediaPart = Extract<ContentPart, { type: "image" | "file" | "audio" }>;
 
+/** A prompt to offer. A bare string is both its label and what is sent. */
+export type Suggestion = string | { label: string; prompt?: string };
+
 /** What the empty conversation shows. Pressing a suggestion sends it. */
-export type Welcome = { title?: string; text?: string; suggestions?: string[] };
+export type Welcome = { title?: string; text?: string; suggestions?: Suggestion[] };
+
+/** A button of yours under an answer. */
+export type MessageAction = { label: string; onClick: () => void; pressed?: boolean };
 
 export type ThreadOptions = {
   welcome?: Welcome;
   /** What a failed turn says. Default: the error's own message. Return an empty string for the generic line. */
   formatError?: (error: unknown) => string;
-  /** Shows thumbs under answers and reports each press. Omit and none are drawn. */
-  onFeedback?: (message: Message, value: MessageFeedback | null) => void | Promise<void>;
+  /**
+   * Shows thumbs under answers and reports each press. Omit and none are drawn. With `feedbackForm`, a bad verdict
+   * arrives with its `detail`. A rejected promise puts the earlier verdict back.
+   */
+  onFeedback?: (message: Message, value: MessageFeedback | null, detail?: FeedbackDetail) => void | Promise<void>;
+  /** Turns the bad thumb into a form (reasons, note, optional consent). */
+  feedbackForm?: FeedbackFormConfig;
+  /** Your own buttons under an answer. Gets the answer's Markdown source. */
+  actions?: (message: Message, source: string) => MessageAction[];
+  /** Makes the "Remembered" / "Forgot" note beside an answer a button that opens your memory screen at that fact. */
+  onOpenMemory?: (key: string) => void;
 };
 
 const isRunning = (state: ThreadState) => state.status === "running" || state.status === "awaiting-user";
@@ -197,20 +217,6 @@ function media(env: Env, parts: MediaPart[]): VNode {
   );
 }
 
-/** What the person had pointed at when they sent the message. */
-const sentClips = (env: Env, clips: readonly ContextClip[]): VNode =>
-  h(
-    "ul",
-    { class: "sc-clips sc-clips--sent", "aria-label": env.labels.clipsAdded },
-    clips.map((clip) =>
-      h(
-        "li",
-        { key: clip.id, class: `sc-clip sc-clip--${clip.kind}` },
-        h("span", { class: "sc-clip__text", title: clip.kind === "excerpt" ? clip.text : clip.title }, clip.kind === "excerpt" ? clip.text : clip.title),
-      ),
-    ),
-  );
-
 type BubbleProps = { env: Env; message: Message; text: string; clips: readonly ContextClip[]; busy: boolean };
 
 /** The person's words. Saving an edit forks the conversation; what the message carried besides words stays with it. */
@@ -304,13 +310,16 @@ type MetaProps = {
   source: string;
   onRegenerate?: () => void;
   feedback?: MessageFeedback;
-  onFeedback?: (value: MessageFeedback | null) => void;
+  onFeedback?: (value: MessageFeedback | null, detail?: FeedbackDetail) => Promise<void>;
+  /** The bad thumb opens this form instead of reporting at once. */
+  form?: { config: FeedbackFormConfig; initial?: FeedbackDetail };
+  extra?: readonly MessageAction[];
 };
 
 /** The line under a finished answer: what it cost, and what can be done with it. Copy takes the Markdown source. */
-const messageMeta = view<MetaProps, { copy?: "copied" | "failed" }>({
+const messageMeta = view<MetaProps, { copy?: "copied" | "failed"; form?: boolean }>({
   state: () => ({}),
-  render: ({ env, meta, source, onRegenerate, feedback, onFeedback }, state, api) => {
+  render: ({ env, meta, source, onRegenerate, feedback, onFeedback, form, extra }, state, api) => {
     const labels = env.labels;
     const facts = [
       meta?.ms ? formatMs(meta.ms) : undefined,
@@ -326,7 +335,17 @@ const messageMeta = view<MetaProps, { copy?: "copied" | "failed" }>({
         api.redraw();
       }, 1500);
     };
-    return h(
+    const open = (on: boolean) => {
+      state.form = on;
+      api.redraw();
+    };
+    const press = (value: MessageFeedback) => {
+      if (value === "down" && form) return open(!state.form);
+      open(false);
+      // A host that could not keep the verdict rejects; the thread has already put the mark back.
+      void onFeedback?.(feedback === value ? null : value).catch(() => {});
+    };
+    const row = h(
       "div",
       { class: "sc-msgmeta" },
       facts.length ? h("span", { class: "sc-msgmeta__facts" }, facts.join(" · ")) : null,
@@ -351,14 +370,43 @@ const messageMeta = view<MetaProps, { copy?: "copied" | "failed" }>({
                   type: "button",
                   class: "sc-btn sc-btn--ghost sc-btn--sm sc-feedback__btn",
                   "aria-pressed": feedback === value,
+                  "aria-expanded": value === "down" && form ? Boolean(state.form) : undefined,
                   "aria-label": value === "up" ? labels.feedbackGood : labels.feedbackBad,
                   title: value === "up" ? labels.feedbackGood : labels.feedbackBad,
-                  onClick: () => onFeedback(feedback === value ? null : value),
+                  onClick: () => press(value),
                 },
                 thumbIcon(value === "down"),
               ),
             ),
           )
+        : null,
+      (extra ?? []).map((action) =>
+        h("button", { key: action.label, type: "button", class: "sc-btn sc-btn--ghost sc-btn--sm", "aria-pressed": action.pressed, onClick: action.onClick }, action.label),
+      ),
+    );
+    // The wrapper is always there, so opening the form does not replace the row and drop the keyboard's place.
+    return h(
+      "div",
+      null,
+      row,
+      state.form && form && onFeedback
+        ? feedbackForm({
+            key: "form",
+            config: form.config,
+            initial: form.initial,
+            onSubmit: async (detail) => {
+              await onFeedback("down", detail);
+              open(false);
+            },
+            onCancel: () => open(false),
+            onTakeBack:
+              feedback === "down"
+                ? async () => {
+                    await onFeedback(null);
+                    open(false);
+                  }
+                : undefined,
+          })
         : null,
     );
   },
@@ -385,7 +433,8 @@ type MessageProps = {
   position: { index: number; count: number };
   retry: boolean;
   feedback?: MessageFeedback;
-  onFeedback?: (message: Message, value: MessageFeedback | null) => void;
+  onFeedback?: (message: Message, value: MessageFeedback | null, detail?: FeedbackDetail) => Promise<void>;
+  options: ThreadOptions;
   divider: string;
   key?: string | number;
 };
@@ -393,8 +442,8 @@ type MessageProps = {
 const messageView = view<MessageProps, Record<never, never>>({
   state: () => ({}),
   // Every streamed token draws the thread again; a finished message is only drawn again when something of its own changed.
-  memo: ({ env, message, state, position, retry, feedback, divider }) => [
-    env, message, isRunning(state), position.index, position.count, retry, feedback, divider, state.surfaces, state.surfaceActivity,
+  memo: ({ env, message, state, position, retry, feedback, divider, options }) => [
+    env, message, isRunning(state), position.index, position.count, retry, feedback, divider, state.surfaces, state.surfaceActivity, options,
   ],
   render: (props) => {
     const { divider } = props;
@@ -402,7 +451,7 @@ const messageView = view<MessageProps, Record<never, never>>({
   },
 });
 
-function messageBody({ env, message, state, position, retry, feedback, onFeedback }: MessageProps): Child {
+function messageBody({ env, message, state, position, retry, feedback, onFeedback, options }: MessageProps): Child {
   const labels = env.labels;
   const busy = isRunning(state);
   const { cards, rest, providerTools } = partsOf(message);
@@ -436,7 +485,7 @@ function messageBody({ env, message, state, position, retry, feedback, onFeedbac
       "div",
       { class: "sc-msg sc-msg--user", "data-message-id": message.id },
       attached.length ? media(env, attached) : null,
-      clips.length ? sentClips(env, clips) : null,
+      clipChips(clips, env.labels),
       bubble({ env, message, text: stripClips(text, clips), clips, busy }),
       nav,
     );
@@ -474,6 +523,7 @@ function messageBody({ env, message, state, position, retry, feedback, onFeedbac
     providerTools.length ? providerToolChips(env, providerTools) : null,
     calls.length || results.length ? toolActivity({ key: "tools", env, calls, results }) : null,
     body,
+    memoryNotes(results, labels, options.onOpenMemory),
     !text && !cards.length && !calls.length ? h("div", { class: "sc-muted" }, labels.noResponse) : null,
     (text || cards.length) && turn?.origin !== "surface-action"
       ? messageMeta({
@@ -482,7 +532,9 @@ function messageBody({ env, message, state, position, retry, feedback, onFeedbac
           source,
           onRegenerate: retry ? () => void env.client.regenerate() : undefined,
           feedback,
-          onFeedback: onFeedback ? (value) => onFeedback(message, value) : undefined,
+          onFeedback: onFeedback ? (value, detail) => onFeedback(message, value, detail) : undefined,
+          form: options.feedbackForm ? { config: options.feedbackForm, initial: options.feedbackForm.initial?.(message) } : undefined,
+          extra: options.actions?.(message, source),
         })
       : null,
     nav,
@@ -512,10 +564,10 @@ type LiveState = {
 };
 
 /** The turn being written. */
-const liveTurn = view<{ env: Env; state: ThreadState; key?: string | number }, LiveState>({
+const liveTurn = view<{ env: Env; state: ThreadState; onOpenMemory?: (key: string) => void; key?: string | number }, LiveState>({
   state: () => ({ markdown: newMarkdownStream(), text: "", quiet: false }),
   destroy: (state) => clearTimeout(state.timer),
-  render: ({ env, state: thread }, state, api) => {
+  render: ({ env, state: thread, onOpenMemory }, state, api) => {
     const { run } = thread;
     const labels = env.labels;
     const running = run.status === "running";
@@ -603,9 +655,9 @@ const liveTurn = view<{ env: Env; state: ThreadState; key?: string | number }, L
       providerTools.length ? providerToolChips(env, providerTools) : null,
       calls.length ? toolActivity({ key: "tools", env, calls, results }) : null,
       flow,
-      running && !text && !calls.length && !drawn
-        ? h("div", { key: "status", class: "sc-status", "aria-live": "polite" }, h("span", { class: "sc-shimmer" }, statusLine(run, labels)))
-        : null,
+      memoryNotes(results, labels, onOpenMemory, true),
+      // The orb carries the wait; the words come from the run's state.
+      running && !text && !calls.length && !drawn ? h("div", { key: "status", class: "sc-status", "aria-live": "polite" }, orb({ variant: "S1", pill: true, label: statusLine(run, labels) })) : null,
       // Holds the place of the saved turn's meta row, so the turn does not grow when it is saved.
       text || drawn ? h("div", { key: "reserve", class: "sc-msgmeta sc-msgmeta--reserve", "aria-hidden": true }) : null,
     );
@@ -633,7 +685,7 @@ function errorDetail(error: unknown, format?: (error: unknown) => string): strin
   return error != null ? (error instanceof Error ? error.message : String(error)) : "";
 }
 
-function emptyState(env: Env, welcome: Welcome | undefined): VNode {
+function emptyState(env: Env, welcome: Welcome | undefined, busy: boolean): VNode {
   const title = welcome ? welcome.title : env.labels.emptyTitle;
   const text = welcome ? welcome.text : env.labels.emptyDescription;
   return h(
@@ -647,10 +699,12 @@ function emptyState(env: Env, welcome: Welcome | undefined): VNode {
       welcome?.suggestions?.length
         ? h(
             "ul",
-            { class: "sc-suggestions" },
-            welcome.suggestions.map((words) =>
-              h("li", { key: words }, h("button", { type: "button", class: "sc-suggestion", onClick: () => void env.client.send(words) }, words)),
-            ),
+            { class: "sc-suggestions", "aria-label": env.labels.suggestions },
+            welcome.suggestions.map((item) => {
+              const label = typeof item === "string" ? item : item.label;
+              const prompt = typeof item === "string" ? item : (item.prompt ?? item.label);
+              return h("li", { key: label }, h("button", { type: "button", class: "sc-suggestion", disabled: busy, onClick: () => void env.client.send(prompt) }, label));
+            }),
           )
         : null,
     ),
@@ -706,7 +760,7 @@ export const threadView = view<{ env: Env; state: ThreadState; options: ThreadOp
     };
 
     const onFeedback = options.onFeedback
-      ? (message: Message, value: MessageFeedback | null) => {
+      ? async (message: Message, value: MessageFeedback | null, detail?: FeedbackDetail) => {
           const before = state.verdicts[message.id];
           const mark = (to: MessageFeedback | null | undefined) => {
             const next = { ...state.verdicts };
@@ -716,15 +770,20 @@ export const threadView = view<{ env: Env; state: ThreadState; options: ThreadOp
             api.redraw();
           };
           mark(value);
-          // The host could not keep it: show what was true before.
-          void Promise.resolve(options.onFeedback!(message, value)).catch(() => mark(before));
+          try {
+            await options.onFeedback!(message, value, detail);
+          } catch (error) {
+            // The host could not keep it: show what was true before, and let a form say why.
+            mark(before);
+            throw error;
+          }
         }
       : undefined;
 
     // Only the last answer can be retried: retrying rewinds to the last thing the person said.
     const lastAssistant = [...thread.messages].reverse().find((m) => m.role === "assistant")?.id;
     let lastDay = "";
-    const detail = failed ? errorDetail(thread.error, options.formatError) : "";
+    const problem = failed ? errorDetail(thread.error, options.formatError) : "";
     const live = thread.run.status !== "idle" && thread.run.status !== "done";
 
     return h(
@@ -747,7 +806,10 @@ export const threadView = view<{ env: Env; state: ThreadState; options: ThreadOp
             api.redraw();
           },
         },
-        !thread.messages.length && thread.run.status === "idle" ? emptyState(env, options.welcome) : null,
+        thread.temporary
+          ? h("p", { key: "temporary", class: "sc-temporary-note", role: "status" }, temporaryIcon(), h("span", null, labels.temporaryChatNote(Boolean(env.client.getConfig().temporaryChat?.persist))))
+          : null,
+        !thread.messages.length && thread.run.status === "idle" ? emptyState(env, options.welcome, running) : null,
         thread.messages.map((message) => {
           const day = message.createdAt ? dayLabel(message.createdAt, labels) : "";
           const divider = day && day !== lastDay ? day : "";
@@ -761,15 +823,16 @@ export const threadView = view<{ env: Env; state: ThreadState; options: ThreadOp
             retry: message.id === lastAssistant && !running,
             feedback: state.verdicts[message.id],
             onFeedback,
+            options,
             divider,
           });
         }),
-        live ? liveTurn({ key: `live:${thread.run.runId}`, env, state: thread }) : null,
+        live ? liveTurn({ key: `live:${thread.run.runId}`, env, state: thread, onOpenMemory: options.onOpenMemory }) : null,
         failed
           ? h(
               "div",
               { key: "error", class: "sc-card sc-card--error", role: "alert" },
-              detail || labels.somethingWrong,
+              problem || labels.somethingWrong,
               h("div", { class: "sc-card__actions" }, h("button", { type: "button", class: "sc-btn sc-btn--sm", onClick: () => void env.client.regenerate() }, labels.retry)),
             )
           : null,

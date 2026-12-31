@@ -11,6 +11,7 @@
 // change, and `undo()` puts it back with `MemoryStore.restore` (timestamps kept) or, for a store
 // without one, with `set`, oldest first.
 
+import type { Labels } from "./labels.js";
 import type { ContentPart, MemoryEntry, MemoryStore, MemorySuggestion, MemorySuggestionQueue } from "@supersolutions/super-chat-core";
 
 export type MemoryManagerFailure = "load" | "save" | "delete" | "restore" | "accept";
@@ -196,4 +197,17 @@ export function memoryNotesOf(results: readonly ContentPart[]): MemoryNote[] {
     }
   }
   return notes;
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** `Today 14:05`, `Yesterday 09:30`, or the date. 24-hour, so it reads the same in every language. */
+export function memoryTime(at: number, labels: Pick<Labels, "today" | "yesterday">, now = Date.now()): string {
+  const d = new Date(at);
+  const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((midnight(new Date(now)) - midnight(d)) / 86_400_000);
+  const clock = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (days === 0) return `${labels.today} ${clock}`;
+  if (days === 1) return `${labels.yesterday} ${clock}`;
+  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }

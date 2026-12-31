@@ -1,6 +1,6 @@
 # @supersolutions/super-chat-svelte
 
-Super Chat for Svelte: a `<SuperChat>` component with the thread, the composer and every built-in card. Your own cards are Svelte components. No React is installed or used.
+Super Chat for Svelte: a `<SuperChat>` component with the thread, the composer and every built-in card, and components for the thread list, memory panel, side chat and the rest. Your own cards are Svelte components. No React is installed or used.
 
 ```bash
 npm install @supersolutions/super-chat-svelte @supersolutions/super-chat-client @supersolutions/super-chat-core
@@ -93,7 +93,10 @@ const count = agentState(client, (state) => state.messages.length); // $count in
 | `labels` | UI strings, any subset, for example `zhTW` |
 | `placeholder`, `accept`, `maxFileBytes`, `maxInputTokens` | The composer |
 | `resume` | Reopens the conversation saved last. Needs a `threadStore` on the client |
-| `markdown`, `format`, `formatError`, `onFeedback`, `onAttachFile` | How text, numbers and errors are written, thumbs, and your own file handling |
+| `markdown`, `format`, `formatError`, `onAttachFile` | How text, numbers and errors are written, and your own file handling |
+| `suggest`, `richInput`, `models`, `model`, `onModelChange`, `toolToggles`, `temporaryChat` | The composer's menu, chips, model picker and switches |
+| `onFeedback`, `feedbackForm`, `actions`, `onOpenMemory` | Thumbs and their form, your own message actions, what a memory note opens |
+| `selectionActions`, `sideChat`, `panel`, `clips`, `surfaces`, `cardSources` | Picked words, side chat, card panel, surfaces and data refresh |
 
 ## Plugin cards
 
@@ -108,8 +111,25 @@ export const renderers = Object.assign({}, ...plugins.map((plugin) => plugin.mou
 
 Pass `registry`, `renderers` and `cardRefHost` to the chat.
 
-## Not here yet
+## The other screens
 
-The thread list, memory panel, side chat, context inspector, `/` and `@` suggestions, the feedback form and card data refresh are only in the React views (`@supersolutions/super-chat-ui`).
+`ThreadList`, `MemoryPanel`, `ContextInspector`, `ChatPanel`, `SideChat`, `Surface`, `Toasts`, `Orb`, `Thinking`, `TodoList`, `PlanProgress`, `StreamingText` and `CodeBlock` are components too. Their props are the options of the matching mount in [`super-chat-web`](../web/README.md#the-other-screens). `cards` works on `SuperChat`, `ChatPanel`, `SideChat` and `Surface`.
+
+```svelte
+<script>
+  import { ChatPanel, SideChat, SuperChat, ThreadList, createChatPanel, createSideChat } from "@supersolutions/super-chat-svelte";
+  import { client } from "./client";
+
+  const panel = createChatPanel({ tabs: true });
+  const side = createSideChat({ client });
+</script>
+
+<ThreadList {client} />
+<SuperChat {client} {panel} sideChat={side} />
+<SideChat {side} />
+<ChatPanel {client} {panel} />
+```
+
+Give `ThreadList`'s client a `threadStore`.
 
 Licensed Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

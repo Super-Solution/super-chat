@@ -4,26 +4,12 @@
 // Its own module so a host that never refreshes a card does not carry the runner wiring (card-source.tsx).
 
 import { useMemo, type ReactNode } from "react";
-import { authorizeCardSource, type CardSourceRunner } from "@supersolutions/super-chat-core";
-import type { AgentClient } from "@supersolutions/super-chat-client";
+import type { CardSourceRunner } from "@supersolutions/super-chat-core";
+import { clientCardSourceRunner } from "@supersolutions/super-chat-ui-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { CardSourceContext, CardSourceStore, type CardSourceCheck, type CardSourceRuntime } from "./card-source.js";
 
-/**
- * The client's own gate as a runner: `client.invokeTool(tool, input, { origin: "card", cardId })`, which allows only
- * `side: "read"` tools its presets grant (deny last), as they are at each refresh, writes nothing to the conversation
- * and applies `CARD_SOURCE_LIMITS` per card. What `CardSourceProvider` uses when it is given no `run`.
- */
-export function clientCardSourceRunner(client: AgentClient): { run: CardSourceRunner; check: CardSourceCheck } {
-  const run: CardSourceRunner = (source, { cardId, signal }) =>
-    client.invokeTool(source.tool, source.input ?? {}, { origin: "card", cardId, ...(signal ? { signal } : {}) });
-  const check: CardSourceCheck = (source) => {
-    const { tools, toolResolution } = client.getConfig();
-    const verdict = authorizeCardSource(source, tools, toolResolution);
-    return verdict.ok ? { ok: true } : { ok: false, reason: verdict.reason };
-  };
-  return { run, check };
-}
+export { clientCardSourceRunner };
 
 export type CardSourceProviderProps = {
   /**

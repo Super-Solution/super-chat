@@ -1,7 +1,27 @@
-// `<super-chat>`: the Super Chat thread and composer as a web component. No UI framework inside.
+// Super Chat as web components: `<super-chat>` and its companions. No UI framework inside.
 import type { AgentClient } from "@supersolutions/super-chat-client";
 import type { CardRefHost, CardRegistry } from "@supersolutions/super-chat-core";
-import { mountSuperChat, type CardMount, type LabelsOverride, type SuperChatHandle, type SuperChatOptions, type Welcome } from "@supersolutions/super-chat-web";
+import {
+  mountChatPanel,
+  mountContextInspector,
+  mountMemoryPanel,
+  mountSideChat,
+  mountSuperChat,
+  mountThreadList,
+  type CardMount,
+  type LabelsOverride,
+  type MountChatPanelOptions,
+  type MountContextInspectorOptions,
+  type MountHandle,
+  type MountMemoryPanelOptions,
+  type MountSideChatOptions,
+  type MountThreadListOptions,
+  type SuperChatHandle,
+  type SuperChatOptions,
+  type Welcome,
+} from "@supersolutions/super-chat-web";
+
+export { createChatPanel, createSideChat, createClips, createMemoryManager, createThreadStatuses, zhTW, enLabels } from "@supersolutions/super-chat-web";
 
 export type SuperChatWelcome = Welcome;
 
@@ -18,6 +38,8 @@ export interface SuperChatElement extends HTMLElement {
   welcome: SuperChatWelcome | undefined;
   /** UI strings, any subset, for example `zhTW`. */
   labels: LabelsOverride | undefined;
+  /** Every other option of the chat, for example `models`, `toolToggles`, `onFeedback` or `sideChat`. */
+  options: Partial<SuperChatOptions> | undefined;
   /** Starts an empty conversation. The saved ones are kept. */
   newChat(): void;
 }
@@ -28,7 +50,7 @@ declare global {
   }
 }
 
-const PROPERTIES = ["client", "renderers", "registry", "cardRefHost", "welcome", "labels"] as const;
+const PROPERTIES = ["client", "renderers", "registry", "cardRefHost", "welcome", "labels", "options"] as const;
 
 const NO_CLIENT =
   "super-chat: `client` must be an AgentClient. Set it as a property, not an attribute: element.client = new AgentClient({ … }).";
@@ -41,7 +63,7 @@ const NO_CLIENT =
  *
  * Attributes: `placeholder` (composer text), `resume` (reopen the conversation
  * saved last; needs a `threadStore` on the client).
- * Properties: `client`, `renderers`, `registry`, `cardRefHost`, `welcome`, `labels`.
+ * Properties: `client`, `renderers`, `registry`, `cardRefHost`, `welcome`, `labels`, `options`.
  * Method: `newChat()`. To follow the conversation, subscribe to `client.store`.
  */
 export function defineSuperChat(options: { tag?: string; registry?: CustomElementRegistry; base?: typeof HTMLElement } = {}): CustomElementConstructor {
@@ -73,6 +95,9 @@ export function defineSuperChat(options: { tag?: string; registry?: CustomElemen
     set welcome(value: SuperChatWelcome | undefined) { this.#set("welcome", value); }
     get labels() { return this.#values.labels; }
     set labels(value: LabelsOverride | undefined) { this.#set("labels", value); }
+
+    get options() { return this.#values.options; }
+    set options(value: Partial<SuperChatOptions> | undefined) { this.#set("options", value); }
 
     newChat(): void {
       this.client?.newThread();
@@ -118,11 +143,14 @@ export function defineSuperChat(options: { tag?: string; registry?: CustomElemen
         this.#chat = undefined;
         return;
       }
+      const { options: more, ...own } = this.#values;
+      const set = Object.fromEntries(Object.entries(own).filter(([, value]) => value !== undefined));
       const options: SuperChatOptions = {
-        ...this.#values,
+        ...more,
+        ...set,
         client,
-        placeholder: this.getAttribute("placeholder") ?? undefined,
-        resume: this.hasAttribute("resume"),
+        placeholder: this.getAttribute("placeholder") ?? more?.placeholder,
+        resume: this.hasAttribute("resume") || Boolean(more?.resume),
       };
       if (this.#chat) this.#chat.update(options);
       else this.#chat = mountSuperChat(this, options);
@@ -131,4 +159,95 @@ export function defineSuperChat(options: { tag?: string; registry?: CustomElemen
 
   registry.define(tag, Element);
   return Element;
+}
+
+/** A companion element: set `options` and it draws; unset it and it is taken down. */
+export interface SuperMountElement<O> extends HTMLElement {
+  options: O | undefined;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "super-thread-list": SuperMountElement<MountThreadListOptions>;
+    "super-memory-panel": SuperMountElement<MountMemoryPanelOptions>;
+    "super-context-inspector": SuperMountElement<MountContextInspectorOptions>;
+    "super-chat-panel": SuperMountElement<MountChatPanelOptions>;
+    "super-side-chat": SuperMountElement<MountSideChatOptions>;
+  }
+}
+
+type DefineOptions = { tag?: string; registry?: CustomElementRegistry; base?: typeof HTMLElement };
+
+function defineMount<O extends object>(name: string, mount: (element: HTMLElement, options: O) => MountHandle<O>, given: DefineOptions): CustomElementConstructor {
+  const tag = given.tag ?? name;
+  const registry = given.registry ?? globalThis.customElements;
+  const Base = given.base ?? globalThis.HTMLElement;
+  if (!registry || !Base) throw new TypeError(`<${name}> needs a DOM with custom elements. Define it in the browser.`);
+  const existing = registry.get(tag);
+  if (existing) return existing;
+
+  class Element extends Base implements SuperMountElement<O> {
+    #options: O | undefined;
+    #handle: MountHandle<O> | undefined;
+
+    get options() { return this.#options; }
+    set options(value: O | undefined) {
+      this.#options = value;
+      this.#render();
+    }
+
+    connectedCallback(): void {
+      // Set before the tag was defined, it sits on the instance and hides the accessor.
+      if (Object.prototype.hasOwnProperty.call(this, "options")) {
+        const own = this as unknown as { options?: O };
+        const value = own.options;
+        delete own.options;
+        own.options = value;
+      }
+      this.#render();
+    }
+
+    disconnectedCallback(): void {
+      // Moved, not removed: it is connected again in the same task.
+      queueMicrotask(() => {
+        if (!this.isConnected) this.#drop();
+      });
+    }
+
+    #drop(): void {
+      this.#handle?.destroy();
+      this.#handle = undefined;
+    }
+
+    #render(): void {
+      if (!this.isConnected) return;
+      if (!this.#options) return this.#drop();
+      if (this.#handle) this.#handle.update(this.#options);
+      else this.#handle = mount(this, this.#options);
+    }
+  }
+
+  registry.define(tag, Element);
+  return Element;
+}
+
+/** `<super-thread-list>`: the saved conversations. */
+export const defineSuperThreadList = (options: DefineOptions = {}) => defineMount("super-thread-list", mountThreadList, options);
+/** `<super-memory-panel>`: what the agent remembers. */
+export const defineSuperMemoryPanel = (options: DefineOptions = {}) => defineMount("super-memory-panel", mountMemoryPanel, options);
+/** `<super-context-inspector>`: what went into the last request. */
+export const defineSuperContextInspector = (options: DefineOptions = {}) => defineMount("super-context-inspector", mountContextInspector, options);
+/** `<super-chat-panel>`: cards held beside the conversation. */
+export const defineSuperChatPanel = (options: DefineOptions = {}) => defineMount("super-chat-panel", mountChatPanel, options);
+/** `<super-side-chat>`: a second conversation about a piece of the first. */
+export const defineSuperSideChat = (options: DefineOptions = {}) => defineMount("super-side-chat", mountSideChat, options);
+
+/** Registers `<super-chat>` and every companion under its own name. */
+export function defineSuperElements(): void {
+  defineSuperChat();
+  defineSuperThreadList();
+  defineSuperMemoryPanel();
+  defineSuperContextInspector();
+  defineSuperChatPanel();
+  defineSuperSideChat();
 }

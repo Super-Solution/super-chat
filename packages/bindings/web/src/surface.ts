@@ -28,6 +28,7 @@ import { h, view, type Child, type VNode, type ViewApi } from "./dom.js";
 import { delta, value, type CardProps } from "./card.js";
 import { cardView, isInteractive } from "./renderer.js";
 import type { Env } from "./env.js";
+import { surfacePart } from "./surface-part.js";
 
 type Press = (componentId: string, scope: { item?: unknown; index?: number }) => void;
 
@@ -369,7 +370,13 @@ function node(ctx: Ctx, id: string, scope: BindingScope, trail: readonly string[
     props[key] = resolveSurfaceValue(v, scope);
   }
   const draw = Object.hasOwn(PARTS, component.component) ? PARTS[component.component] : undefined;
-  if (!draw) return unshown(ctx.env.labels.surfaceNoRenderer(String(component.component)));
+  if (!draw) {
+    const own = ctx.env.surfaces?.components;
+    const part = own && Object.hasOwn(own, component.component) ? own[component.component] : undefined;
+    const none = () => unshown(ctx.env.labels.surfaceNoRenderer(String(component.component)));
+    if (!part) return none();
+    return surfacePart({ key: `own:${id}`, part, component, props, partial: ctx.partial, children: children(ctx, component["children"], scope, [...trail, id]), failed: none });
+  }
   try {
     return draw({ ctx, component, props, scope, trail: [...trail, id] });
   } catch (error) {
@@ -391,7 +398,7 @@ export const surface = view<Props, State>({
   render: ({ env, spec, partial = false, activity, surfaceId }, state, api) => {
     if (spec.deleted) return h("div", { class: "sc-card sc-card--muted" }, h("div", { class: "sc-muted" }, spec.title ? `“${spec.title}” was removed.` : "This interface was removed."));
     if (spec.expired) return h("div", { class: "sc-card sc-card--muted" }, h("div", { class: "sc-muted" }, "This interface expired from saved history. Ask the agent to rebuild it."));
-    const catalogue = env.client.getConfig().surfaceCatalogue ?? new SurfaceCatalogue({ cards: env.registry });
+    const catalogue = env.surfaces?.catalogue ?? env.client.getConfig().surfaceCatalogue ?? new SurfaceCatalogue({ cards: env.registry });
     const clean = sanitizeSurfaceSpec(spec, catalogue);
     if (state.source !== spec.data) {
       state.source = spec.data;
@@ -466,6 +473,7 @@ export const surfaceCard = ({ env, spec, card, partial }: CardProps<any>): VNode
   const current = live ?? carried;
   const origin = current.originCallId ?? carried.originCallId;
   if (!partial && origin && card.callId && card.callId !== origin) return reference(env, current, false);
+  if (!partial && !current.deleted && env.surfaces?.placement?.(current) === "elsewhere") return reference(env, current, true);
   return surface({
     env,
     spec: current,

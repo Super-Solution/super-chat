@@ -10,8 +10,10 @@
 - `@supersolutions/super-chat-vue`, `-svelte` and `-solid` (Solid 2): a `<SuperChat>` component each, where your
   own cards are components of that framework.
 - `@supersolutions/super-chat-element`: the same as a `<super-chat>` web component.
-- Not in these yet: the thread list, memory panel, side chat, context inspector, slash and @ suggestions, the
-  feedback form and card data refresh.
+- They carry the React views' other screens too: thread list, memory panel, side chat, card panel, context
+  inspector, toasts, surfaces drawn elsewhere and your own surface components, `/` and `@` suggestions, rich
+  input, the feedback form, card data refresh, selection actions and the agent widgets. Only the card catalogue
+  page and the composable composer parts stay React only.
 - `@supersolutions/super-chat-plugin/headless`: installs a plugin without React, for the packages above.
 
 ### Changed

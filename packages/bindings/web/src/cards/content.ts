@@ -6,8 +6,9 @@ import {
   newMarkdownStream, renderMarkdown, renderMarkdownBlocks, safeHref, thin, type ChartModel,
 } from "@supersolutions/super-chat-ui-core";
 import { h, view, type VNode } from "../dom.js";
-import { body, button, copyText, download, header, root, takeAway, type CardProps } from "../card.js";
+import { body, button, header, root, takeAway, type CardProps } from "../card.js";
 import { prose } from "../prose.js";
+import { codeBlock } from "../code-block.js";
 import type { Env, RefTarget } from "../env.js";
 
 export const markdown = view<CardProps<MarkdownCard>, { stream: ReturnType<typeof newMarkdownStream> }>({
@@ -34,53 +35,16 @@ const codeName = (spec: CodeCard) => {
   return spec.filename ?? `snippet.${ext}`;
 };
 
-const LINES_AT = 500;
 
-export const code = view<CardProps<CodeCard>, { copied: boolean; all: boolean }>({
-  state: () => ({ copied: false, all: false }),
-  render: ({ env, spec }, state, api) => {
-    const lines = spec.code.replace(/\n$/, "").split("\n");
-    const numbered = spec.code.trimEnd().includes("\n");
-    const name = codeName(spec);
-    const visible = state.all ? lines : lines.slice(0, LINES_AT);
-    const action = (label: string, spoken: string, onClick: () => void) =>
-      h("button", { type: "button", class: "sc-code__copy", onClick, "aria-label": spoken }, h("span", null, label));
-    return h(
-      "div",
-      { class: "sc-code" },
-      h(
-        "div",
-        { class: "sc-code__head" },
-        h("span", { class: "sc-code__file" }, h("span", { class: "sc-code__lang" }, spec.filename ?? spec.title ?? spec.language ?? "code")),
-        action(state.copied ? env.labels.copied : env.labels.copy, state.copied ? env.labels.copied : env.labels.copyCode, () => {
-          void copyText(spec.code).then((ok) => {
-            if (!ok) return;
-            state.copied = true;
-            api.redraw();
-            setTimeout(() => {
-              state.copied = false;
-              api.redraw();
-            }, 1200);
-          });
-        }),
-        action(env.labels.downloadShort, env.labels.download(name), () => download(spec.code, name)),
-      ),
-      h(
-        "div",
-        { class: numbered ? "sc-code__body" : "sc-code__body sc-code__body--nogutter", tabindex: 0 },
-        visible.map((line, i) =>
-          h("div", { class: "sc-code__row" }, numbered ? h("span", { class: "sc-code__ln" }, i + 1) : null, h("code", { class: "sc-code__line" }, line || " ")),
-        ),
-      ),
-      lines.length > LINES_AT
-        ? button(state.all ? env.labels.showFewerLines : env.labels.showAllLines(lines.length), () => {
-            state.all = !state.all;
-            api.redraw();
-          }, "sc-btn--ghost sc-btn--sm sc-code__more")
-        : null,
-    );
-  },
-});
+export const code = ({ env, spec, key }: CardProps<CodeCard> & { key?: string | number }) =>
+  codeBlock({
+    key,
+    labels: env.labels,
+    code: spec.code,
+    filename: spec.filename ?? spec.title ?? spec.language,
+    lineNumbers: spec.code.trimEnd().includes("\n"),
+    downloadName: codeName(spec),
+  });
 
 export const diff = ({ spec }: CardProps<DiffCard>): VNode =>
   root(
