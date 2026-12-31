@@ -4,14 +4,14 @@ import type { AgentClient, ThreadState } from "@supersolutions/super-chat-client
 import type {
   CardMount, CodeBlockProps, LabelsOverride, MountChatPanelOptions, MountContextInspectorOptions, MountMemoryPanelOptions,
   MountSideChatOptions, MountSurfaceOptions, MountThreadListOptions, MountToastsOptions, OrbOptions, PlanProgressOptions,
-  StreamingTextOptions, SuperChatOptions, ThinkingOptions, TodoListOptions,
+  StreamingTextOptions, MountCardOptions, MountCardCatalogOptions, SuperChatOptions, ThinkingOptions, TodoListOptions,
 } from "@supersolutions/super-chat-web";
 
-export { zhTW, enLabels, createChatPanel, createSideChat, createToasts, createClips, createMemoryManager, createThreadStatuses } from "@supersolutions/super-chat-web";
+export { catalogLabelsZhTW, zhTW, enLabels, createChatPanel, createSideChat, createToasts, createClips, createMemoryManager, createThreadStatuses } from "@supersolutions/super-chat-web";
 export type {
   CardMount, ChatPanel as ChatPanelController, SideChat as SideChatController, Toasts as ToastController, Clips, ClipSource,
   LabelsOverride, MessageFeedback, Welcome, Suggestion, MessageAction, ToolToggle, FeedbackFormConfig, SurfaceOptions,
-  SurfacePart, TodoItem, PlanStep,
+  SurfacePart, TodoItem, PlanStep, MountCardOptions, MountCardCatalogOptions, CardCatalogLabels,
 } from "@supersolutions/super-chat-web";
 
 /** What a card component of yours receives as props. */
@@ -76,8 +76,19 @@ export declare const StreamingText: Component<StreamingTextOptions & { class?: s
 /** Code with line numbers and copy. */
 export declare const CodeBlock: Component<CodeBlockProps & { labels?: LabelsOverride } & { class?: string }>;
 
+/** One card with no conversation around it. */
+export declare const Card: Component<MountCardOptions & Cards>;
+
+/** Every card kind, drawn from your samples: a docs page. */
+export declare const CardCatalog: Component<MountCardCatalogOptions & Cards>;
+
+/** A value such as "3/5" whose changed characters roll. */
+export declare const RollingCount: Component<{ value: string; class?: string }>;
+
 /** A Svelte component as a card. `context` hands it the context of the place the chat is used. */
 export declare function svelteCard(component: Component<CardComponentProps<any>>, context?: Map<unknown, unknown>): CardMount;
 
 /** A slice of the agent's state as a store, for your own bar, counter or "New chat" button. */
 export declare function agentState<T>(client: AgentClient, select: (state: ThreadState) => T): Readable<T>;
+
+export * from "./state.js";

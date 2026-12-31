@@ -134,8 +134,34 @@ Your own surface components are functions that draw into an element:
 mountSuperChat(main, { client, surfaces: { catalogue, components: { Signature: signaturePart } } });
 ```
 
+## One card, the catalogue and your own layout
+
+```ts
+import { mountCard, mountCardCatalog, mountSuperChat } from "@supersolutions/super-chat-web";
+
+mountCard(box, { spec, respond: (action) => console.log(action) }); // one card, no conversation
+mountCardCatalog(page, {}); // every card kind with its sample, for your developers
+mountSuperChat(main, { client, composerIn: footer }); // the composer drawn in another element; `false` draws none
+```
+
+The thread also takes `empty`, your own node for a conversation with nothing in it, and `mountRollingCount` is the number that rolls to its new value.
+
+## Your own screen
+
+To draw everything yourself, read the conversation as small state objects, each with `get()` and `subscribe()`: `threadState`, `composerState`, `threadListState`, `cardsState`, `cardActionState`, `runState`, `streamingTextState`, `branchState`, `attachmentsState`, `actionState` and the rest. They are what React's hooks are, without a framework. `composerState` is the whole composer: its text, attachments, `/` and `@` suggestions and `submit()`.
+
+```ts
+import { composerState, threadState } from "@supersolutions/super-chat-web";
+
+const thread = threadState(client);
+thread.subscribe(() => draw(thread.get().messages));
+const composer = composerState(client);
+composer.get().setValue("Hello");
+composer.get().submit();
+```
+
 ## Only in React
 
-The card catalogue page (`CardCatalog`, a development gallery) and the composable composer parts (`ComposerRoot` and friends) stay in `@supersolutions/super-chat-ui`. Here the composer is one piece with options.
+The composable composer parts (`ComposerRoot` and friends) stay in `@supersolutions/super-chat-ui`. Here the composer is one piece with options, or your own over `composerState`.
 
 Licensed Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

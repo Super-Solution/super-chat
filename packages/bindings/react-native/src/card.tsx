@@ -1,8 +1,8 @@
-import { Component, createContext, useContext, useMemo, type ReactNode } from "react";
-import { ScrollView, Text, View, useColorScheme } from "react-native";
+import { Component, createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
 import { BUILTIN_CARDS, CardRegistry, type BuiltinCard, type Card, type CardAction, type CardKindDefinition } from "@supersolutions/super-chat-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
-import { DARK_THEME, LIGHT_THEME, useChatTheme, type ChatTheme } from "./theme.js";
+import { DARK_THEME, LIGHT_THEME, useChatLayout, useChatTheme, type ChatTheme } from "./theme.js";
 import { Interactive } from "./interactive.js";
 import { Markdown } from "./markdown.js";
 import { SurfaceCard } from "./surface.js";
@@ -14,6 +14,7 @@ import { CardActions, CardHandlersContext, CitationItems, DiffView, EmailDraft, 
 import { nativeLabels } from "./labels.js";
 import { CardSourceBar, useCardSource } from "./source.js";
 import { createNativeCardProps, resolveCardRules, type NativeCardPresentation, type NativeCardProps, type NativeCardRenderer, type NativeCardResponse } from "./native-card-contract.js";
+import { QuoteContext, QuotePicker } from "./quote.js";
 
 type Respond = (action: Omit<CardAction, "at">) => void;
 export type CardViewProps = {
@@ -58,6 +59,20 @@ export function CardRegistryProvider({ renderers, renderMedia, cards, onCopy, on
     <CardHandlersContext.Provider value={handlers}>{children}</CardHandlersContext.Provider>
   </MediaRenderer.Provider></Registry.Provider>;
   return cards ? <Cards.Provider value={cards}>{tree}</Cards.Provider> : tree;
+}
+
+/** Quote some of a document card's sentences, where the thread around it can take a quote. */
+function PickFromDocument({ theme, text }: { theme: ChatTheme; text: string }) {
+  const actions = useContext(QuoteContext);
+  const layout = useChatLayout();
+  const [open, setOpen] = useState(false);
+  if (!actions) return null;
+  return <>
+    <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ minHeight: layout.touchTarget, alignSelf: "flex-start", justifyContent: "center" }}>
+      <Text style={{ color: theme.accent }}>{actions.words.pick}</Text>
+    </Pressable>
+    {open ? <QuotePicker text={text} actions={actions} theme={theme} onClose={() => setOpen(false)} /> : null}
+  </>;
 }
 
 class CardBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -218,6 +233,7 @@ function Builtin({ spec, theme, labels, words, cardId, partial, locale }: {
       content = <>
         <Folded text={spec.markdown} theme={theme} words={words}>{(shown) => <Markdown text={shown} theme={theme} />}</Folded>
         {partial ? null : <CardActions theme={theme} words={words} title={spec.title} text={() => spec.markdown} />}
+        {partial ? null : <PickFromDocument theme={theme} text={spec.markdown} />}
       </>;
       break;
     case "email":

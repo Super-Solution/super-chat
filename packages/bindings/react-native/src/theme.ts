@@ -1,4 +1,4 @@
-import { Platform, useColorScheme, useWindowDimensions } from "react-native";
+import { Platform, useColorScheme, useWindowDimensions, type ViewStyle } from "react-native";
 import { resolveSuperChatMobileAgentRNLayout } from "@supersolutions/super-chat-ui/mobile-agent/react-native";
 
 export type ChatTheme = Readonly<{
@@ -33,3 +33,6 @@ export function useChatLayout() {
     width, height, fontScale, platform: Platform.OS === "ios" ? "ios" : "android",
   });
 }
+
+/** For a part that is dragged: on react-native-web a text selection would take the touch away mid-drag. */
+export const NO_SELECT = { userSelect: "none" } as unknown as ViewStyle;

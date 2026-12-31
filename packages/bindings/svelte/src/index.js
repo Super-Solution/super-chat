@@ -15,8 +15,12 @@ export { default as TodoList } from "./TodoList.svelte";
 export { default as PlanProgress } from "./PlanProgress.svelte";
 export { default as StreamingText } from "./StreamingText.svelte";
 export { default as CodeBlock } from "./CodeBlock.svelte";
+export { default as Card } from "./Card.svelte";
+export { default as CardCatalog } from "./CardCatalog.svelte";
+export { default as RollingCount } from "./RollingCount.svelte";
 export { svelteCard } from "./card.svelte.js";
-export { zhTW, enLabels, createChatPanel, createSideChat, createToasts, createClips, createMemoryManager, createThreadStatuses } from "@supersolutions/super-chat-web";
+export * from "./state.js";
+export { catalogLabelsZhTW, zhTW, enLabels, createChatPanel, createSideChat, createToasts, createClips, createMemoryManager, createThreadStatuses } from "@supersolutions/super-chat-web";
 
 /**
  * A slice of the agent's state as a store, for your own bar, counter or "New chat" button.

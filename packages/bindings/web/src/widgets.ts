@@ -277,6 +277,8 @@ const words = (options: WithLabels) => mergeLabels(enLabels, options.labels ?? {
 
 export type ThinkingOptions = WithLabels & { text: string; streaming?: boolean; elapsedMs?: number };
 
+/** A value such as "3/5" whose changed characters roll. */
+export const mountRollingCount = (container: HTMLElement, options: { value: string }) => widget(container, options, (o) => rollingCount(o.value));
 export const mountOrb = (container: HTMLElement, options: OrbOptions = {}) => widget(container, options, orb);
 export const mountThinking = (container: HTMLElement, options: ThinkingOptions) =>
   widget(container, options, (o) => thinking({ env: { labels: words(o) }, text: o.text, streaming: o.streaming, elapsedMs: o.elapsedMs }));

@@ -80,6 +80,8 @@ Each draws when its `options` property is set, and takes the same options as the
 | `<super-context-inspector>` | `defineSuperContextInspector()` | `{ client }` |
 | `<super-chat-panel>` | `defineSuperChatPanel()` | `{ client, panel: createChatPanel() }` |
 | `<super-side-chat>` | `defineSuperSideChat()` | `{ side: createSideChat({ client }) }` |
+| `<super-card>` | `defineSuperCard()` | `{ spec }` or `{ card }`, and `respond` for a card that asks something |
+| `<super-card-catalog>` | `defineSuperCardCatalog()` | `{}`: every card kind with its sample, for your developers |
 
 ```ts
 import { createSideChat, defineSuperElements } from "@supersolutions/super-chat-element";

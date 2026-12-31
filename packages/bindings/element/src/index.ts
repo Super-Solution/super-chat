@@ -2,6 +2,8 @@
 import type { AgentClient } from "@supersolutions/super-chat-client";
 import type { CardRefHost, CardRegistry } from "@supersolutions/super-chat-core";
 import {
+  mountCard,
+  mountCardCatalog,
   mountChatPanel,
   mountContextInspector,
   mountMemoryPanel,
@@ -9,6 +11,8 @@ import {
   mountSuperChat,
   mountThreadList,
   type CardMount,
+  type MountCardOptions,
+  type MountCardCatalogOptions,
   type LabelsOverride,
   type MountChatPanelOptions,
   type MountContextInspectorOptions,
@@ -21,7 +25,7 @@ import {
   type Welcome,
 } from "@supersolutions/super-chat-web";
 
-export { createChatPanel, createSideChat, createClips, createMemoryManager, createThreadStatuses, zhTW, enLabels } from "@supersolutions/super-chat-web";
+export { createChatPanel, createSideChat, createClips, createMemoryManager, createThreadStatuses, zhTW, enLabels, catalogLabelsZhTW } from "@supersolutions/super-chat-web";
 
 export type SuperChatWelcome = Welcome;
 
@@ -173,6 +177,8 @@ declare global {
     "super-context-inspector": SuperMountElement<MountContextInspectorOptions>;
     "super-chat-panel": SuperMountElement<MountChatPanelOptions>;
     "super-side-chat": SuperMountElement<MountSideChatOptions>;
+    "super-card": SuperMountElement<MountCardOptions>;
+    "super-card-catalog": SuperMountElement<MountCardCatalogOptions>;
   }
 }
 
@@ -242,6 +248,11 @@ export const defineSuperChatPanel = (options: DefineOptions = {}) => defineMount
 /** `<super-side-chat>`: a second conversation about a piece of the first. */
 export const defineSuperSideChat = (options: DefineOptions = {}) => defineMount("super-side-chat", mountSideChat, options);
 
+/** `<super-card>`: one card with no conversation around it. */
+export const defineSuperCard = (options: DefineOptions = {}) => defineMount("super-card", mountCard, options);
+/** `<super-card-catalog>`: every card kind, drawn from your samples. */
+export const defineSuperCardCatalog = (options: DefineOptions = {}) => defineMount("super-card-catalog", mountCardCatalog, options);
+
 /** Registers `<super-chat>` and every companion under its own name. */
 export function defineSuperElements(): void {
   defineSuperChat();
@@ -250,4 +261,6 @@ export function defineSuperElements(): void {
   defineSuperContextInspector();
   defineSuperChatPanel();
   defineSuperSideChat();
+  defineSuperCard();
+  defineSuperCardCatalog();
 }

@@ -82,6 +82,14 @@ A card component gets `spec`, `partial` (still streaming in), `theme` and, while
 const count = useAgentState(client, (state) => state.messages.length);
 ```
 
+To draw a part of the screen yourself, the composables give the same things React's hooks do, as refs: `useThread`, `useComposer`, `useThreadList`, `useCards`, `useCardAction`, `useRun`, `useStreamingText`, `useBranches`, `useAttachments`, `useAction` and the rest.
+
+```ts
+const composer = useComposer(client); // composer.value.setValue("Hello"), composer.value.submit()
+```
+
+`Card` draws one card with no conversation around it, `CardCatalog` lists every card kind with its sample, and `RollingCount` is the number that rolls to its new value.
+
 ## Options
 
 | Name | What it does |

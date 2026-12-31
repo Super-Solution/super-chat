@@ -28,6 +28,7 @@ import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { deltaTone, enLabels, formatDelta, formatValue, type Labels } from "@supersolutions/super-chat-ui-core";
 import { CardHost } from "./card.js";
 import { useChatLayout, useChatTheme, type ChatTheme } from "./theme.js";
+import { SliderTrack } from "./slider.js";
 
 export type NativeSurfacePartProps = {
   component: SurfaceComponent;
@@ -241,7 +242,7 @@ const PARTS: Record<string, ComponentType<Part>> = {
       {text(props["helper"]) ? <Caption ctx={ctx}>{text(props["helper"])}</Caption> : null}
     </View>;
   },
-  // React Native has no slider of its own, so the value is stepped.
+  // Dragged on the track; the − and + beside the number move it one step, which is also what a screen reader does.
   Slider: ({ ctx, component, props }) => {
     const path = boundPath(component)!;
     const min = Number(props["min"]);
@@ -258,6 +259,7 @@ const PARTS: Record<string, ComponentType<Part>> = {
         <Text style={{ color: ctx.theme.text, flex: 1, textAlign: "center" }}>{formatValue(current, (props["format"] as CardValueFormat | undefined) ?? "number", { locale: ctx.locale })}</Text>
         <Press ctx={ctx} label="+" disabled={ctx.partial || current >= max} onPress={() => to(current + step)} />
       </View>
+      <SliderTrack value={current} min={min} max={max} step={step} disabled={ctx.partial} theme={ctx.theme} onChange={to} />
     </Labelled>;
   },
   Button: ({ ctx, component, props, scope }) => {

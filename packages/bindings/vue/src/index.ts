@@ -20,6 +20,9 @@ import {
 } from "vue";
 import type { AgentClient, ThreadState } from "@supersolutions/super-chat-client";
 import {
+  mountCard,
+  mountCardCatalog,
+  mountRollingCount,
   mountChatPanel,
   mountCodeBlock,
   mountContextInspector,
@@ -39,11 +42,11 @@ import {
   type MountHandle,
 } from "@supersolutions/super-chat-web";
 
-export { zhTW, enLabels, createChatPanel, createSideChat, createToasts, createClips, createMemoryManager, createThreadStatuses } from "@supersolutions/super-chat-web";
+export { catalogLabelsZhTW, zhTW, enLabels, createChatPanel, createSideChat, createToasts, createClips, createMemoryManager, createThreadStatuses } from "@supersolutions/super-chat-web";
 export type {
   CardMount, ChatPanel as ChatPanelController, SideChat as SideChatController, Toasts as ToastController, Clips, ClipSource,
   LabelsOverride, MessageFeedback, Welcome, Suggestion, MessageAction, ToolToggle, FeedbackFormConfig, SurfaceOptions,
-  SurfacePart, TodoItem, PlanStep,
+  SurfacePart, TodoItem, PlanStep, MountCardOptions, MountCardCatalogOptions, CardCatalogLabels,
 } from "@supersolutions/super-chat-web";
 
 type Mounted = Parameters<CardMount>;
@@ -82,7 +85,7 @@ export function useAgentState<T>(client: AgentClient, select: (state: ThreadStat
 /** Options that are on when written without a value: `<PlanProgress static />`. */
 const FLAGS = new Set([
   "resume", "richInput", "temporaryChat", "suggest", "selectionActions", "selectionClips", "cardSources", "header", "resizable",
-  "sheet", "offlineBanner", "search", "statusFilter", "defaultCollapsed", "static", "streaming", "pill", "lineNumbers",
+  "sheet", "offlineBanner", "answered", "partial", "showSpec", "replay", "search", "statusFilter", "defaultCollapsed", "static", "streaming", "pill", "lineNumbers",
 ]);
 const ON_ELEMENT = /^(class|style|id|data-.*|aria-.*)$/;
 
@@ -162,3 +165,10 @@ export const TodoList = /* @__PURE__ */ component("TodoList", mountTodoList);
 export const PlanProgress = /* @__PURE__ */ component("PlanProgress", mountPlanProgress);
 export const StreamingText = /* @__PURE__ */ component("StreamingText", mountStreamingText);
 export const CodeBlock = /* @__PURE__ */ component("CodeBlock", mountCodeBlock);
+/** One card with no conversation around it. */
+export const Card = /* @__PURE__ */ component("Card", mountCard);
+/** Every card kind, drawn from your samples: a docs page. */
+export const CardCatalog = /* @__PURE__ */ component("CardCatalog", mountCardCatalog);
+export const RollingCount = /* @__PURE__ */ component("RollingCount", mountRollingCount);
+
+export * from "./composables.js";

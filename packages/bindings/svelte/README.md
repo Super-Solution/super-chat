@@ -80,6 +80,14 @@ A card component gets `spec`, `partial` (still streaming in), `theme` and, while
 const count = agentState(client, (state) => state.messages.length); // $count in markup
 ```
 
+To draw a part of the screen yourself, these give the same things React's hooks do, as stores: `threadState`, `composerState`, `threadListState`, `cardsState`, `cardActionState`, `runState`, `streamingTextState`, `branchState`, `attachmentsState`, `actionState` and the rest.
+
+```ts
+const composer = composerState(client); // $composer.setValue("Hello"), $composer.submit()
+```
+
+`Card` draws one card with no conversation around it, `CardCatalog` lists every card kind with its sample, and `RollingCount` is the number that rolls to its new value.
+
 ## Options
 
 | Name | What it does |

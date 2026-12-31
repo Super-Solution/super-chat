@@ -2,9 +2,10 @@ import { memo, useContext, useCallback, useEffect, useMemo, useRef, useState, us
 import { AppState, FlatList, Pressable, Text, TextInput, View, type ListRenderItem } from "react-native";
 import type { Card, CardAction, CardRefHost, ContentPart, FeedbackDetail, Message, RunState } from "@supersolutions/super-chat-core";
 import { useAgentClient, useAgentState, useBranches, useCardAction } from "@supersolutions/super-chat-react";
-import { memoryNotesOf, type Labels, type LabelsOverride, type MarkdownOptions } from "@supersolutions/super-chat-ui-core";
+import { memoryNotesOf, zhTW, type Labels, type LabelsOverride, type MarkdownOptions } from "@supersolutions/super-chat-ui-core";
 import { CardHost } from "./card.js";
 import { FeedbackForm, type NativeFeedbackForm } from "./feedback.js";
+import { QuoteContext, QuotePicker, sentencesOf, type QuoteActions } from "./quote.js";
 import { nativeLabels } from "./labels.js";
 import { Markdown, MarkdownActions } from "./markdown.js";
 import { CardPanelContext, PanelLine } from "./panel.js";
@@ -59,6 +60,8 @@ export type ThreadProps = {
     retry?: string;
     attachment?: string;
     toolStatus?: Partial<Record<ToolStatus, string>>;
+    /** The button that lists a message's sentences to quote some of them. */
+    pickSentences?: string;
   };
 };
 
@@ -144,7 +147,7 @@ function TurnContent({ items, theme, locale, renderText, renderToolOutput, label
   });
 }
 
-type RowOptions = Pick<ThreadProps, "onCopy" | "onFeedback" | "feedbackForm" | "onQuote" | "onAskAside" | "onOpenMemory" | "actions" | "locale"> & { words: Labels };
+type RowOptions = Pick<ThreadProps, "onCopy" | "onFeedback" | "feedbackForm" | "onQuote" | "onAskAside" | "onOpenMemory" | "actions" | "locale"> & { words: Labels; pickLabel: string };
 
 const textOfParts = (parts: readonly ContentPart[], type: "text" | "reasoning") =>
   parts.filter((part) => part.type === type).map((part) => (part as { text: string }).text).join("\n\n");
@@ -170,7 +173,7 @@ function MemoryNotes({ parts, theme, words, onOpenMemory }: { parts: readonly Co
   </>;
 }
 
-function Actions({ message, theme, options, last, onEdit }: { message: Message; theme: ChatTheme; options: RowOptions; last: boolean; onEdit?: () => void }) {
+function Actions({ message, theme, options, last, onEdit, onPick }: { message: Message; theme: ChatTheme; options: RowOptions; last: boolean; onEdit?: () => void; onPick?: () => void }) {
   const client = useAgentClient();
   const busy = useAgentState((state) => state.status === "running" || state.status === "awaiting-user");
   const branches = useBranches(message.id);
@@ -197,6 +200,7 @@ function Actions({ message, theme, options, last, onEdit }: { message: Message; 
     onEdit && source ? <Action key="edit" theme={theme} label={words.editMessage} disabled={busy} onPress={onEdit} /> : null,
     onQuote && source ? <Action key="quote" theme={theme} label={words.addToChat} onPress={() => onQuote(source, message)} /> : null,
     onAskAside && source ? <Action key="aside" theme={theme} label={words.askInSideChat} onPress={() => onAskAside(source, message)} /> : null,
+    onPick && (onQuote || onAskAside) && sentencesOf(source).length > 1 ? <Action key="pick" theme={theme} label={options.pickLabel} onPress={onPick} /> : null,
     branches.count > 1 && actions?.branches !== false ? <View key="branches" style={{ flexDirection: "row", alignItems: "center" }}>
       <Action theme={theme} label="‹" disabled={busy || branches.index <= 0} onPress={branches.prev} />
       <Text style={{ color: theme.muted, fontSize: 13 }}>{branches.index + 1}/{branches.count}</Text>
@@ -233,6 +237,14 @@ const Row = memo(function Row({ message, theme, locale, renderText, renderAttach
   const [draft, setDraft] = useState<string>();
   const reasoning = message.role === "assistant" ? textOfParts(message.parts, "reasoning") : "";
   const editable = message.role === "user" && options.actions?.edit !== false;
+  const [picking, setPicking] = useState<string>();
+  const { onQuote, onAskAside, words, pickLabel } = options;
+  // The message's own words and its document cards are picked from the same sheet.
+  const quoting = useMemo<QuoteActions | undefined>(() => onQuote || onAskAside ? {
+    ...(onQuote ? { quote: (text: string) => onQuote(text, message) } : {}),
+    ...(onAskAside ? { aside: (text: string) => onAskAside(text, message) } : {}),
+    words: { pick: pickLabel, addToChat: words.addToChat, askInSideChat: words.askInSideChat, cancel: words.cancel },
+  } : undefined, [onQuote, onAskAside, message, words, pickLabel]);
   const save = () => {
     const words = draft?.trim();
     if (!words || client.isRunning) return;
@@ -240,7 +252,7 @@ const Row = memo(function Row({ message, theme, locale, renderText, renderAttach
     const kept = message.parts.filter((part) => part.type !== "text");
     void client.editMessage(message.id, kept.length ? [...kept, { type: "text", text: words }] : words).catch(() => {});
   };
-  return <View style={{
+  return <QuoteContext.Provider value={quoting}><View style={{
     alignSelf: message.role === "user" ? "flex-end" : "stretch",
     maxWidth: message.role === "user" ? "88%" : "100%",
     backgroundColor: message.role === "user" ? theme.userMessage : theme.surface,
@@ -266,9 +278,11 @@ const Row = memo(function Row({ message, theme, locale, renderText, renderAttach
     })}
     <MemoryNotes parts={message.parts} theme={theme} words={options.words} onOpenMemory={options.onOpenMemory} />
     {draft === undefined ? <Actions message={message} theme={theme} options={options} last={last}
-      onEdit={editable ? () => setDraft(textOfParts(message.parts, "text")) : undefined} /> : null}
+      onEdit={editable ? () => setDraft(textOfParts(message.parts, "text")) : undefined}
+      onPick={() => setPicking(textOfParts(message.parts, "text"))} /> : null}
     {renderMessageActions?.(message)}
-  </View>;
+    {picking !== undefined && quoting ? <QuotePicker text={picking} actions={quoting} theme={theme} onClose={() => setPicking(undefined)} /> : null}
+  </View></QuoteContext.Provider>;
 });
 
 function useLiveRun(): RunState | null {
@@ -389,8 +403,9 @@ export function Thread({ theme, locale, renderText, renderAttachment, renderMess
   const client = useAgentClient();
   const temporary = useAgentState(state => Boolean(state.temporary));
   const words = useMemo(() => nativeLabels(locale, strings), [locale, strings]);
-  const options = useMemo(() => ({ words, locale, onCopy, onFeedback, feedbackForm, onQuote, onAskAside, onOpenMemory, actions }),
-    [words, locale, onCopy, onFeedback, feedbackForm, onQuote, onAskAside, onOpenMemory, actions]);
+  const pickLabel = labels?.pickSentences ?? (words.addToChat === zhTW.addToChat ? "選句子" : "Pick sentences");
+  const options = useMemo(() => ({ words, locale, onCopy, onFeedback, feedbackForm, onQuote, onAskAside, onOpenMemory, actions, pickLabel }),
+    [words, locale, onCopy, onFeedback, feedbackForm, onQuote, onAskAside, onOpenMemory, actions, pickLabel]);
   const refs = useCardRefs(onRef);
   const around = useMemo(() => ({ onCopy, onRef: refs.press, options: markdown, labels: words }), [onCopy, refs.press, markdown, words]);
   const colors = useChatTheme(theme);

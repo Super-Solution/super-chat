@@ -56,6 +56,8 @@ export type MessageAction = { label: string; onClick: () => void; pressed?: bool
 
 export type ThreadOptions = {
   welcome?: Welcome;
+  /** Your own element to show before the first message, in place of the built-in one. `null`: nothing. */
+  empty?: Node | null;
   /** What a failed turn says. Default: the error's own message. Return an empty string for the generic line. */
   formatError?: (error: unknown) => string;
   /**
@@ -685,6 +687,15 @@ function errorDetail(error: unknown, format?: (error: unknown) => string): strin
   return error != null ? (error instanceof Error ? error.message : String(error)) : "";
 }
 
+/** The host's element, placed and left alone. */
+const given = view<{ node: Node; key?: string }, object>({
+  state: () => ({}),
+  render: () => h("div", { class: "sc-empty", external: true }),
+  effect: (el, { node }) => {
+    if (el.firstChild !== node) el.replaceChildren(node);
+  },
+});
+
 function emptyState(env: Env, welcome: Welcome | undefined, busy: boolean): VNode {
   const title = welcome ? welcome.title : env.labels.emptyTitle;
   const text = welcome ? welcome.text : env.labels.emptyDescription;
@@ -809,7 +820,11 @@ export const threadView = view<{ env: Env; state: ThreadState; options: ThreadOp
         thread.temporary
           ? h("p", { key: "temporary", class: "sc-temporary-note", role: "status" }, temporaryIcon(), h("span", null, labels.temporaryChatNote(Boolean(env.client.getConfig().temporaryChat?.persist))))
           : null,
-        !thread.messages.length && thread.run.status === "idle" ? emptyState(env, options.welcome, running) : null,
+        !thread.messages.length && thread.run.status === "idle" && options.empty !== null
+          ? options.empty
+            ? given({ key: "empty", node: options.empty })
+            : emptyState(env, options.welcome, running)
+          : null,
         thread.messages.map((message) => {
           const day = message.createdAt ? dayLabel(message.createdAt, labels) : "";
           const divider = day && day !== lastDay ? day : "";

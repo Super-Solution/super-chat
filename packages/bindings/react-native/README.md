@@ -117,12 +117,16 @@ and `feedbackForm` for the empty screen and ratings. `Composer` takes `models`,
 
 ## Where the phone differs from the Web
 
-- The card panel is a sheet over the thread. It is not dragged or resized.
-- "Add to chat" and "Ask in side chat" take a whole message, not selected words,
-  and document cards cannot quote a selection.
-- The composer is a plain text input, so it shows no inline chips.
-- The orb has one shape, and a surface slider steps instead of dragging.
-- The card catalogue page and the composable composer parts are React Web only.
+- The card panel is a sheet from the bottom. Its handle drags it taller, shorter or away.
+- A phone cannot report which words were selected in drawn text, so "Pick sentences"
+  lists a message's (or a document card's) sentences to quote the ones you choose.
+- The composer is a plain text box: the skills and tools a draft names are listed as
+  chips above it.
+- The orb draws the same variants, without the blur the Web adds to some of them.
+
+Also here: `useComposer` for a composer of your own, `CardCatalog` for every card
+kind with samples and a replay, and `Orb variant="C3"`.
+
 - See the [QA record](../../../docs/qa/react-native-chat.md) for device and
   transport checks.
 

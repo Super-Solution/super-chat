@@ -1,21 +1,20 @@
 // The conversation list: search, groups, a pin, a rename, a status, a delete. Which statuses exist is a registry
 // (`createThreadStatuses`), and which actions a row offers follows the handlers given.
 
-import { startVisiblePoll, type AgentClient } from "@supersolutions/super-chat-client";
+import type { AgentClient } from "@supersolutions/super-chat-client";
 import {
-  applyMetaPatch,
   createThreadStatuses,
   filterThreads,
   groupThreads,
   sortThreads,
   type ThreadMeta,
-  type ThreadMetaPatch,
   type ThreadSort,
   type ThreadStatus,
   type ThreadStatusSet,
 } from "@supersolutions/super-chat-core";
 import { enLabels, mergeLabels, type LabelsOverride, type ThreadListLabels } from "@supersolutions/super-chat-ui-core";
 import { h, view, type VNode } from "./dom.js";
+import { threadListState } from "./headless.js";
 import { mount, type MountHandle } from "./host.js";
 
 export type MountThreadListOptions = {
@@ -395,86 +394,32 @@ const list = view<Props, State>({
   },
 });
 
-/** A list read can finish after a later one: only the newest answer is kept. */
-function newestOnly<T>(read: () => Promise<T>): () => Promise<T | undefined> {
-  let latest = 0;
-  return async () => {
-    const mine = ++latest;
-    const value = await read();
-    return mine === latest ? value : undefined;
-  };
-}
-
 /** The stored threads of a client, and the changes the list makes to them. */
 function followThreads(client: AgentClient, redraw: () => void) {
-  let threads: readonly ThreadMeta[] = [];
-  let gone = false;
-  const read = newestOnly(async () => (await client.getConfig().threadStore?.list()) ?? []);
-  const refresh = async () => {
-    const found = await read();
-    if (found && !gone) {
-      threads = found;
-      redraw();
-    }
-  };
-  // A store that fails to list leaves the list as it was.
-  const quietly = () => void refresh().catch(() => {});
-  let seen = "";
-  const stopStore = client.store.subscribe(() => {
-    const { id, status } = client.store.get();
-    // A finished turn is when the client saves; the states on the way there change nothing that was saved.
-    if (status === "running" || status === "awaiting-user") return redraw();
-    if (`${id}:${status}` === seen) return;
-    seen = `${id}:${status}`;
-    redraw();
-    quietly();
-  });
-  const stopPoll = startVisiblePoll({ run: refresh, minGapMs: 10_000 });
-  quietly();
-
-  /** Show the change now, then let the store say what is true. */
-  const change = async (id: string, patch: ThreadMetaPatch) => {
-    threads = threads.map((t) => (t.id === id ? applyMetaPatch(t, patch) : t));
-    redraw();
-    try {
-      await client.updateThreadMeta(id, patch);
-    } finally {
-      await refresh().catch(() => {});
-    }
-  };
-
+  const saved = threadListState(client);
+  const stop = saved.subscribe(redraw);
   return {
     source(options: MountThreadListOptions): Source {
-      const state = client.store.get();
+      const value = saved.get();
       const on = { rename: true, pin: true, status: true, remove: true, create: true, ...options.actions };
       return {
-        threads,
-        activeId: state.id,
-        running: new Set(state.status === "running" ? [state.id] : []),
-        open: (id) => void client.openThread(id).then((opened) => opened && options.onOpen?.(id)),
-        rename: on.rename ? (id, title) => change(id, { title }) : undefined,
-        pin: on.pin ? (id, pinned) => change(id, { pinnedAt: pinned ? Date.now() : null }) : undefined,
-        setStatus: on.status ? (id, status) => change(id, { status }) : undefined,
-        remove: on.remove
-          ? async (id) => {
-              await client.getConfig().threadStore?.remove(id);
-              if (id === client.store.get().id) client.newThread();
-              await refresh();
-            }
-          : undefined,
+        threads: value.threads,
+        activeId: value.activeId,
+        running: value.running,
+        open: (id) => void value.open(id).then((opened) => opened && options.onOpen?.(id)),
+        rename: on.rename ? value.rename : undefined,
+        pin: on.pin ? value.pin : undefined,
+        setStatus: on.status ? value.setStatus : undefined,
+        remove: on.remove ? value.remove : undefined,
         create: on.create
           ? () => {
-              client.newThread();
+              value.create();
               options.onNew?.();
             }
           : undefined,
       };
     },
-    stop() {
-      gone = true;
-      stopStore();
-      stopPoll();
-    },
+    stop,
   };
 }
 

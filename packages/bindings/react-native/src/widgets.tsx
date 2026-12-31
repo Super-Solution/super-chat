@@ -1,9 +1,8 @@
 // The agent's widgets as native views: the reasoning block, a turn's to-do list and the run's plan.
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Platform, Pressable, Text, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, Text, View } from "react-native";
 import { enLabels, thinkingLines, type Labels } from "@supersolutions/super-chat-ui-core";
-import { useReducedMotion } from "./reduced-motion.js";
 import { useChatLayout, useChatTheme, type ChatTheme } from "./theme.js";
 
 type Common = { theme?: ChatTheme; labels?: Labels };
@@ -83,25 +82,4 @@ export function PlanProgress({ steps, title, defaultCollapsed = false, static: p
       </View>;
     }) : null}
   </View>;
-}
-
-/** A small pulsing dot for "the agent is doing something". Still when the device asks for less motion. */
-export function Orb({ size = 20, theme: given, label, labels = enLabels }: Common & { size?: number; label?: string }) {
-  const theme = useChatTheme(given);
-  const still = useReducedMotion();
-  const pulse = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    if (still) {
-      pulse.setValue(1);
-      return;
-    }
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(pulse, { toValue: 0.35, duration: 700, useNativeDriver: Platform.OS !== "web" }),
-      Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: Platform.OS !== "web" }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [still, pulse]);
-  return <Animated.View accessible accessibilityRole="progressbar" accessibilityLabel={label ?? labels.thinking}
-    style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.accent, opacity: pulse, transform: [{ scale: pulse }] }} />;
 }

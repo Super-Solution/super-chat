@@ -2,13 +2,13 @@
 // a line with a button in the conversation. Wrap the thread and the composer in `CardPanel`.
 
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import type { Card } from "@supersolutions/super-chat-core";
 import { useAgentClient } from "@supersolutions/super-chat-react";
 import { initialPanelState, panelReducer, type LabelsOverride } from "@supersolutions/super-chat-ui-core";
 import { CardHost } from "./card.js";
 import { nativeLabels } from "./labels.js";
-import { useChatLayout, useChatTheme, type ChatTheme } from "./theme.js";
+import { NO_SELECT, useChatLayout, useChatTheme, type ChatTheme } from "./theme.js";
 
 type Panel = { activeId: string | null; open: (card: Card) => void; line: { opened: string; open: string; showing: string; untitled: string } };
 
@@ -84,8 +84,8 @@ export function CardPanel({ children, autoOpen = true, tabs = false, onChange, t
 
   return <CardPanelContext.Provider value={value}>
     {children}
-    <Modal visible={Boolean(active)} animationType="slide" presentationStyle="pageSheet" accessibilityLabel={L.sheet} onRequestClose={() => dispatch({ type: "close", tabs })}>
-      <View style={{ flex: 1, backgroundColor: colors.surface }}>
+    <Modal visible={Boolean(active)} transparent animationType="slide" onRequestClose={() => dispatch({ type: "close", tabs })}>
+      <PanelSheet theme={colors} label={L.sheet} resize={L.resize} close={L.close} onClose={() => dispatch({ type: "close", tabs })}>
         <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: layout.gutter }}>
           <Text accessibilityRole="header" numberOfLines={1} style={{ flex: 1, color: colors.text, fontSize: 17, fontWeight: "700" }}>{(active && cardTitle(active)) ?? L.untitled}</Text>
           {/* The labels are sentences, so the buttons draw a mark and keep the words for screen readers. */}
@@ -101,12 +101,61 @@ export function CardPanel({ children, autoOpen = true, tabs = false, onChange, t
             </View>;
           })}
         </ScrollView> : null}
-        <ScrollView contentContainerStyle={{ padding: layout.gutter }} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: layout.gutter }} keyboardShouldPersistTaps="handled">
           {active ? <CardHost key={active.id} card={active} theme={colors} locale={locale} placement="panel" /> : null}
         </ScrollView>
-      </View>
+      </PanelSheet>
     </Modal>
   </CardPanelContext.Provider>;
+}
+
+/** The sheet's height as a share of the screen: where it opens, how tall it goes, and under which it closes. */
+export const SHEET = { open: 0.6, max: 0.94, min: 0.35, close: 0.24, step: 0.15 } as const;
+
+/** Where a drag of the handle leaves the sheet: a new height, or `null` to close it. */
+export function sheetAfterDrag(from: number, dragged: number, screen: number): number | null {
+  const share = screen > 0 ? from - dragged / screen : from;
+  if (share < SHEET.close) return null;
+  return Math.min(SHEET.max, Math.max(SHEET.min, share));
+}
+
+/** A sheet from the bottom whose handle drags it taller or shorter, and away. */
+function PanelSheet({ children, theme, label, resize, close, onClose }: { children: ReactNode; theme: ChatTheme; label: string; resize: string; close: string; onClose: () => void }) {
+  const { height: screen } = useWindowDimensions();
+  const { touchTarget } = useChatLayout();
+  const [share, setShare] = useState<number>(SHEET.open);
+  const latest = useRef({ share, screen, onClose });
+  latest.current = { share, screen, onClose };
+  const from = useRef<number>(SHEET.open);
+  const settle = (dragged: number) => {
+    const next = sheetAfterDrag(from.current, dragged, latest.current.screen);
+    if (next === null) latest.current.onClose();
+    else setShare(next);
+  };
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => {
+      from.current = latest.current.share;
+    },
+    onPanResponderMove: (_event, gesture) => setShare(Math.min(SHEET.max, Math.max(SHEET.close, from.current - gesture.dy / latest.current.screen))),
+    onPanResponderRelease: (_event, gesture) => settle(gesture.dy),
+    // The system took the touch (a call, a system gesture): the sheet still lands somewhere allowed.
+    onPanResponderTerminate: (_event, gesture) => settle(gesture.dy),
+  })).current;
+  return <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end" }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={close} onPress={onClose} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(0,0,0,0.35)" }} />
+    <View accessibilityLabel={label} accessibilityViewIsModal style={{ height: `${share * 100}%`, backgroundColor: theme.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: "hidden" }}>
+      {/* A screen reader changes the height in steps. */}
+      <View {...pan.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel={resize}
+        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+        onAccessibilityAction={(event) => setShare((now) => Math.min(SHEET.max, Math.max(SHEET.min, now + (event.nativeEvent.actionName === "increment" ? SHEET.step : -SHEET.step))))}
+        style={[{ height: Math.max(24, touchTarget / 2), alignItems: "center", justifyContent: "center" }, NO_SELECT]}>
+        <View pointerEvents="none" style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.border }} />
+      </View>
+      {children}
+    </View>
+  </KeyboardAvoidingView>;
 }
 
 /** A panel card in the conversation: its title and a button that brings it back to the panel. */

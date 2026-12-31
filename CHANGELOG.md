@@ -12,14 +12,19 @@
 - `@supersolutions/super-chat-element`: the same as a `<super-chat>` web component.
 - They carry the React views' other screens too: thread list, memory panel, side chat, card panel, context
   inspector, toasts, surfaces drawn elsewhere and your own surface components, `/` and `@` suggestions, rich
-  input, the feedback form, card data refresh, selection actions and the agent widgets. Only the card catalogue
-  page and the composable composer parts stay React only.
+  input, the feedback form, card data refresh, selection actions and the agent widgets, plus one card on its own,
+  the card catalogue, the composer drawn in another element and your own empty screen. Only the composable composer
+  parts stay React only.
+- To draw your own screen without React: framework-free state in `super-chat-web` (`threadState`, `composerState`,
+  `threadListState` and the rest), as composables in `-vue` and `-solid` and stores in `-svelte`.
 - `@supersolutions/super-chat-plugin/headless`: installs a plugin without React, for the packages above.
 - `@supersolutions/super-chat-react-native` catches up with the Web views: styled Markdown and code blocks, message
   actions (copy, retry, rating and feedback form, edit, branches, "Add to chat", "Ask in side chat"), reasoning and
   memory notes, `/` and `@` suggestions, model, tool and temporary chat controls, thread list, memory panel, side
   chat, card panel, context inspector, surfaces, toasts, agent widgets, sorting, sharing and editing on cards,
-  `ref:` links and card data refresh. The package README lists where the phone differs.
+  `ref:` links, card data refresh, picking sentences to quote, a card panel you drag, sliders you drag, chips for
+  named skills and tools, the orb's variants, the card catalogue and `useComposer` for a composer of your own. The
+  package README lists where the phone differs.
 
 ### Changed
 
