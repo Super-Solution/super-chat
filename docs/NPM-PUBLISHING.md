@@ -13,7 +13,11 @@ an empty environment, and permission for direct `npm publish`:
 - `@supersolutions/super-chat-ui`
 - `@supersolutions/super-chat-plugin`
 - `@supersolutions/super-chat-react-native`
+- `@supersolutions/super-chat-web`
 - `@supersolutions/super-chat-element`
+- `@supersolutions/super-chat-vue`
+- `@supersolutions/super-chat-svelte`
+- `@supersolutions/super-chat-solid`
 
 This is the order the workflow publishes in.
 
@@ -37,7 +41,7 @@ does not bump versions. It first checks that every manifest has the requested
 version, the expected name, and is not `private`. It then installs locked
 dependencies, builds once, packs using pnpm to replace `workspace:*` references, and
 publishes the packed tarballs in dependency order (core, client, server, ui-core, router, react,
-ui, plugin, react-native, element) using npm OIDC. Never run `npm publish` in a package folder: it would ship
+ui, plugin, react-native, web, element, vue, svelte, solid) using npm OIDC. Never run `npm publish` in a package folder: it would ship
 the literal `workspace:*` ranges. It uses GitHub-hosted runners and needs no npm secret or
 Actions artifact upload. There are no push/PR publication triggers or new tests.
 

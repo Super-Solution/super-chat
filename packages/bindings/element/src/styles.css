@@ -2,15 +2,11 @@
  * One import gives the element the Super Chat look. Import it once on the page.
  * `:where` has no specificity, so any rule of yours for `super-chat` wins.
  */
-@import "@supersolutions/super-chat-ui/styles.css";
+@import "@supersolutions/super-chat-web/styles.css";
 
 :where(super-chat) {
   display: flex;
   flex-direction: column;
   min-height: 0;
   height: 100%;
-}
-
-:where(super-chat) > :where(.sc-thread) {
-  min-height: 0;
 }

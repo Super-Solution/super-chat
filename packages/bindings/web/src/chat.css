@@ -1,0 +1,13 @@
+
+/* A mounted chat fills the element it is put in, and only the thread scrolls. `:where` adds no specificity. */
+:where(.sc-chat-host, .sc-chat) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+:where(.sc-chat) :where(.sc-thread) {
+  min-height: 0;
+}

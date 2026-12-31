@@ -1,19 +1,18 @@
-// `<super-chat>`: the Super Chat thread and composer as a web component, for hosts that are not React.
-import { createElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
+// `<super-chat>`: the Super Chat thread and composer as a web component. No UI framework inside.
 import type { AgentClient } from "@supersolutions/super-chat-client";
-import type { CardRefHost } from "@supersolutions/super-chat-core";
-import type { CardRendererMap, LabelsOverride } from "@supersolutions/super-chat-ui";
-import { View, type SuperChatWelcome } from "./view.js";
+import type { CardRefHost, CardRegistry } from "@supersolutions/super-chat-core";
+import { mountSuperChat, type CardMount, type LabelsOverride, type SuperChatHandle, type SuperChatOptions, type Welcome } from "@supersolutions/super-chat-web";
 
-export type { SuperChatWelcome } from "./view.js";
+export type SuperChatWelcome = Welcome;
 
 export interface SuperChatElement extends HTMLElement {
   /** The agent this element talks to. Set it as a property; nothing is drawn until it is set. */
   client: AgentClient | undefined;
-  /** Card views, for example `{ ...BUILTIN_RENDERERS, ...pluginRenderers(plugins) }`. Default: the built-in cards. */
-  renderers: CardRendererMap | undefined;
-  /** Makes `[words](ref:card?…)` links point at their card, for example `pluginCardRefHost`. */
+  /** Custom card kinds, by kind: a plugin's `mounts`, or your own `CardMount`. Built-in cards need nothing here. */
+  renderers: Record<string, CardMount> | undefined;
+  /** Card kinds and their validators, when the agent can produce cards of your own. */
+  registry: CardRegistry | undefined;
+  /** Makes `[words](ref:card?…)` links point at their card, for cards the built-in ones do not answer for. */
   cardRefHost: CardRefHost | undefined;
   /** What the empty conversation shows. */
   welcome: SuperChatWelcome | undefined;
@@ -29,7 +28,7 @@ declare global {
   }
 }
 
-const PROPERTIES = ["client", "renderers", "cardRefHost", "welcome", "labels"] as const;
+const PROPERTIES = ["client", "renderers", "registry", "cardRefHost", "welcome", "labels"] as const;
 
 const NO_CLIENT =
   "super-chat: `client` must be an AgentClient. Set it as a property, not an attribute: element.client = new AgentClient({ … }).";
@@ -42,7 +41,7 @@ const NO_CLIENT =
  *
  * Attributes: `placeholder` (composer text), `resume` (reopen the conversation
  * saved last; needs a `threadStore` on the client).
- * Properties: `client`, `renderers`, `cardRefHost`, `welcome`, `labels`.
+ * Properties: `client`, `renderers`, `registry`, `cardRefHost`, `welcome`, `labels`.
  * Method: `newChat()`. To follow the conversation, subscribe to `client.store`.
  */
 export function defineSuperChat(options: { tag?: string; registry?: CustomElementRegistry; base?: typeof HTMLElement } = {}): CustomElementConstructor {
@@ -55,30 +54,28 @@ export function defineSuperChat(options: { tag?: string; registry?: CustomElemen
 
   class Element extends Base implements SuperChatElement {
     static observedAttributes = ["placeholder", "resume"];
-    #client: AgentClient | undefined;
-    #renderers: CardRendererMap | undefined;
-    #cardRefHost: CardRefHost | undefined;
-    #welcome: SuperChatWelcome | undefined;
-    #labels: LabelsOverride | undefined;
-    #root: Root | null = null;
+    #values: Partial<Pick<SuperChatElement, (typeof PROPERTIES)[number]>> = {};
+    #chat: SuperChatHandle | undefined;
 
-    get client() { return this.#client; }
+    get client() { return this.#values.client; }
     set client(value: AgentClient | undefined) {
       if (value !== undefined && value !== null && typeof value.send !== "function") throw new TypeError(NO_CLIENT);
-      this.#client = value ?? undefined;
-      this.#render();
+      this.#set("client", value ?? undefined);
     }
-    get renderers() { return this.#renderers; }
-    set renderers(value: CardRendererMap | undefined) { this.#renderers = value; this.#render(); }
-    get cardRefHost() { return this.#cardRefHost; }
-    set cardRefHost(value: CardRefHost | undefined) { this.#cardRefHost = value; this.#render(); }
-    get welcome() { return this.#welcome; }
-    set welcome(value: SuperChatWelcome | undefined) { this.#welcome = value; this.#render(); }
-    get labels() { return this.#labels; }
-    set labels(value: LabelsOverride | undefined) { this.#labels = value; this.#render(); }
+    get renderers() { return this.#values.renderers; }
+    set renderers(value: Record<string, CardMount> | undefined) { this.#set("renderers", value); }
+    // Not `registry` alone: that name is the element registry above.
+    get registry() { return this.#values.registry; }
+    set registry(value: CardRegistry | undefined) { this.#set("registry", value); }
+    get cardRefHost() { return this.#values.cardRefHost; }
+    set cardRefHost(value: CardRefHost | undefined) { this.#set("cardRefHost", value); }
+    get welcome() { return this.#values.welcome; }
+    set welcome(value: SuperChatWelcome | undefined) { this.#set("welcome", value); }
+    get labels() { return this.#values.labels; }
+    set labels(value: LabelsOverride | undefined) { this.#set("labels", value); }
 
     newChat(): void {
-      this.#client?.newThread();
+      this.client?.newThread();
     }
 
     connectedCallback(): void {
@@ -96,11 +93,11 @@ export function defineSuperChat(options: { tag?: string; registry?: CustomElemen
 
     disconnectedCallback(): void {
       // Moving an element disconnects and reconnects it in the same task: keep the
-      // conversation on screen then, and unmount only when it has really gone.
+      // conversation on screen then, and take it down only when it has really gone.
       queueMicrotask(() => {
         if (this.isConnected) return;
-        this.#root?.unmount();
-        this.#root = null;
+        this.#chat?.destroy();
+        this.#chat = undefined;
       });
     }
 
@@ -108,20 +105,27 @@ export function defineSuperChat(options: { tag?: string; registry?: CustomElemen
       this.#render();
     }
 
+    #set<K extends (typeof PROPERTIES)[number]>(name: K, value: SuperChatElement[K]): void {
+      this.#values[name] = value;
+      this.#render();
+    }
+
     #render(): void {
-      if (!this.isConnected || !this.#client) return;
-      this.#root ??= createRoot(this);
-      this.#root.render(
-        createElement(View, {
-          client: this.#client,
-          renderers: this.#renderers,
-          cardRefHost: this.#cardRefHost,
-          welcome: this.#welcome,
-          labels: this.#labels,
-          placeholder: this.getAttribute("placeholder") ?? undefined,
-          resume: this.hasAttribute("resume"),
-        }),
-      );
+      const { client } = this.#values;
+      if (!this.isConnected) return;
+      if (!client) {
+        this.#chat?.destroy();
+        this.#chat = undefined;
+        return;
+      }
+      const options: SuperChatOptions = {
+        ...this.#values,
+        client,
+        placeholder: this.getAttribute("placeholder") ?? undefined,
+        resume: this.hasAttribute("resume"),
+      };
+      if (this.#chat) this.#chat.update(options);
+      else this.#chat = mountSuperChat(this, options);
     }
   }
 

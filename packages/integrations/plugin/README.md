@@ -21,6 +21,16 @@ one-line note when the spec has no `alt`. The error goes to `console.error`, or 
 pluginRenderers([plugin], { onCardError: (error, { kind, cardId }) => report(error, { kind, cardId }) });
 ```
 
+## Without React
+
+The package root draws plugin cards with React and `@supersolutions/super-chat-ui` (optional peer dependencies: a
+React app lists both). `super-chat-web`, `-vue`, `-svelte`, `-solid` and `-element` draw a plugin's `mounts`
+themselves, so there import the part that draws nothing:
+
+```ts
+import { installChatPlugin, pluginCardRefHost } from "@supersolutions/super-chat-plugin/headless";
+```
+
 ## Tool authority
 
 | Declared `authority` | Presets that offer the tool |

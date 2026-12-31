@@ -4,7 +4,22 @@
 
 ### Added
 
-- `@supersolutions/super-chat-element`: the `<super-chat>` web component, the thread and composer for Vue, Svelte, Solid, Angular and plain HTML. It renders the React views inside the element, so it behaves as they do.
+- **Super Chat without React.** `@supersolutions/super-chat-web` draws the thread (streaming, tools, reasoning,
+  retry, edit and branches), the composer (attachments, document quotes), every built-in card, plugin cards and
+  interfaces the agent composes, with the same stylesheet as the React views. `mountSuperChat(element, { client })`.
+- `@supersolutions/super-chat-vue`, `-svelte` and `-solid` (Solid 2): a `<SuperChat>` component each, where your
+  own cards are components of that framework.
+- `@supersolutions/super-chat-element`: the same as a `<super-chat>` web component.
+- Not in these yet: the thread list, memory panel, side chat, context inspector, slash and @ suggestions, the
+  feedback form and card data refresh.
+- `@supersolutions/super-chat-plugin/headless`: installs a plugin without React, for the packages above.
+
+### Changed
+
+- `@supersolutions/super-chat-plugin`: `@supersolutions/super-chat-ui` and `react` are optional peer dependencies.
+  A React app that uses its card views has both already; one that does not list `super-chat-ui` itself must now.
+- Logic the React views shared with no one (labels, tool rows, prose editing, chart layout, composer rules) moved
+  to `@supersolutions/super-chat-ui-core`. `@supersolutions/super-chat-ui` exports what it did.
 
 ## 0.11.0
 

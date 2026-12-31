@@ -62,8 +62,15 @@ const CASES = [
     name: "element: defineSuperChat",
     dir: "packages/bindings/element",
     code: `export { defineSuperChat } from "@supersolutions/super-chat-element";`,
-    budget: 85,
-    note: "new with the web component: core, client, Thread, Composer and every built-in card, React and react-dom external. Measured 76.7 KB",
+    budget: 70,
+    note: "core, client, the framework-free thread, composer and every built-in card. Measured 61.0 KB",
+  },
+  {
+    name: "web: mountSuperChat",
+    dir: "packages/bindings/web",
+    code: `export { mountSuperChat } from "@supersolutions/super-chat-web";`,
+    budget: 70,
+    note: "new with the framework-free views: core, client, ui-core, thread, composer and every built-in card. Measured 60.3 KB",
   },
   {
     name: "ui/cards: every card renderer",

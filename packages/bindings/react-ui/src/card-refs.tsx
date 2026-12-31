@@ -14,8 +14,8 @@ import {
 } from "react";
 import { parseCardRef, type CardRef, type CardRefHost, type CardRefResult } from "@supersolutions/super-chat-core";
 import { useLabels } from "./labels.js";
-import { newProseState, showBlocks, type ProseState } from "./prose-dom.js";
-import { decorateActions, runAction } from "./prose-actions.js";
+import { newProseState, showBlocks, type ProseState } from "@supersolutions/super-chat-ui-core";
+import { decorateActions, runAction } from "@supersolutions/super-chat-ui-core";
 
 // Card references in prose: `[the support level](ref:btc?key=support)`.
 //

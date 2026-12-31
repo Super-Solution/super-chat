@@ -2,7 +2,7 @@
   "name": "@supersolutions/super-chat-element",
   "version": "0.11.0",
   "engines": { "node": ">=20" },
-  "description": "The <super-chat> web component: the Super Chat thread and composer in Vue, Svelte, Solid, Angular or plain HTML.",
+  "description": "The <super-chat> web component: the Super Chat thread and composer with no UI framework, for plain HTML, Angular or any framework.",
   "license": "Apache-2.0",
   "author": "SUPER SOLUTION LABS INC",
   "homepage": "https://github.com/Super-Solution/super-chat/tree/main/packages/bindings/element#readme",
@@ -16,12 +16,12 @@
     "chat",
     "web-component",
     "custom-element",
-    "vue",
-    "svelte",
-    "solid"
+    "angular"
   ],
   "type": "module",
-  "sideEffects": ["**/*.css"],
+  "sideEffects": [
+    "**/*.css"
+  ],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -52,21 +52,12 @@
     "prepublishOnly": "pnpm run build",
     "typecheck": "tsc --noEmit"
   },
-  "peerDependencies": {
-    "react": "^18.0.0 || ^19.0.0",
-    "react-dom": "^18.0.0 || ^19.0.0"
-  },
   "dependencies": {
     "@supersolutions/super-chat-client": "workspace:*",
     "@supersolutions/super-chat-core": "workspace:*",
-    "@supersolutions/super-chat-react": "workspace:*",
-    "@supersolutions/super-chat-ui": "workspace:*"
+    "@supersolutions/super-chat-web": "workspace:*"
   },
   "devDependencies": {
-    "@types/react": "^19.0.2",
-    "@types/react-dom": "^19.0.2",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
     "tsup": "^8.3.5",
     "typescript": "^5.7.2"
   }

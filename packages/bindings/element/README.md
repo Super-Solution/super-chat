@@ -1,11 +1,9 @@
 # @supersolutions/super-chat-element
 
-`<super-chat>`: the Super Chat thread and composer as a web component, for Vue, Svelte, Solid, Angular or plain HTML. React apps use `@supersolutions/super-chat-ui` directly.
-
-The element renders the React views inside itself, so it does everything they do, and `react` and `react-dom` are installed with it. Your own code stays in your framework.
+`<super-chat>`: the Super Chat thread and composer as a web component, for plain HTML, Angular or any framework. No UI framework is inside and none is installed with it. Vue, Svelte and Solid also have packages of their own (`@supersolutions/super-chat-vue`, `-svelte`, `-solid`), where your own cards are components of that framework.
 
 ```bash
-npm install @supersolutions/super-chat-element react react-dom
+npm install @supersolutions/super-chat-element @supersolutions/super-chat-client @supersolutions/super-chat-core
 ```
 
 ```ts
@@ -39,7 +37,8 @@ The element fills its parent's height, so give the parent one.
 | `placeholder` | attribute | Text in the empty composer |
 | `resume` | attribute | Reopens the conversation saved last. Needs a `threadStore` on the client |
 | `client` | property | The `AgentClient` it talks to. Nothing is drawn until it is set |
-| `renderers` | property | Card views. Default: the built-in cards |
+| `renderers` | property | Custom card kinds, by kind (`CardMount`). Built-in cards need nothing |
+| `registry` | property | Card kinds and validators, for cards of your own |
 | `cardRefHost` | property | Makes `[words](ref:…)` links point at their card |
 | `welcome` | property | `{ title, text, suggestions }` for the empty conversation |
 | `labels` | property | UI strings, any subset, for example `zhTW` |
@@ -61,12 +60,16 @@ To follow the conversation (a message count, a "New chat" button), subscribe to 
 Super Plot, Chart and Editor plugins work unchanged:
 
 ```ts
-import { installChatPlugin, pluginCardRefHost, pluginRenderers } from "@supersolutions/super-chat-plugin";
-import { BUILTIN_RENDERERS } from "@supersolutions/super-chat-ui";
+import { installChatPlugin, pluginCardRefHost } from "@supersolutions/super-chat-plugin/headless";
 
 plugins.forEach((plugin) => installChatPlugin(cards, plugin, { tools }));
-chat.renderers = { ...BUILTIN_RENDERERS, ...pluginRenderers(plugins) };
+chat.registry = cards;
+chat.renderers = Object.assign({}, ...plugins.map((plugin) => plugin.mounts));
 chat.cardRefHost = pluginCardRefHost;
 ```
+
+## Not in this element yet
+
+The thread list, memory panel, side chat and context inspector are React only (`@supersolutions/super-chat-ui`).
 
 Licensed Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
