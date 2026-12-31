@@ -45,7 +45,8 @@ backends/
 `-web` draws the thread, the composer and the cards into an element. It shares its logic (`ui-core`) and its
 stylesheet with `-ui`, so the two look and behave alike; a new card kind or thread behaviour is added to both.
 The Vue, Svelte and Solid packages add only what their framework needs: a component, your own cards as its
-components, and its context. They do not have the thread list, memory panel, side chat or context inspector yet.
+components, and its context. The thread list, memory panel, side chat and context inspector are there to add;
+only the composable composer parts are React only.
 `super-protocol` (the
 shared contract, with its Go and Python ports and the language-neutral conformance data) now lives in
 [Super-Solution/super-protocol](https://github.com/Super-Solution/super-protocol) and is installed from npm.
