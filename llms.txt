@@ -7,7 +7,7 @@ The packages depend only downward: core <- client / server / ui-core <- react <-
 ## Docs
 
 - [README](README.md): what the framework is, the five subsystems, transport, cards, playground and status
-- [Packages and layers](docs/PACKAGES.md): the nine packages, what each depends on, and where each folder lives
+- [Packages and layers](docs/PACKAGES.md): the ten packages, what each depends on, and where each folder lives
 - [Handoff](docs/HANDOFF.md): load-bearing decisions, bugs not to reintroduce, and open work, for changing superchat itself
 - [Changelog](CHANGELOG.md): what changed in each release, and what is unreleased
 - [Roadmap](docs/ROADMAP.md): milestones and the status of each item: done, in progress, next, waiting on a decision (in Chinese)
@@ -36,6 +36,7 @@ The packages depend only downward: core <- client / server / ui-core <- react <-
 - [@supersolutions/super-chat-react](packages/bindings/react/README.md): React hooks over the client
 - [@supersolutions/super-chat-ui](packages/bindings/react-ui/README.md): card renderers, chat and composer primitives, context inspector
 - [@supersolutions/super-chat-react-native](packages/bindings/react-native/README.md): native thread, composer and card host for iOS and Android
+- [@supersolutions/super-chat-element](packages/bindings/element/README.md): the `<super-chat>` web component for Vue, Svelte, Solid, Angular and plain HTML
 - [@supersolutions/super-chat-router](packages/integrations/router/README.md): Super Router and InferenceGateway provider
 - [@supersolutions/super-chat-plugin](packages/integrations/plugin/README.md): installs a ChatPlugin's tools and card kinds
 

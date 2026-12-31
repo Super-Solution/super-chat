@@ -10,6 +10,7 @@ Packages depend only downward. Install the layers you need.
 | gateway binding | `-router` | `core`, `super-protocol` |
 | React | `-react` → `-ui` | `client`, `core`, `ui-core` |
 | React Native | `-react-native` | `core`, `react`, platform-neutral `ui/mobile-agent` entries |
+| web component | `-element` | `core`, `client`, `react`, `ui` |
 | plugin host | `-plugin` | `core`, `ui`, `super-protocol` |
 
 Licence boundary: every package here is Apache-2.0 and none may depend on a GPL/AGPL Super package
@@ -28,6 +29,7 @@ packages/
     react/             -react   (hooks)
     react-ui/          -ui      (card renderers and chat primitives)
     react-native/      -react-native (native thread, composer and card host)
+    element/           -element (`<super-chat>` for Vue, Svelte, Solid, Angular and plain HTML)
   integrations/        plug into something else
     plugin/            -plugin  (chat plugin host)
     router/            -router  (Super Router / InferenceGateway binding)
@@ -36,7 +38,8 @@ backends/
     server/            -server  (createProxyHandler)
 ```
 
-A Vue, Svelte or Solid binding goes in `packages/bindings/<framework>/`. `super-protocol` (the
+Vue, Svelte and Solid hosts use `-element` today. A native binding for one of them would go in
+`packages/bindings/<framework>/`. `super-protocol` (the
 shared contract, with its Go and Python ports and the language-neutral conformance data) now lives in
 [Super-Solution/super-protocol](https://github.com/Super-Solution/super-protocol) and is installed from npm.
 A Go or Rust backend goes in `backends/<language>/`; it implements the same contract instead of

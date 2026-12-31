@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `@supersolutions/super-chat-element`: the `<super-chat>` web component, the thread and composer for Vue, Svelte, Solid, Angular and plain HTML. It renders the React views inside the element, so it behaves as they do.
+
 ## 0.11.0
 
 Everything merged since 0.10.0. A host that sets nothing new gets the fixes under **Changed**; the rest is off until used, except that `SkillMode` has a new member (see Routed skills) and whoever renders `ThreadList` gets its built-in statuses.

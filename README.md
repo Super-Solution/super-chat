@@ -35,6 +35,7 @@ you need (for example `core` + `server` for a headless proxy, or `core` +
 | [`@supersolutions/super-chat-react`](packages/bindings/react/README.md) | React bindings over `client`: hooks, thread state, card actions |
 | [`@supersolutions/super-chat-ui`](packages/bindings/react-ui/README.md) | card renderers, chat primitives, composer primitives and `useComposer`, context inspector, portable Mobile Agent assets |
 | [`@supersolutions/super-chat-react-native`](packages/bindings/react-native/README.md) | native React binding for iOS and Android — virtualized thread, composer, native card host |
+| [`@supersolutions/super-chat-element`](packages/bindings/element/README.md) | `<super-chat>` web component: the thread and composer in Vue, Svelte, Solid, Angular or plain HTML |
 | [`apps/playground`](apps/playground/README.md) | Three product-shaped agent experiences plus inspectable dev panels, **no API key needed** |
 
 **Try it without a key first.** The playground runs the real adapter, runtime,

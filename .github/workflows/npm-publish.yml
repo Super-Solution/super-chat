@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Exact version committed in all nine packages
+        description: Exact version committed in all ten packages
         required: true
         type: string
       channel:
@@ -47,7 +47,7 @@ jobs:
           const version = process.env.RELEASE_VERSION;
           if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-next\.(0|[1-9]\d*))?$/.test(version)) throw new Error('Unsupported release version');
           if (process.env.RELEASE_CHANNEL !== (version.includes('-') ? 'next' : 'latest')) throw new Error('Release channel mismatch');
-          const dirs = { core: 'packages/core', client: 'packages/client', 'ui-core': 'packages/ui-core', react: 'packages/bindings/react', ui: 'packages/bindings/react-ui', plugin: 'packages/integrations/plugin', router: 'packages/integrations/router', server: 'backends/typescript/server', 'react-native': 'packages/bindings/react-native' };
+          const dirs = { core: 'packages/core', client: 'packages/client', 'ui-core': 'packages/ui-core', react: 'packages/bindings/react', ui: 'packages/bindings/react-ui', plugin: 'packages/integrations/plugin', router: 'packages/integrations/router', server: 'backends/typescript/server', 'react-native': 'packages/bindings/react-native', element: 'packages/bindings/element' };
           for (const part of Object.keys(dirs)) {
             const p = JSON.parse(fs.readFileSync(`${dirs[part]}/package.json`, 'utf8'));
             if (p.name !== `@supersolutions/super-chat-${part}` || p.version !== version || p.private === true) throw new Error('Committed package/version mismatch');
@@ -95,11 +95,12 @@ jobs:
           npm_config_ignore_scripts: 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/npm-release"
-          for part in core client server ui-core router react ui plugin react-native; do
+          for part in core client server ui-core router react ui plugin react-native element; do
             case "$part" in
               react) dir=packages/bindings/react ;;
               ui) dir=packages/bindings/react-ui ;;
               react-native) dir=packages/bindings/react-native ;;
+              element) dir=packages/bindings/element ;;
               plugin|router) dir="packages/integrations/$part" ;;
               server) dir=backends/typescript/server ;;
               *) dir="packages/$part" ;;
@@ -108,6 +109,6 @@ jobs:
           done
       - name: Publish in dependency order using OIDC
         run: |
-          for part in core client server ui-core router react ui plugin react-native; do
+          for part in core client server ui-core router react ui plugin react-native element; do
             npm publish "$RUNNER_TEMP/npm-release/supersolutions-super-chat-$part-$RELEASE_VERSION.tgz" --registry=https://registry.npmjs.org/ --access=public --tag="$RELEASE_CHANNEL" --ignore-scripts
           done

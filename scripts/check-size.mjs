@@ -59,6 +59,13 @@ const CASES = [
     note: "no review figure; measured 3.7 KB. 5.5 until the thread list (threads.* words in both languages, statuses and menu: 5.1 -> 5.8 KB measured). 5 until cards v0.5 (#71: refresh labels) and temporary chat (#68: its switch and notice) landed together: 4.9 -> 5.1 KB measured; each label set is the feature's own words in both languages",
   },
   {
+    name: "element: defineSuperChat",
+    dir: "packages/bindings/element",
+    code: `export { defineSuperChat } from "@supersolutions/super-chat-element";`,
+    budget: 85,
+    note: "new with the web component: core, client, Thread, Composer and every built-in card, React and react-dom external. Measured 76.7 KB",
+  },
+  {
     name: "ui/cards: every card renderer",
     dir: UI,
     code: `export { BUILTIN_RENDERERS } from "@supersolutions/super-chat-ui/cards";`,

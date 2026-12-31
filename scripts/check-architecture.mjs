@@ -28,6 +28,7 @@ const LAYERS = {
   "@supersolutions/super-chat-ui": 3,
   "@supersolutions/super-chat-plugin": 4,
   "@supersolutions/super-chat-react-native": 4,
+  "@supersolutions/super-chat-element": 4,
 };
 /** Layers that must stay independent of any UI framework. */
 const FRAMEWORK_FREE_MAX_LAYER = 1;
