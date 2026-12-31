@@ -20,13 +20,13 @@ export const RING_VARIANTS: RingVariant[] = ["C1", "C2", "C3", "C4", "C5"];
 export const HELIX_VARIANTS: HelixVariant[] = ["G1", "G2", "G3", "G4", "G5"];
 export const MORPH_VARIANTS: MorphVariant[] = ["M1", "M2", "M3", "M4", "M5"];
 
-export const ORB_VARIANTS: OrbVariant[] = [
+export const ORB_VARIANTS: OrbVariant[] = /* @__PURE__ */ (() => [
   ...LATTICE_VARIANTS,
   ...LENS_VARIANTS,
   ...RING_VARIANTS,
   ...HELIX_VARIANTS,
   ...MORPH_VARIANTS,
-];
+])();
 
 /** The task each variant reads as, used as the default label. */
 export const ORB_TASKS: Record<OrbVariant, string> = {
@@ -66,7 +66,7 @@ export const isMorph = (v: OrbVariant): v is MorphVariant => (MORPH_VARIANTS as 
 
 const N = 3; // lattice is N×N
 const PITCH = 6; // centre-to-centre spacing in stage px; the dot size is CSS
-const MID = (N - 1) / 2;
+const MID = /* @__PURE__ */ (() => (N - 1) / 2)();
 
 /** Clockwise walk of the lattice perimeter — the track the comets run on. */
 const RING: [number, number][] = /* @__PURE__ */ (() => {
@@ -78,7 +78,7 @@ const RING: [number, number][] = /* @__PURE__ */ (() => {
   return ring;
 })();
 
-const RING_INDEX = /* @__PURE__ */ new Map(RING.map(([x, y], i) => [x + "," + y, i]));
+const RING_INDEX = /* @__PURE__ */ (() => new Map(RING.map(([x, y], i) => [x + "," + y, i])))();
 
 /**
  * Per-cell `animation-delay` in ms. Negative values seed a cell partway into
@@ -235,7 +235,7 @@ export function ringDots(v: RingVariant): RingDot[] {
 // --sc-g<k>x / y / o custom properties; the keyframes just step through them.
 
 const GLOBE_R = 8.5;
-const GLOBE_TILT = (14 * Math.PI) / 180;
+const GLOBE_TILT = /* @__PURE__ */ (() => (14 * Math.PI) / 180)();
 const GLOBE_STEPS = 8;
 
 const GLOBE_RINGS: { lat: number; count: number }[] = [
@@ -318,7 +318,7 @@ function ringTurnPoses(
 }
 
 const G5_SLOW = 0.4;
-const G5_BURST = (Math.PI * 2 - G5_SLOW * 4) / 4;
+const G5_BURST = /* @__PURE__ */ (() => (Math.PI * 2 - G5_SLOW * 4) / 4)();
 const G5_POSES: { s: number; spin: number }[] = /* @__PURE__ */ (() => {
   const poses: { s: number; spin: number }[] = [{ s: 1.0, spin: 0 }];
   let spin = 0;

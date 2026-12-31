@@ -15,6 +15,11 @@
   input, the feedback form, card data refresh, selection actions and the agent widgets. Only the card catalogue
   page and the composable composer parts stay React only.
 - `@supersolutions/super-chat-plugin/headless`: installs a plugin without React, for the packages above.
+- `@supersolutions/super-chat-react-native` catches up with the Web views: styled Markdown and code blocks, message
+  actions (copy, retry, rating and feedback form, edit, branches, "Add to chat", "Ask in side chat"), reasoning and
+  memory notes, `/` and `@` suggestions, model, tool and temporary chat controls, thread list, memory panel, side
+  chat, card panel, context inspector, surfaces, toasts, agent widgets, sorting, sharing and editing on cards,
+  `ref:` links and card data refresh. The package README lists where the phone differs.
 
 ### Changed
 

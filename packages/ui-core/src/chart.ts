@@ -19,7 +19,9 @@ type Scale = (v: number) => number;
 const DAY = 86_400_000;
 // Whole-day steps only, so every tick lands on a UTC midnight and reads as a
 // date instead of an arbitrary instant like 2026-07-15T09:46.
-const TIME_STEPS = [DAY, 2 * DAY, 7 * DAY, 14 * DAY, 30 * DAY, 90 * DAY, 182 * DAY, 365 * DAY];
+// In a function marked pure, as are the other computed constants here and in orb.ts: the package ships as one file, and
+// a bundler keeps a computed statement in every app that imports anything from it.
+const TIME_STEPS = /* @__PURE__ */ (() => [DAY, 2 * DAY, 7 * DAY, 14 * DAY, 30 * DAY, 90 * DAY, 182 * DAY, 365 * DAY])();
 
 function niceTicks(min: number, max: number, count = 5): number[] {
   if (!Number.isFinite(min) || !Number.isFinite(max)) return [];

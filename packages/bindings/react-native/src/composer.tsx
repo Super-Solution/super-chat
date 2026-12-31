@@ -1,6 +1,7 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { KeyboardAvoidingView, Pressable, Text, TextInput, View } from "react-native";
-import { useAgentClient, useAgentState, useAttachments } from "@supersolutions/super-chat-react";
+import { useAgentClient, useAgentState, useAttachments, useTemporaryChat } from "@supersolutions/super-chat-react";
+import { applyPick, enLabels, findTrigger, rankItems, suggestItems, type Labels } from "@supersolutions/super-chat-ui-core";
 import { useChatLayout, useChatTheme, type ChatTheme } from "./theme.js";
 
 export type ComposerLabels = {
@@ -35,10 +36,29 @@ export type ComposerProps = {
   onAddAttachment?: () => void;
   keyboardVerticalOffset?: number;
   accessory?: ReactNode;
+  /** The menu `/` (skills) and `@` (tools) open. On unless `false`. */
+  suggest?: boolean;
+  /** Models to choose from. */
+  models?: readonly (string | { id: string; label: string })[];
+  model?: string;
+  onModelChange?: (model: string) => void;
+  /** Switches for tools or modes of your own. */
+  toolToggles?: readonly { id: string; label: string; on: boolean; onChange: (on: boolean) => void }[];
+  /** Draw the temporary-chat switch. */
+  temporaryChat?: boolean;
+  /** The strings of the temporary-chat switch and the menu. */
+  strings?: Labels;
 };
 
+function Chip({ label, on, colors, onPress, role = "button" }: { label: string; on: boolean; colors: ChatTheme; onPress: () => void; role?: "button" | "switch" | "radio" }) {
+  return <Pressable accessibilityRole={role} accessibilityState={{ checked: on, selected: on }} onPress={onPress} hitSlop={6}
+    style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.accent : colors.border }}>
+    <Text style={{ color: on ? colors.accent : colors.muted, fontSize: 13 }}>{label}</Text>
+  </Pressable>;
+}
+
 /** A multiline native input. The keyboard's return key stays a newline; only the explicit action sends. */
-export function Composer({ theme, value, onChangeText, labels, onAddAttachment, accessory, keyboardVerticalOffset }: ComposerProps) {
+export function Composer({ theme, value, onChangeText, labels, onAddAttachment, accessory, keyboardVerticalOffset, suggest = true, models, model, onModelChange, toolToggles, temporaryChat, strings = enLabels }: ComposerProps) {
   const client = useAgentClient();
   const threadId = useAgentState(state => state.id);
   const running = useAgentState(state => state.status === "running" || state.status === "awaiting-user");
@@ -54,6 +74,23 @@ export function Composer({ theme, value, onChangeText, labels, onAddAttachment, 
   const matches = (attempt: Attempt | null) => attempt?.owner === client && attempt.threadId === threadId;
   const busy = matches(sending);
   const disabled = running ? stopping : busy || (!value.trim() && !attachments.length);
+
+  const temporary = useTemporaryChat();
+  const [caret, setCaret] = useState(value.length);
+  const config = client.getConfig();
+  // Read while a menu could be open, not on every streamed token.
+  const items = useMemo(() => suggestItems(config.contextBuilder.skillRegistry?.list() ?? [], config.tools?.list() ?? []), [config, threadId]);
+  const at = Math.min(caret, value.length);
+  const trigger = suggest ? findTrigger(value, at, ["/", "@"]) : null;
+  const offered = trigger ? rankItems(items[trigger.trigger as "/" | "@"], trigger.query) : [];
+  const chips = [
+    ...(models ?? []).map((entry) => {
+      const { id, label } = typeof entry === "string" ? { id: entry, label: entry } : entry;
+      return <Chip key={`model:${id}`} role="radio" colors={colors} label={label} on={(model ?? (typeof models![0] === "string" ? models![0] : models![0]!.id)) === id} onPress={() => onModelChange?.(id)} />;
+    }),
+    ...(toolToggles ?? []).map((toggle) => <Chip key={toggle.id} role="switch" colors={colors} label={toggle.label} on={toggle.on} onPress={() => toggle.onChange(!toggle.on)} />),
+    ...(temporaryChat ? [<Chip key="temporary" role="switch" colors={colors} label={strings.temporaryChat} on={temporary.temporary} onPress={() => temporary.setTemporary(!temporary.temporary)} />] : []),
+  ];
 
   function changeDraft(text: string) {
     setFailure(null);
@@ -99,6 +136,18 @@ export function Composer({ theme, value, onChangeText, labels, onAddAttachment, 
   >
     <View style={{ paddingHorizontal: layout.gutter, gap: 8, paddingVertical: 8, backgroundColor: colors.surface }}>
       {accessory}
+      {offered.length ? <View accessibilityRole="menu" style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10 }}>
+        {offered.map((item) => <Pressable key={item.id} accessibilityRole="menuitem" style={{ minHeight: layout.touchTarget, justifyContent: "center", paddingHorizontal: 12 }}
+          onPress={() => {
+            const picked = applyPick(value, trigger!, at, item.id);
+            changeDraft(picked.text);
+            setCaret(picked.caret);
+          }}>
+          <Text numberOfLines={1} style={{ color: colors.text }}>{trigger!.trigger}{item.label}</Text>
+          {item.hint ? <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 12 }}>{item.hint}</Text> : null}
+        </Pressable>)}
+      </View> : null}
+      {chips.length ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{chips}</View> : null}
       {matches(failure) ? <Text accessibilityRole="alert" style={{ color: colors.danger }}>
         {words.sendFailed}
       </Text> : null}
@@ -122,7 +171,12 @@ export function Composer({ theme, value, onChangeText, labels, onAddAttachment, 
         </Pressable> : null}
         <TextInput
           value={value}
-          onChangeText={changeDraft}
+          onChangeText={(text) => {
+            // The selection event can come after the text: assume the caret moved with what was typed.
+            setCaret((before) => Math.max(0, before + text.length - value.length));
+            changeDraft(text);
+          }}
+          onSelectionChange={(event) => setCaret(event.nativeEvent.selection.end)}
           multiline
           submitBehavior="newline"
           accessibilityLabel={words.input}

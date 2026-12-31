@@ -33,13 +33,14 @@
     "react-native": ">=0.80 <1"
   },
   "dependencies": {
+    "@supersolutions/super-chat-client": "workspace:*",
     "@supersolutions/super-chat-core": "workspace:*",
     "@supersolutions/super-chat-react": "workspace:*",
     "@supersolutions/super-chat-ui": "workspace:*",
+    "@supersolutions/super-chat-ui-core": "workspace:*",
     "@supersolutions/super-protocol": "0.6.0"
   },
   "devDependencies": {
-    "@supersolutions/super-chat-client": "workspace:*",
     "@types/react": "^19.0.2",
     "react": "19.3.0",
     "react-native": "0.88.1",

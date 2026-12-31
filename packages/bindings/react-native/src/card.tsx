@@ -1,13 +1,18 @@
 import { Component, createContext, useContext, useMemo, type ReactNode } from "react";
 import { ScrollView, Text, View, useColorScheme } from "react-native";
-import { BUILTIN_CARDS, type BuiltinCard, type Card, type CardAction, type CardKindDefinition, type CardRegistry } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, type BuiltinCard, type Card, type CardAction, type CardKindDefinition } from "@supersolutions/super-chat-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { DARK_THEME, LIGHT_THEME, useChatTheme, type ChatTheme } from "./theme.js";
 import { Interactive } from "./interactive.js";
+import { Markdown } from "./markdown.js";
+import { SurfaceCard } from "./surface.js";
 import { Chart } from "./chart.js";
 import { Media, type RenderCardMedia } from "./media.js";
 import { Funnel, Gauge } from "./metric.js";
 import { nativeCardLabels, type NativeCardLabels } from "./native-card-labels.js";
+import { CardActions, CardHandlersContext, CitationItems, DiffView, EmailDraft, Folded, StatItems, TableView, type CardHandlers, type CardWords } from "./card-tools.js";
+import { nativeLabels } from "./labels.js";
+import { CardSourceBar, useCardSource } from "./source.js";
 import { createNativeCardProps, resolveCardRules, type NativeCardPresentation, type NativeCardProps, type NativeCardRenderer, type NativeCardResponse } from "./native-card-contract.js";
 
 type Respond = (action: Omit<CardAction, "at">) => void;
@@ -22,12 +27,14 @@ const Registry = createContext<ReadonlyMap<string, NativeCardRenderer>>(new Map(
 const MediaRenderer = createContext<RenderCardMedia | undefined>(undefined);
 const Cards = createContext<CardRegistry | null>(null);
 const validators = new Map(BUILTIN_CARDS.map(definition => [definition.kind, definition]));
+// Made on first use: a statement that runs at load cannot be dropped by a bundler.
+let builtins: CardRegistry | undefined;
 const supported = new Set([
   "markdown", "callout", "table", "code", "stats", "keyvalue", "timeline", "progress", "checklist", "citations",
   "document", "email", "comparison", "funnel", "gauge", "tree", "diff", "chart", "media",
 ]);
 
-export function CardRegistryProvider({ renderers, renderMedia, cards, children }: {
+export function CardRegistryProvider({ renderers, renderMedia, cards, onCopy, onSendEmail, children }: CardHandlers & {
   renderers: readonly NativeCardRenderer[];
   /** Draw media from a trusted app source. Return null to use the built-in preview. */
   renderMedia?: RenderCardMedia;
@@ -46,8 +53,9 @@ export function CardRegistryProvider({ renderers, renderMedia, cards, children }
     }
     return map;
   }, [renderers]);
+  const handlers = useMemo(() => ({ ...(onCopy ? { onCopy } : {}), ...(onSendEmail ? { onSendEmail } : {}) }), [onCopy, onSendEmail]);
   const tree = <Registry.Provider value={registry}><MediaRenderer.Provider value={renderMedia}>
-    {children}
+    <CardHandlersContext.Provider value={handlers}>{children}</CardHandlersContext.Provider>
   </MediaRenderer.Provider></Registry.Provider>;
   return cards ? <Cards.Provider value={cards}>{tree}</Cards.Provider> : tree;
 }
@@ -98,14 +106,18 @@ export function CardHost({ card, cards, theme, mode, locale, placement, partial 
   const provided = useContext(Cards);
   const client = useOptionalAgentClient();
   const custom = registry.get(kind);
-  const definition = resolveCardRules(kind, validators, cards ?? provided ?? client?.getConfig().cards, custom);
+  const known = cards ?? provided ?? client?.getConfig().cards;
+  const definition = resolveCardRules(kind, validators, known, custom);
+  const binding = useCardSource(card, known ?? (builtins ??= new CardRegistry(BUILTIN_CARDS)), !partial && !card.expired);
+  const shown = binding ? { ...card, spec: binding.spec } : card;
   const Renderer = custom?.Component;
   const labels = nativeCardLabels(locale);
   const notice = (code: DisplayCode) => <CardNotice card={card} theme={colors} code={code} label={notices?.[code] ?? labels[noticeKeys[code]]} />;
   return <View style={{ borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 12 }}>
     <CardBoundary key={`${card.id}:${partial}`} fallback={notice("card.failed")}>
-      <CardContent card={card} theme={colors} mode={resolvedMode} locale={locale} placement={placement} partial={partial}
+      <CardContent card={shown} theme={colors} mode={resolvedMode} locale={locale} placement={placement} partial={partial}
         onRespond={onRespond} registerRef={registerRef} definition={definition} Renderer={Renderer} notice={notice} labels={labels} />
+      {binding ? <CardSourceBar binding={binding} theme={colors} words={nativeLabels(locale)} /> : null}
     </CardBoundary>
   </View>;
 }
@@ -124,6 +136,8 @@ function CardContent({ definition, Renderer, notice, card, theme, mode, locale, 
   const kind = card.spec?.kind;
   if (card.expired) return notice("card.expired");
   if (!kind) return notice("card.invalid");
+  // A surface is checked part by part against its catalogue, not as one card.
+  if (kind === "surface" && !Renderer) return <SurfaceCard card={card} theme={theme} partial={partial} locale={locale} />;
   if (!definition) return notice("card.unsupported");
   if (!definition.validate(card.spec).ok) return notice("card.invalid");
   const props = createNativeCardProps({ card, theme, mode, locale, placement, partial, interactive: definition.interactive, onRespond, registerRef });
@@ -132,13 +146,9 @@ function CardContent({ definition, Renderer, notice, card, theme, mode, locale, 
   if (spec.kind === "choice" || spec.kind === "form" || spec.kind === "confirm" || spec.kind === "editreview") {
     return <Interactive card={card} theme={theme} partial={partial} respond={props.context.respond} spec={spec} />;
   }
-  return supported.has(kind) ? <Builtin spec={spec} theme={theme} labels={labels} /> : notice("card.unsupported");
-}
-
-function cell(value: unknown): string {
-  if (value == null) return "—";
-  if (typeof value === "string") return value;
-  return JSON.stringify(value) ?? String(value);
+  return supported.has(kind)
+    ? <Builtin spec={spec} theme={theme} labels={labels} words={{ ...nativeLabels(locale), share: labels.share, shareFailed: labels.shareFailed, sendFailed: labels.sendFailed }} cardId={card.id} partial={partial} locale={locale} />
+    : notice("card.unsupported");
 }
 
 function Tree({ nodes, theme, depth = 0 }: { nodes: Extract<BuiltinCard, { kind: "tree" }>["nodes"]; theme: ChatTheme; depth?: number }) {
@@ -151,39 +161,40 @@ function Tree({ nodes, theme, depth = 0 }: { nodes: Extract<BuiltinCard, { kind:
   </View>;
 }
 
-function Builtin({ spec, theme, labels }: { spec: BuiltinCard; theme: ChatTheme; labels: NativeCardLabels }) {
+function Builtin({ spec, theme, labels, words, cardId, partial, locale }: {
+  spec: BuiltinCard;
+  theme: ChatTheme;
+  labels: NativeCardLabels;
+  words: CardWords;
+  cardId: string;
+  partial: boolean;
+  locale?: string;
+}) {
   const renderMedia = useContext(MediaRenderer);
   const ink = { color: theme.text };
   let content: ReactNode;
   switch (spec.kind) {
     case "markdown":
     case "callout":
-      content = <Text selectable style={ink}>{spec.body}</Text>;
+      content = <>
+        <Markdown text={spec.body} theme={theme} />
+        {spec.kind === "markdown" && !partial ? <CardActions theme={theme} words={words} title={spec.title} text={() => spec.body} /> : null}
+      </>;
       break;
     case "code":
-      content = <ScrollView horizontal><Text selectable style={ink}>{spec.code}</Text></ScrollView>;
+      content = <>
+        <Folded text={spec.code} theme={theme} words={words}>{(shown) => <ScrollView horizontal>
+          <Text selectable style={{ ...ink, fontFamily: "monospace" }}>{shown}</Text>
+        </ScrollView>}</Folded>
+        {partial ? null : <CardActions theme={theme} words={words} title={spec.title} text={() => spec.code} />}
+      </>;
       break;
     case "table":
-      content = <>
-        {spec.caption && <Text style={{ color: theme.muted }}>{spec.caption}</Text>}
-        <ScrollView horizontal>
-          <View>
-            <View style={{ flexDirection: "row" }}>
-              {spec.columns.map(column => <Text key={column.key} style={{ ...ink, width: 132, padding: 6, fontWeight: "700" }}>{column.label}</Text>)}
-            </View>
-            {spec.rows.map((row, index) => <View key={index} style={{ flexDirection: "row", borderTopWidth: 1, borderColor: theme.border }}>
-              {spec.columns.map(column => <Text selectable key={column.key} style={{ ...ink, width: 132, padding: 6 }}>{cell(row[column.key])}</Text>)}
-            </View>)}
-          </View>
-        </ScrollView>
-      </>;
+      content = <TableView spec={spec} theme={theme} words={words} partial={partial} />;
       break;
     case "stats":
     case "keyvalue":
-      content = spec.items.map((item, index) => <Text selectable key={index} style={ink}>
-        {item.label} · {cell(item.value)}{"delta" in item && item.delta != null ? ` (${item.delta})` : ""}
-        {"hint" in item && item.hint ? `\n${item.hint}` : ""}
-      </Text>);
+      content = <StatItems spec={spec} theme={theme} />;
       break;
     case "timeline":
       content = spec.events.map((event, index) => <Text selectable key={index} style={ink}>
@@ -201,25 +212,19 @@ function Builtin({ spec, theme, labels }: { spec: BuiltinCard; theme: ChatTheme;
       </Text>);
       break;
     case "citations":
-      content = spec.items.map((item, index) => <Text selectable key={index} style={ink}>
-        {[item.title, item.source, item.date, item.locator].filter(value => value != null && value !== "").join(" · ")}
-        {item.snippet ? `\n${item.snippet}` : ""}{item.url ? `\n${item.url}` : ""}
-      </Text>);
+      content = <CitationItems spec={spec} cardId={cardId} theme={theme} locale={locale} />;
       break;
     case "document":
-      content = <Text selectable style={ink}>{spec.markdown}</Text>;
-      break;
-    case "email":
       content = <>
-        <Text selectable style={ink}>{spec.subject}</Text>
-        <Text selectable style={ink}>To: {spec.to.join(", ")}</Text>
-        {spec.cc?.length ? <Text selectable style={ink}>Cc: {spec.cc.join(", ")}</Text> : null}
-        {spec.bcc?.length ? <Text selectable style={ink}>Bcc: {spec.bcc.join(", ")}</Text> : null}
-        <Text selectable style={ink}>{spec.body}</Text>
+        <Folded text={spec.markdown} theme={theme} words={words}>{(shown) => <Markdown text={shown} theme={theme} />}</Folded>
+        {partial ? null : <CardActions theme={theme} words={words} title={spec.title} text={() => spec.markdown} />}
       </>;
       break;
+    case "email":
+      content = <EmailDraft spec={spec} theme={theme} words={words} partial={partial} />;
+      break;
     case "comparison":
-      content = <Builtin theme={theme} labels={labels} spec={{
+      content = <Builtin theme={theme} labels={labels} words={words} cardId={cardId} partial={partial} locale={locale} spec={{
         kind: "table",
         columns: [{ key: "criterion", label: "Criterion" }, ...spec.options.map(option => ({ key: option.id, label: option.label }))],
         rows: spec.criteria.map(criterion => ({ ...criterion.values, criterion: criterion.label })),
@@ -241,12 +246,7 @@ function Builtin({ spec, theme, labels }: { spec: BuiltinCard; theme: ChatTheme;
       content = <Tree nodes={spec.nodes} theme={theme} />;
       break;
     case "diff":
-      content = <>
-        <Text accessibilityRole="header" style={{ color: theme.danger }}>Before</Text>
-        <ScrollView horizontal><Text selectable style={ink}>{spec.before}</Text></ScrollView>
-        <Text accessibilityRole="header" style={ink}>After</Text>
-        <ScrollView horizontal><Text selectable style={ink}>{spec.after}</Text></ScrollView>
-      </>;
+      content = <DiffView spec={spec} theme={theme} words={words} />;
       break;
   }
   return <View style={{ gap: 6 }}>

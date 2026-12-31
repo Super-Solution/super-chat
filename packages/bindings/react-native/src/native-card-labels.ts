@@ -23,6 +23,9 @@ const english = {
   failedMedia: "Media could not be loaded.",
   funnelConversion: (value: string) => value + " of previous stage",
   gauge: "Gauge",
+  share: "Share",
+  shareFailed: "Couldn’t share",
+  sendFailed: "That didn’t go through.",
 };
 
 export type NativeCardLabels = typeof english;
@@ -52,6 +55,9 @@ const traditionalChinese: NativeCardLabels = {
   failedMedia: "無法載入媒體。",
   funnelConversion: value => "為上一階段的 " + value,
   gauge: "量表",
+  share: "分享",
+  shareFailed: "分享失敗",
+  sendFailed: "沒有成功。",
 };
 
 export function nativeCardLabels(locale?: string): NativeCardLabels {

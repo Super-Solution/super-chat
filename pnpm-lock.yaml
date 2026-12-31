@@ -181,6 +181,9 @@ importers:
 
   packages/bindings/react-native:
     dependencies:
+      '@supersolutions/super-chat-client':
+        specifier: workspace:*
+        version: link:../../client
       '@supersolutions/super-chat-core':
         specifier: workspace:*
         version: link:../../core
@@ -190,13 +193,13 @@ importers:
       '@supersolutions/super-chat-ui':
         specifier: workspace:*
         version: link:../react-ui
+      '@supersolutions/super-chat-ui-core':
+        specifier: workspace:*
+        version: link:../../ui-core
       '@supersolutions/super-protocol':
         specifier: 0.6.0
         version: 0.6.0
     devDependencies:
-      '@supersolutions/super-chat-client':
-        specifier: workspace:*
-        version: link:../../client
       '@types/react':
         specifier: ^19.0.2
         version: 19.2.18
