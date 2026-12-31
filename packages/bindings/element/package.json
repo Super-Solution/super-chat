@@ -1,6 +1,6 @@
 {
   "name": "@supersolutions/super-chat-element",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "engines": { "node": ">=20" },
   "description": "The <super-chat> web component: the Super Chat thread and composer with no UI framework, for plain HTML, Angular or any framework.",
   "license": "Apache-2.0",
