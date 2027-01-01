@@ -258,6 +258,9 @@ importers:
       '@supersolutions/super-chat-core':
         specifier: workspace:*
         version: link:../../core
+      '@supersolutions/super-chat-ui-core':
+        specifier: workspace:*
+        version: link:../../ui-core
       '@supersolutions/super-chat-web':
         specifier: workspace:*
         version: link:../web
@@ -302,6 +305,9 @@ importers:
       '@supersolutions/super-chat-core':
         specifier: workspace:*
         version: link:../../core
+      '@supersolutions/super-chat-ui-core':
+        specifier: workspace:*
+        version: link:../../ui-core
       '@supersolutions/super-chat-web':
         specifier: workspace:*
         version: link:../web
