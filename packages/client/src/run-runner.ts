@@ -160,6 +160,11 @@ export function createRunRunner(options: RunRunnerOptions = {}): TurnRunner {
           threadId: turn.threadId,
           kind: turn.kind,
           message: messages.at(-1),
+          // The server keeps its own history: redoing or editing names which of the person's messages this one
+          // replaces. A reminder or a summary in their place is not one of theirs.
+          ...(turn.kind === "regenerate" || turn.kind === "edit"
+            ? { userTurn: messages.filter((m) => m.role === "user" && m.metadata?.superchat === undefined).length - 1 }
+            : {}),
           ...(config.forceSkillIds?.length ? { forceSkillIds: config.forceSkillIds } : {}),
           ...(turn.temporary ? { temporary: true } : {}),
         });

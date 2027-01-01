@@ -57,6 +57,9 @@ The runner is called with:
 | `turn.kind` | What started the turn: `send`, `regenerate`, `edit`, `surface-event` or `resume`. |
 | `turn.stopRequested` | Whether the person asked for the stop. See [Stop is not leave](#stop-is-not-leave). |
 
+`createRunRunner` also sends `userTurn` with `regenerate` and `edit`: which of the person's messages is replaced,
+counted from 0. Super Harness's run routes redo the conversation from there.
+
 A throw becomes the turn's error. If your server cannot do something the client offers, such as
 `regenerate` on a history it does not fork, throw from that kind and hide the control.
 

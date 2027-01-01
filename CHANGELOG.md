@@ -16,6 +16,8 @@ The exported names are the same. Versions already published keep working.
 
 ### Added
 
+- Retry and Edit work for an agent on a server: `createRunRunner` sends `userTurn`, which of the person's messages
+  is replaced.
 - An agent on a server can use tools on the person's screen: `createRunRunner({ clientTools })`, and
   `pluginCardKinds` / `pluginClientTools` / `runPluginTools` for a plugin, both ends from one.
 
