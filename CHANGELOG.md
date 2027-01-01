@@ -14,6 +14,11 @@ here, and there is no adapter layer: change the name in your imports and `packag
 
 The exported names are the same. Versions already published keep working.
 
+### Added
+
+- An agent on a server can use tools on the person's screen: `createRunRunner({ clientTools })`, and
+  `pluginClientTools` / `runPluginTools` for a plugin's tools, both ends from one plugin.
+
 ## 0.12.0
 
 ### Added

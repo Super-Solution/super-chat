@@ -68,6 +68,14 @@ function refusalOf(tool: DeclaredPluginTool, declared: ReadonlySet<string>): Ref
   return null;
 }
 
+/** The tools of a plugin that may be given to an agent, with the authority each declares. */
+export function installableTools(plugin: ChatPlugin): { tool: DeclaredPluginTool; authority: PluginToolAuthority }[] {
+  const declared = new Set((plugin.manifest?.capabilities ?? []).flatMap((c) => (c.surface === "tool" && c.toolName ? [c.toolName] : [])));
+  return ((plugin.tools ?? []) as DeclaredPluginTool[]).flatMap((tool) =>
+    typeof tool === "object" && tool !== null && !refusalOf(tool, declared) ? [{ tool, authority: pluginToolAuthority(tool)! }] : [],
+  );
+}
+
 function toToolDefinition(tool: DeclaredPluginTool, authority: PluginToolAuthority): ToolDefinition {
   const confirm = tool.confirm === true;
   const side: ToolSide = confirm ? "confirm" : authority === "read" ? "read" : "write";

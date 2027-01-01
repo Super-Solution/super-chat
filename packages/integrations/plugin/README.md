@@ -44,6 +44,12 @@ A tool is also refused if the manifest does not declare it, or if its name or in
 `confirm: true` shows a confirm card before each run. If the user declines, or the host has no way to ask, the tool
 does not run. Hosts need `onUserDecision` wired for these tools; `AgentClient` does this.
 
+## The agent on a server
+
+A plugin's tools act on what the person has open. `pluginClientTools(plugin)` declares them to a Super Harness agent
+(`customTools` with `client: true`) and `runPluginTools(plugin)` runs them in the browser, as `clientTools` of
+`createRunRunner`. See [Tools on the person's screen](../../../docs/guide/server-run.md#tools-on-the-persons-screen).
+
 ## Theme
 
 `PluginCard` passes the page's colours and fonts to each card as `hostTheme`, and updates the card when the page

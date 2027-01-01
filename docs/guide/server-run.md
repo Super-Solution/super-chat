@@ -199,6 +199,26 @@ const client = new AgentClient(serverRunConfig({ runner: createRunRunner(), card
 it saw. `resume()` picks a live turn up after a reload, a waiting card included. Stop cancels the run; opening another
 thread does not.
 
+### Tools on the person's screen
+
+An agent's declared tool with `client: true` acts on what the person has open, so the server waits and the app runs
+it. Give the runner what runs them; a call it answers shows no card. With a plugin, both ends come from the plugin:
+
+```ts
+// server: the agent declares the plugin's tools
+import { pluginClientTools } from "@supersolutions/super-chat-plugin/headless";
+const agent = { id: "analyst", model, instructions, tools: [], customTools: pluginClientTools(chartPlugin) };
+
+// browser: the screen runs them
+import { runPluginTools } from "@supersolutions/super-chat-plugin/headless";
+createRunRunner({ url: "/api/agents/analyst/runs", clientTools: runPluginTools(chartPlugin) });
+```
+
+A tool the plugin marks `confirm` asks on an approval card first. Your own `clientTools` is a function of
+`{ callId, name, input, approved, resumed, signal }` that returns the result, or `undefined` for a call that is not
+its own. `resumed` is a turn picked up after a reload, where the call may have run already: `runPluginTools` then
+runs only tools that read, and any other waits until the person stops the turn.
+
 What holds:
 
 - **The log has no gaps.** Events are numbered 1, 2, 3, … per run, written with the checkpoint that goes with them, and

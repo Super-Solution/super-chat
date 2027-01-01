@@ -12,6 +12,7 @@
   "dependencies": {
     "@gsap/react": "^2.1.2",
     "@supersolutions/super-chat-client": "workspace:*",
+    "@supersolutions/super-chat-plugin": "workspace:*",
     "@supersolutions/super-harness-core": "0.1.0",
     "@supersolutions/super-harness-server": "0.1.0",
     "@supersolutions/super-chat-ui-core": "workspace:*",
