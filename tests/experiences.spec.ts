@@ -88,7 +88,9 @@ test("SupWallet: the run waits on the card, and a confirm settles the same card"
   await expect(panel).toContainText("getPositions · simulateAgentAction · visualize · executeAgentAction");
   await expect(panel).toContainText("supwallet-action");
 
-  // Reloaded, the conversation comes back with the receipt.
+  // Reloaded, the conversation comes back with the receipt. The card settles before the turn does, and the turn is
+  // saved when it ends: wait for that.
+  await expect(page.getByLabel("SupWallet agent chat").getByText("Ready", { exact: true })).toBeVisible({ timeout: 30_000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByText("Transaction confirmed")).toBeVisible({ timeout: 30_000 });
   await noSidewaysScroll(page);
