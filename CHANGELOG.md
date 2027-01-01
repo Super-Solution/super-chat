@@ -16,6 +16,9 @@ The exported names are the same. Versions already published keep working.
 
 ### Added
 
+- `super-chat-router` re-exports the Super Router provider, which now lives in
+  `@supersolutions/super-harness-core/super-router`. The names and behaviour are the same; a 429 or 503 is now sent
+  again under the same idempotency key.
 - Retry and Edit work for an agent on a server: `createRunRunner` sends `userTurn`, which of the person's messages
   is replaced.
 - An agent on a server can use tools on the person's screen: `createRunRunner({ clientTools })`, and
