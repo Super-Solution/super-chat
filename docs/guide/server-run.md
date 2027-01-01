@@ -205,9 +205,9 @@ An agent's declared tool with `client: true` acts on what the person has open, s
 it. Give the runner what runs them; a call it answers shows no card. With a plugin, both ends come from the plugin:
 
 ```ts
-// server: the agent declares the plugin's tools
-import { pluginClientTools } from "@supersolutions/super-chat-plugin/headless";
-const agent = { id: "analyst", model, instructions, tools: [], customTools: pluginClientTools(chartPlugin) };
+// server: the agent shows the plugin's cards and declares its tools
+import { pluginCardKinds, pluginClientTools } from "@supersolutions/super-chat-plugin/headless";
+const agent = { id: "analyst", model, instructions, tools: ["cards"], cardKinds: pluginCardKinds(chartPlugin), customTools: pluginClientTools(chartPlugin) };
 
 // browser: the screen runs them
 import { runPluginTools } from "@supersolutions/super-chat-plugin/headless";

@@ -46,7 +46,8 @@ does not run. Hosts need `onUserDecision` wired for these tools; `AgentClient` d
 
 ## The agent on a server
 
-A plugin's tools act on what the person has open. `pluginClientTools(plugin)` declares them to a Super Harness agent
+A Super Harness agent shows a plugin's cards with `pluginCardKinds(plugin)` (`cardKinds`, with the `cards` tool
+group). The plugin's tools act on what the person has open: `pluginClientTools(plugin)` declares them
 (`customTools` with `client: true`) and `runPluginTools(plugin)` runs them in the browser, as `clientTools` of
 `createRunRunner`. See [Tools on the person's screen](../../../docs/guide/server-run.md#tools-on-the-persons-screen).
 

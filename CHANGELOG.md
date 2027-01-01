@@ -17,7 +17,7 @@ The exported names are the same. Versions already published keep working.
 ### Added
 
 - An agent on a server can use tools on the person's screen: `createRunRunner({ clientTools })`, and
-  `pluginClientTools` / `runPluginTools` for a plugin's tools, both ends from one plugin.
+  `pluginCardKinds` / `pluginClientTools` / `runPluginTools` for a plugin, both ends from one.
 
 ## 0.12.0
 

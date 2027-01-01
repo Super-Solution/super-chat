@@ -1,8 +1,8 @@
-// A plugin's tools for an agent that runs on a server. The tools act on what the
-// person has open (a chart, a document), so the server only declares them and the
-// screen runs them: one plugin, both ends.
+// A plugin for an agent that runs on a server. The server shows the plugin's cards
+// and declares its tools; the tools act on what the person has open (a chart, a
+// document), so the screen runs them: one plugin, both ends.
 
-import { checkSchema, type ClientToolRunner, type CustomTool } from "@supersolutions/super-harness-core";
+import { checkSchema, type AgentCardKind, type ClientToolRunner, type CustomTool, type JSONSchema } from "@supersolutions/super-harness-core";
 import type { ChatPlugin, PluginTool } from "@supersolutions/super-protocol";
 import { installableTools } from "./install.js";
 
@@ -18,6 +18,16 @@ export function pluginClientTools(plugin: ChatPlugin): CustomTool[] {
     client: true,
     permission: tool.confirm === true ? "ask" : "allow",
     effect: authority === "read" ? "none" : authority === "act" ? "irreversible" : "reversible",
+  }));
+}
+
+/** The plugin's card kinds as an agent's `cardKinds`, with its `cards` tool group. The screen draws and checks them. */
+export function pluginCardKinds(plugin: ChatPlugin): AgentCardKind[] {
+  return (plugin.cardKinds ?? []).map((card) => ({
+    kind: card.kind,
+    summary: card.summary,
+    schema: card.schema as JSONSchema,
+    ...(card.interactive ? { interactive: true } : {}),
   }));
 }
 

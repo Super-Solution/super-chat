@@ -1,5 +1,5 @@
 export { installChatPlugin, PluginInstallError, type InstallChatPluginOptions, type PluginInstallReport, type RefusedPluginTool } from "./install.js";
-export { pluginClientTools, runPluginTools } from "./client-tools.js";
+export { pluginCardKinds, pluginClientTools, runPluginTools } from "./client-tools.js";
 export { MountController } from "./controller.js";
 export {
   PluginCard,

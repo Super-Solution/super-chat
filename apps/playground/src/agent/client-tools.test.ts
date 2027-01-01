@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { AgentClient, createRunRunner, serverRunConfig } from "@supersolutions/super-chat-client";
-import { pluginClientTools, runPluginTools } from "@supersolutions/super-chat-plugin/headless";
+import { pluginCardKinds, pluginClientTools, runPluginTools } from "@supersolutions/super-chat-plugin/headless";
 import { createMemoryThreadStore, type Provider, type StreamEvent } from "@supersolutions/super-harness-core";
 import { createHarness, createHarnessHandler, type Harness } from "@supersolutions/super-harness-server";
 
@@ -56,8 +56,12 @@ const plugin: ChatPlugin = {
     name: "notes",
     version: "0.0.1",
     license: "Apache-2.0",
-    capabilities: ["mark", "erase"].map((name) => ({ id: `notes.${name}`, surface: "tool" as const, toolName: name })),
+    capabilities: [
+      { id: "notes.page", surface: "card" as const, cardKind: "notes.page" },
+      ...["mark", "erase"].map((name) => ({ id: `notes.${name}`, surface: "tool" as const, toolName: name })),
+    ],
   },
+  cardKinds: [{ kind: "notes.page", summary: "A page: {title}.", schema: { type: "object", properties: { title: { type: "string" } } }, validate: () => ({ ok: true }) }],
   tools: [tool("mark", "draft"), tool("erase", "act", { confirm: true })],
 };
 
@@ -73,7 +77,7 @@ async function app(turns: Turn[]) {
   const provider = script(turns, seen);
   const harness: Harness = createHarness({
     stateDir,
-    agents: [{ id: "writer", model: "script-1", instructions: "Help.", tools: [], customTools: pluginClientTools(plugin) }],
+    agents: [{ id: "writer", model: "script-1", instructions: "Help.", tools: ["cards"], cardKinds: pluginCardKinds(plugin), customTools: pluginClientTools(plugin) }],
     provider: () => provider,
   });
   cleanups.push(async () => {
@@ -113,6 +117,14 @@ describe("a plugin's tools with the agent on a server", () => {
     expect(cards).toEqual([]);
     expect(client.store.get().status).toBe("done");
     expect(model()).toContain("marked");
+  });
+
+  it("shows the plugin's own card from the server", async () => {
+    const { client } = await app([{ call: { callId: "c1", name: "visualize", input: { kind: "notes.page", spec: { title: "Fees" } } } }, { text: "Here." }]);
+
+    await client.send("show the page");
+
+    expect(client.store.get().cards.map((c) => c.spec)).toEqual([{ kind: "notes.page", title: "Fees" }]);
   });
 
   it("asks the person first for a tool marked confirm, then runs it", async () => {
