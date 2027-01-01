@@ -6,7 +6,7 @@
 // changes it shows a pointer back, because two live copies of one set of controls
 // would each look like the real one.
 
-import type { SurfaceSpec } from "@supersolutions/super-chat-core";
+import type { SurfaceSpec } from "@supersolutions/super-harness-core";
 import { useOptionalAgentClient, useSurface } from "@supersolutions/super-chat-react";
 import type { CardRendererProps } from "../renderer-registry.js";
 import { SurfaceView, useSurfaceHost } from "./SurfaceView.js";

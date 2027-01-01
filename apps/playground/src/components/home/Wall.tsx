@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { CardSpec } from "@supersolutions/super-chat-core";
+import type { CardSpec } from "@supersolutions/super-harness-core";
 import { CardRenderer, ThinkingState } from "@supersolutions/super-chat-ui";
 import styles from "./home.module.css";
 import * as S from "./specs";

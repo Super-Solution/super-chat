@@ -25,7 +25,7 @@
 //     asks), because a selection made with the keyboard should not need the mouse to finish.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ExcerptClip } from "@supersolutions/super-chat-core";
+import type { ExcerptClip } from "@supersolutions/super-harness-core";
 import { useContextClips } from "./clips.js";
 import { DEFAULT_SELECTION_AREA, readSelectedWords, type SelectedWords } from "@supersolutions/super-chat-ui-core";
 

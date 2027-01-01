@@ -11,7 +11,7 @@ import {
   type Card,
   type MeteringRecord,
   type Transport,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { AgentClient } from "./client.js";
 
 const transport: Transport = {

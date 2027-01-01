@@ -15,7 +15,7 @@
 // is drawn inline as before: a host with no panel loses nothing.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import type { Card } from "@supersolutions/super-chat-core";
+import type { Card } from "@supersolutions/super-harness-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 // Used only while rendering, so the two modules may import each other.
 import { useKeyboardViewport } from "./keyboard-viewport.js";

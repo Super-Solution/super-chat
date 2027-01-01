@@ -1,6 +1,6 @@
 // Super Chat as web components: `<super-chat>` and its companions. No UI framework inside.
 import type { AgentClient } from "@supersolutions/super-chat-client";
-import type { CardRefHost, CardRegistry } from "@supersolutions/super-chat-core";
+import type { CardRefHost, CardRegistry } from "@supersolutions/super-harness-core";
 import {
   mountCard,
   mountCardCatalog,

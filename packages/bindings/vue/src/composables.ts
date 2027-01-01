@@ -2,7 +2,7 @@
 
 import { onScopeDispose, shallowRef, type ShallowRef } from "vue";
 import type { AgentClient, ThreadState } from "@supersolutions/super-chat-client";
-import { type Card, type ContextTrace, type PartialToolCall, type RunState, type SurfaceSpec, type ActionDefinition } from "@supersolutions/super-chat-core";
+import { type Card, type ContextTrace, type PartialToolCall, type RunState, type SurfaceSpec, type ActionDefinition } from "@supersolutions/super-harness-core";
 import {
   threadState,
   streamingTextState,

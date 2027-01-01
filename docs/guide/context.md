@@ -13,7 +13,7 @@ problem. It isn't.
 ## Build one
 
 ```ts
-import { ContextBuilder } from "@supersolutions/super-chat-core";
+import { ContextBuilder } from "@supersolutions/super-harness-core";
 
 const contextBuilder = new ContextBuilder({
   identity: "You are a support agent for Acme. Today is 20 August 2026.",
@@ -117,7 +117,7 @@ Three come built in:
 import {
   createMemorySource, createLocalMemoryStore,
   createRetrievalSource, createKeywordRetriever,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 
 const memoryStore = createLocalMemoryStore("myapp:memory");
 
@@ -206,7 +206,7 @@ half: after each finished turn, off the critical path, a cheap model reads the l
 and the facts already kept and proposes facts worth keeping, as structured output.
 
 ```ts
-import { createMemoryExtractor } from "@supersolutions/super-chat-core";
+import { createMemoryExtractor } from "@supersolutions/super-harness-core";
 
 const extractor = createMemoryExtractor({ provider, model: "gpt-4.1-mini", store });   // approval: "queue" by default
 const client = new AgentClient({ ...config, onTurnComplete: extractor.afterTurn });
@@ -256,7 +256,7 @@ tool, the skill names both tools), and you put each where it belongs. The preset
 tool tier: that stays your decision, as for every other tool.
 
 ```ts
-import { createLocalMemoryStore, memoryPreset } from "@supersolutions/super-chat-core";
+import { createLocalMemoryStore, memoryPreset } from "@supersolutions/super-harness-core";
 
 const memory = memoryPreset("preferences", { store: createLocalMemoryStore("myapp:memory") });
 
@@ -308,7 +308,7 @@ store, made on first use by `create`. So each scope keeps its own cap, its own s
 change feed.
 
 ```ts
-import { createLocalMemoryStore, createMemoryMemoryStore, scopedMemoryStore } from "@supersolutions/super-chat-core";
+import { createLocalMemoryStore, createMemoryMemoryStore, scopedMemoryStore } from "@supersolutions/super-harness-core";
 
 const store = scopedMemoryStore({
   scope: (vars) => vars.userId as string | undefined,
@@ -339,7 +339,7 @@ A store you wrote that already keeps a row per user does not need this: read `va
 ### Export and import
 
 ```ts
-import { exportMemory, importMemory } from "@supersolutions/super-chat-core";
+import { exportMemory, importMemory } from "@supersolutions/super-harness-core";
 
 const snapshot = await exportMemory(store, { userId });       // { format: "superchat.memory", version: 1, exportedAt, entries }
 download(JSON.stringify(snapshot));
@@ -365,11 +365,11 @@ In production the facts live on your server, scoped to the signed-in person. The
 
 ```ts
 // Browser
-import { createRestMemoryStore } from "@supersolutions/super-chat-core";
+import { createRestMemoryStore } from "@supersolutions/super-harness-core";
 const store = createRestMemoryStore({ baseUrl: "/api/memory" });   // also takes fetch, headers, credentials
 
 // Server: app/api/memory/[[...key]]/route.ts
-import { createMemoryHandler, createSqlMemoryStore } from "@supersolutions/super-chat-server";
+import { createMemoryHandler, createSqlMemoryStore } from "@supersolutions/super-harness-server/host";
 const memory = createSqlMemoryStore({ query: (text, params) => pool.query(text, params), scope: (vars) => vars.userId as string });
 const handler = createMemoryHandler(memory, {
   scope: async (req) => {
@@ -457,7 +457,7 @@ should I cook tonight" brings up "vegetarian, allergic to peanuts":
 import {
   createOpenAICompatibleEmbedder, rankMemoryByEmbedding,
   createMemorySource, createRecallTool,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 
 // Any server that speaks OpenAI's POST /v1/embeddings: OpenAI, vLLM, Ollama, LM Studio.
 const embedder = createOpenAICompatibleEmbedder({
@@ -496,7 +496,7 @@ sentence (CJK included). Each piece has a `locator`, which travels with the hit:
 evidence layer, and the `citations` card has a `locator` field for it.
 
 ```ts
-import { chunkText, createVectorRetriever, createKeywordRetriever } from "@supersolutions/super-chat-core";
+import { chunkText, createVectorRetriever, createKeywordRetriever } from "@supersolutions/super-harness-core";
 
 createVectorRetriever({ embedder, chunk: chunkText });          // locators are "¶3", "¶3–¶5"
 
@@ -518,7 +518,7 @@ bear on what is asked now, with no one having saved anything.
 ```ts
 import {
   createPastChatIndex, createPastChatsSource, createPastChatSearchTool, fromSummarizer,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 
 const pastChats = createPastChatIndex({
   embedder,                                   // optional: without one the index is lexical
@@ -568,7 +568,7 @@ tools: [createPastChatSearchTool(pastChats)], // "searchPastChats", a read
 Writing your own is the whole extension point:
 
 ```ts
-import { estimateTokens, type ContextSource } from "@supersolutions/super-chat-core";
+import { estimateTokens, type ContextSource } from "@supersolutions/super-harness-core";
 
 const ticketSource: ContextSource = {
   id: "open-tickets",
@@ -599,7 +599,7 @@ When history exceeds its share of the budget, older turns are summarized with a
 cheap model and recent ones (`keepRecent`) are kept verbatim.
 
 ```ts
-import { ContextBuilder, createModelSummarizer } from "@supersolutions/super-chat-core";
+import { ContextBuilder, createModelSummarizer } from "@supersolutions/super-harness-core";
 
 new ContextBuilder({
   summarizer: createModelSummarizer(provider, { model: "gpt-4.1-mini" }),
@@ -665,7 +665,7 @@ measuring, so the cut comes later or not at all. A run builds its context once a
 own message list, so to stub inside a long run also wrap the provider:
 
 ```ts
-import { withToolResultStubs } from "@supersolutions/super-chat-core";
+import { withToolResultStubs } from "@supersolutions/super-harness-core";
 
 const provider = withToolResultStubs(baseProvider, { tools: ["read_document", "search"] });
 ```
@@ -686,7 +686,7 @@ and does not change. Where the model service counts Chinese higher, set the rati
 counter to the builder:
 
 ```ts
-import { ContextBuilder, createTokenCounter } from "@supersolutions/super-chat-core";
+import { ContextBuilder, createTokenCounter } from "@supersolutions/super-harness-core";
 
 const counter = createTokenCounter({ cjkCharsPerToken: 0.67, otherCharsPerToken: 3.3 });
 new ContextBuilder({ counter });

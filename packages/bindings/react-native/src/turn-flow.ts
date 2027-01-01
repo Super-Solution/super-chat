@@ -1,4 +1,4 @@
-import { layoutTurn, type Card, type CardAction, type ContentPart, type RunState, type ToolCallStatus, type ToolLoadingHint } from "@supersolutions/super-chat-core";
+import { layoutTurn, type Card, type CardAction, type ContentPart, type RunState, type ToolCallStatus, type ToolLoadingHint } from "@supersolutions/super-harness-core";
 
 type Call = Extract<ContentPart, { type: "tool-call" }>;
 export type ToolResult = Extract<ContentPart, { type: "tool-result" }>;

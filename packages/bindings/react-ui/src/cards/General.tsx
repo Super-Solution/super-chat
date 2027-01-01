@@ -18,7 +18,7 @@ import type {
   GaugeCard,
   TreeCard,
   TreeNode,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import type { CardRendererProps } from "../renderer-registry.js";
 import { formatValue, safeHref, type FormatOptions } from "@supersolutions/super-chat-ui-core";
 import { FormattedValue, useFormatOptions } from "./FormattedValue.js";

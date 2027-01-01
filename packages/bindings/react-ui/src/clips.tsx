@@ -19,7 +19,7 @@
 // selection actions and no editor loses nothing.
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import { clipPreview, type ContextClip } from "@supersolutions/super-chat-core";
+import { clipPreview, type ContextClip } from "@supersolutions/super-harness-core";
 import { useLabels } from "./labels.js";
 
 /** Clips another component owns and shows in the composer. */

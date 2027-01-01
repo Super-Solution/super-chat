@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CardRef, CardRefHost } from "@supersolutions/super-chat-core";
+import type { CardRef, CardRefHost } from "@supersolutions/super-harness-core";
 import { builtinCardRefHost, chainCardRefHosts } from "./card-ref-targets.js";
 import { citedIndex } from "./cards/General.js";
 

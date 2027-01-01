@@ -1,7 +1,7 @@
 // SupWallet's actions over MCP and HTTP: the playground routes, driven by the repo's own MCP client.
 
 import { describe, expect, it } from "vitest";
-import { McpClient, createHttpTransport, type McpElicitRequest } from "@supersolutions/super-chat-core";
+import { McpClient, createHttpTransport, type McpElicitRequest } from "@supersolutions/super-harness-core";
 import * as mcpRoute from "../../app/api/supwallet/mcp/route";
 import * as actionsRoute from "../../app/api/supwallet/actions/[[...name]]/route";
 

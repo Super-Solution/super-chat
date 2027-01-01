@@ -47,7 +47,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@supersolutions/super-chat-core": "workspace:*",
+    "@supersolutions/super-harness-core": "0.1.0",
     "@supersolutions/super-protocol": "0.6.0"
   },
   "devDependencies": {

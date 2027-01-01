@@ -31,7 +31,7 @@ import {
   type ThreadMetaPatch,
   type ToolDefinition,
   applyMetaPatch,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { startVisiblePoll, AgentClient, type AgentClientConfig, type ThreadState } from "@supersolutions/super-chat-client";
 import { newestOnly } from "./latest.js";
 

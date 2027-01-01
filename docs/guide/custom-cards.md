@@ -6,7 +6,7 @@ a built-in one.
 
 A custom card is two things kept in one file:
 
-- **the kind** (`defineCardKind`, from `@supersolutions/super-chat-core`): its name, the one-line summary the model
+- **the kind** (`defineCardKind`, from `@supersolutions/super-harness-core`): its name, the one-line summary the model
   reads when choosing, the JSON Schema it may send, and the checks that turn a bad spec into an error the model can
   fix;
 - **the view** (`defineCardView`, from `@supersolutions/super-chat-ui`): the React component that draws it, built
@@ -19,7 +19,7 @@ below, running.
 ## 1. The kind
 
 ```ts
-import { defineCardKind } from "@supersolutions/super-chat-core";
+import { defineCardKind } from "@supersolutions/super-harness-core";
 
 export type VendorQuote = { kind: "vendorQuote"; vendor: string; price: number; currency?: string; terms?: string[] };
 
@@ -51,7 +51,7 @@ export const vendorQuote = defineCardKind({
 - `interactive: true` makes the card part of the run's control flow: it is never drawn while its spec is still
   streaming, never collapsed, and the user's answer becomes the tool result. Leave it out for a read-only card.
 - `partial(spec)` (optional, read-only kinds only) draws a card while it streams in; see `CardKindDefinition` in
-  [`cards/registry.ts`](../../packages/core/src/cards/registry.ts).
+  [`cards/registry.ts`](https://github.com/Super-Solution/super-harness/blob/main/packages/core/src/cards/registry.ts).
 
 ## 2. The view
 
@@ -123,7 +123,7 @@ your component draws the card instead, and can say what was decided.
 ## 3. Register both halves
 
 ```tsx
-import { BUILTIN_CARDS, CardRegistry } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry } from "@supersolutions/super-harness-core";
 import { BUILTIN_RENDERERS, CardRendererProvider } from "@supersolutions/super-chat-ui";
 
 const cards = new CardRegistry([...BUILTIN_CARDS, vendorQuoteView.definition]);   // the client validates with it
@@ -215,7 +215,7 @@ the only fields it may replace (`table` is `["columns", "rows", "caption"]`). Ad
 kind's schema so the model is told it may send one.
 
 ```ts
-import { cardSourceSchema, defineCardKind } from "@supersolutions/super-chat-core";
+import { cardSourceSchema, defineCardKind } from "@supersolutions/super-harness-core";
 
 export const queueKind = defineCardKind({
   kind: "queue",

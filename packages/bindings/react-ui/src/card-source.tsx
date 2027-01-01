@@ -26,7 +26,7 @@ import {
   type CardRegistry,
   type CardSource,
   type CardSpec,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import {
   refreshCardSource,
   startTimedRefresh,

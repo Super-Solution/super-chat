@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { CardValueFormat } from "@supersolutions/super-chat-core";
+import type { CardValueFormat } from "@supersolutions/super-harness-core";
 import { formatDelta, formatValue, STABLE_FORMAT, type FormatOptions } from "@supersolutions/super-chat-ui-core";
 
 const subscribe = () => () => undefined;

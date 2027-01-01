@@ -14,7 +14,7 @@ import type {
   TableCard,
   TableColumn,
   TimelineCard,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import type { CardRendererProps } from "../renderer-registry.js";
 import { CodeBlock } from "../agent/CodeBlock.js";
 import { ProseHtml } from "../card-refs.js";

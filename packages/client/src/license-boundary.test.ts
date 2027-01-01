@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 // never be something it depends on: those plug in through @supersolutions/super-protocol.
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
-// Every workspace package, whatever folder group it sits in (packages/*, packages/*/*, backends/*/*).
+// Every workspace package, whatever folder group it sits in (packages/*, packages/*/*).
 function manifestPaths(dir: string, depth: number): string[] {
   const found: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -18,7 +18,7 @@ function manifestPaths(dir: string, depth: number): string[] {
   }
   return found;
 }
-const manifestFiles = [...manifestPaths(join(repoRoot, "packages"), 2), ...manifestPaths(join(repoRoot, "backends"), 2)];
+const manifestFiles = manifestPaths(join(repoRoot, "packages"), 2);
 const copyleft = /^@(supersolutions|super-solution)\/super-(editor|chart)(-|$)|^super-(editor|chart)$/;
 
 describe("license boundary", () => {

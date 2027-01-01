@@ -20,7 +20,7 @@
 // `onSend`; without it there is no button, which is the honest default.
 
 import { useState } from "react";
-import { buildEml, buildMailto, emlFilename, type EmailCard } from "@supersolutions/super-chat-core";
+import { buildEml, buildMailto, emlFilename, type EmailCard } from "@supersolutions/super-harness-core";
 import type { CardRendererProps } from "../renderer-registry.js";
 import { useLabels } from "../labels.js";
 import { Card } from "./Card.js";

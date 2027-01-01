@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Breaking: the engine and the server are Super Harness
+
+Super Chat draws the conversation; [Super Harness](https://github.com/Super-Solution/super-harness) runs the agent. The two packages below are no longer built
+here, and there is no adapter layer: change the name in your imports and `package.json`.
+
+| Before | Now |
+| --- | --- |
+| `@supersolutions/super-chat-core` (and `/openai`, `/anthropic`, `/gemini`) | `@supersolutions/super-harness-core` |
+| `@supersolutions/super-chat-server` | `@supersolutions/super-harness-server/host` |
+
+The exported names are the same. Versions already published keep working.
+
 ## 0.12.0
 
 ### Added

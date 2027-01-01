@@ -1,6 +1,6 @@
 import { memo, useContext, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState, FlatList, Pressable, Text, TextInput, View, type ListRenderItem } from "react-native";
-import type { Card, CardAction, CardRefHost, ContentPart, FeedbackDetail, Message, RunState } from "@supersolutions/super-chat-core";
+import type { Card, CardAction, CardRefHost, ContentPart, FeedbackDetail, Message, RunState } from "@supersolutions/super-harness-core";
 import { useAgentClient, useAgentState, useBranches, useCardAction } from "@supersolutions/super-chat-react";
 import { memoryNotesOf, zhTW, type Labels, type LabelsOverride, type MarkdownOptions } from "@supersolutions/super-chat-ui-core";
 import { CardHost } from "./card.js";

@@ -4,7 +4,7 @@
 // pages render and the Inspect drawer reports.
 
 import { describe, expect, it } from "vitest";
-import { createMemoryMemoryStore, type Card, type DocumentQuoteRef } from "@supersolutions/super-chat-core";
+import { createMemoryMemoryStore, type Card, type DocumentQuoteRef } from "@supersolutions/super-harness-core";
 import type { AgentClient } from "@supersolutions/super-chat-client";
 import { createCounselAgent, CONTRACT, CONTRACT_FINDINGS, LEGAL_PROMPT } from "./legal";
 import { CHECK_INS, MILO_MOMENT_CARD, createMiloAgent } from "./companion";

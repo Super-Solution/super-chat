@@ -1,6 +1,6 @@
 // Which view draws a card: the host's own for a kind, else the built-in one, else a plain fallback.
 
-import { BUILTIN_CARDS, SURFACE_CARD_KIND, type Card, type CardPlacement, type CardSpec, type ToolLoadingHint } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, SURFACE_CARD_KIND, type Card, type CardPlacement, type CardSpec, type ToolLoadingHint } from "@supersolutions/super-harness-core";
 import { h, view, type VNode } from "./dom.js";
 import { header, type CardProps, type CardRender } from "./card.js";
 import type { Env, Respond } from "./env.js";

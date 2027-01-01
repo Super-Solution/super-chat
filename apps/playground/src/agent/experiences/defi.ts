@@ -7,7 +7,7 @@
 // comes back in the answer) with the settled version. Positions, simulation
 // and settlement are synthetic: nothing here signs or sends anything.
 
-import { defineAction, defineCardKind, type Skill, type ToolDefinition } from "@supersolutions/super-chat-core";
+import { defineAction, defineCardKind, type Skill, type ToolDefinition } from "@supersolutions/super-harness-core";
 import type { DemoScript, DemoStep } from "../demo-transport";
 import { createExperienceAgent, wait, type ExperienceAgent, type ExperienceAgentOptions } from "./agent";
 

@@ -3,7 +3,7 @@
 // Centralised because a table cell and a stat tile showing the same number in
 // different formats is the fastest way to make an interface look untrustworthy.
 
-import type { CardValueFormat } from "@supersolutions/super-chat-core";
+import type { CardValueFormat } from "@supersolutions/super-harness-core";
 
 export type FormatOptions = {
   /** BCP 47 locale. Omitted means the viewer's own. */

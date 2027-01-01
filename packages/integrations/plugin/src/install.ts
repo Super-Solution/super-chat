@@ -1,4 +1,4 @@
-import { approvalCard, defineCardKind, type CardRegistry, type ToolDefinition, type ToolExecutionContext, type ToolRegistry, type ToolResult, type ToolSide } from "@supersolutions/super-chat-core";
+import { approvalCard, defineCardKind, type CardRegistry, type ToolDefinition, type ToolExecutionContext, type ToolRegistry, type ToolResult, type ToolSide } from "@supersolutions/super-harness-core";
 import { PLUGIN_TOOL_PRESETS, panelCardKinds, pluginToolAuthority as declaredAuthority, validateChatPlugin, type ChatPlugin, type Issue, type PluginTool, type PluginToolAuthority } from "@supersolutions/super-protocol";
 
 /**

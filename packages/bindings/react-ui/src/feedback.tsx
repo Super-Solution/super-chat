@@ -8,7 +8,7 @@
 // verdict: it hands a `FeedbackDetail` to the host and says what went wrong if the host refuses.
 
 import { useState, type FormEvent } from "react";
-import { FEEDBACK_NOTE_LIMIT, normalizeFeedback, type FeedbackDetail, type FeedbackReason, type Message } from "@supersolutions/super-chat-core";
+import { FEEDBACK_NOTE_LIMIT, normalizeFeedback, type FeedbackDetail, type FeedbackReason, type Message } from "@supersolutions/super-harness-core";
 import { feedbackFormLabelsEn, type FeedbackFormLabels } from "@supersolutions/super-chat-ui-core";
 
 export { feedbackFormLabelsEn, feedbackFormLabelsZhTW, type FeedbackFormLabels } from "@supersolutions/super-chat-ui-core";

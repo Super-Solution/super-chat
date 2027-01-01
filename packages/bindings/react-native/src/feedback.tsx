@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { Pressable, Switch, Text, TextInput, View } from "react-native";
-import { normalizeFeedback, type FeedbackDetail, type FeedbackReason, type Message } from "@supersolutions/super-chat-core";
+import { normalizeFeedback, type FeedbackDetail, type FeedbackReason, type Message } from "@supersolutions/super-harness-core";
 import { feedbackFormLabelsEn, feedbackFormLabelsZhTW, type FeedbackFormLabels } from "@supersolutions/super-chat-ui-core";
 import { useChatLayout, type ChatTheme } from "./theme.js";
 

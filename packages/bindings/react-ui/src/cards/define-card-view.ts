@@ -4,7 +4,7 @@
 // custom card is one definition a host registers twice from (the kind with the client's `CardRegistry`, the view with
 // `CardRendererProvider`) instead of two lists that drift apart.
 
-import { defineCardKind, type CardKindDefinition, type CardKindInput, type CardSpec } from "@supersolutions/super-chat-core";
+import { defineCardKind, type CardKindDefinition, type CardKindInput, type CardSpec } from "@supersolutions/super-harness-core";
 import type { ComponentType } from "react";
 import type { CardExpiredProps, CardRendererProps, CardView } from "../renderer-registry.js";
 

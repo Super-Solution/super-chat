@@ -44,7 +44,7 @@ import {
   type ThreadMeta,
   type ThreadMetaPatch,
   type ToolDefinition,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 
 /** A value that changes. `get` answers the same object until something in it changed. */
 export type Readable<T> = {

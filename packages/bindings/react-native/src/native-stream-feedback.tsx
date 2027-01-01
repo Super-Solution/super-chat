@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, Text, View, type ViewStyle } from "react-native";
-import type { ToolLoadingHint } from "@supersolutions/super-chat-core";
+import type { ToolLoadingHint } from "@supersolutions/super-harness-core";
 import { SUPERCHAT_MOBILE_AGENT_LOADING } from "@supersolutions/super-chat-ui/mobile-agent";
 import { resolveSuperChatMobileAgentRNSkeleton, type SuperChatMobileAgentRNSkeletonRecipe } from "@supersolutions/super-chat-ui/mobile-agent/react-native";
 import { schedulePendingPlaceholder, scheduleQuietCursor } from "./stream-feedback.js";

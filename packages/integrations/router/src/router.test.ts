@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AgentError, type Message, type NormalizedRequest, type StreamEvent } from "@supersolutions/super-chat-core";
+import { AgentError, type Message, type NormalizedRequest, type StreamEvent } from "@supersolutions/super-harness-core";
 import { GatewayError, type InferenceGateway, type InferenceRequest, type StreamEvent as RouterEvent } from "@supersolutions/super-protocol";
 import { createSuperRouterGateway, createSuperRouterProvider } from "./index.js";
 

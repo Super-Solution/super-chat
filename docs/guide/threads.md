@@ -24,7 +24,7 @@ With no props it shows the list, newest first by day, with search, the row menu 
 A derived status is computed from what the thread already says, so it can never be out of date. A stored status that no longer exists in the registry (a host removed it) still shows, under its own id, in a neutral tone, and can be cleared.
 
 ```tsx
-import type { ThreadStatus } from "@supersolutions/super-chat-core";
+import type { ThreadStatus } from "@supersolutions/super-harness-core";
 
 const statuses: ThreadStatus[] = [
   { id: "waiting", label: "Waiting for client", tone: "warning" },

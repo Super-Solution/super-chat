@@ -1,7 +1,7 @@
 // A thread's pin, name and status belong to the person, not to the next save.
 
 import { describe, expect, it } from "vitest";
-import { ContextBuilder, ToolRegistry, createMemoryThreadStore, createOpenAIProvider, threadIsUnread, threadSnapshot, type StoredThread, type Transport } from "@supersolutions/super-chat-core";
+import { ContextBuilder, ToolRegistry, createMemoryThreadStore, createOpenAIProvider, threadIsUnread, threadSnapshot, type StoredThread, type Transport } from "@supersolutions/super-harness-core";
 import { AgentClient } from "./client.js";
 
 const respond = (text: string) => ({

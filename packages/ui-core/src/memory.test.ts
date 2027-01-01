@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createMemoryMemoryStore, scopedMemoryStore, type MemoryEntry, type MemoryStore } from "@supersolutions/super-chat-core";
+import { createMemoryMemoryStore, scopedMemoryStore, type MemoryEntry, type MemoryStore } from "@supersolutions/super-harness-core";
 import { createMemoryManager, memoryNotesOf } from "./memory.js";
 
 /** Lets the manager's pending lists settle. */
@@ -244,7 +244,7 @@ describe("memoryNotesOf", () => {
 describe("createMemoryManager suggestions", () => {
   /** An extractor whose scripted model always proposes one fact, queued for approval. */
   async function queued(store: MemoryStore, vars?: Record<string, unknown>) {
-    const { createMemoryExtractor } = await import("@supersolutions/super-chat-core");
+    const { createMemoryExtractor } = await import("@supersolutions/super-harness-core");
     const provider = {
       id: "mock",
       generate: async () => ({ parts: [{ type: "text", text: JSON.stringify({ facts: [{ key: "pet", value: "Has a cat named Mochi." }] }) }], finishReason: "stop", usage: {}, modelId: "m" }),

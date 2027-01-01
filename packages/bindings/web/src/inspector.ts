@@ -1,7 +1,7 @@
 // The context inspector: what was actually sent to the model, and what was left out.
 
 import type { AgentClient } from "@supersolutions/super-chat-client";
-import type { TraceEntry } from "@supersolutions/super-chat-core";
+import type { TraceEntry } from "@supersolutions/super-harness-core";
 import { h, type Child, type VNode } from "./dom.js";
 import { mount, type MountHandle } from "./host.js";
 

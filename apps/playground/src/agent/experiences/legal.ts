@@ -6,7 +6,7 @@
 // would (read, trace, cite), and the citations card is built from the tool
 // output, so it can only cite what the tool found.
 
-import type { Skill, ToolDefinition } from "@supersolutions/super-chat-core";
+import type { Skill, ToolDefinition } from "@supersolutions/super-harness-core";
 import type { DemoScript, DemoStep } from "../demo-transport";
 import { createExperienceAgent, wait, type ExperienceAgent, type ExperienceAgentOptions } from "./agent";
 

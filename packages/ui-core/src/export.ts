@@ -9,7 +9,7 @@
 // does not have, and faking it with a data: URL would produce links that break
 // the moment they leave the browser.
 
-import type { Card, ContentPart, Message } from "@supersolutions/super-chat-core";
+import type { Card, ContentPart, Message } from "@supersolutions/super-harness-core";
 
 /** A code fence that the text inside cannot close: longer than any run of backticks in it. */
 function fence(text: string): string {

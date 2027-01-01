@@ -1,6 +1,6 @@
 // What a composer decides without a framework: which files it takes, what it sends, what a key means.
 
-import type { ContentPart } from "@supersolutions/super-chat-core";
+import type { ContentPart } from "@supersolutions/super-harness-core";
 import { formatBytes, type Labels } from "./labels.js";
 
 /** Does `file` match an `accept` list (`image/*,.pdf,text/plain`)? */

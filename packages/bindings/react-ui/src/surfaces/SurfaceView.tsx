@@ -43,7 +43,7 @@ import {
   type SurfaceCondition,
   type SurfaceIssue,
   type SurfaceSpec,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { formatValue, toneClass, deltaTone } from "@supersolutions/super-chat-ui-core";
 import { FormattedDelta, FormattedValue, useFormatOptions } from "../cards/FormattedValue.js";

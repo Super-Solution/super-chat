@@ -53,7 +53,7 @@
   },
   "dependencies": {
     "@supersolutions/super-chat-client": "workspace:*",
-    "@supersolutions/super-chat-core": "workspace:*",
+    "@supersolutions/super-harness-core": "0.1.0",
     "@supersolutions/super-chat-web": "workspace:*"
   },
   "devDependencies": {

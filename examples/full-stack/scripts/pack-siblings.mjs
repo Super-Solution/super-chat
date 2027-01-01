@@ -1,6 +1,6 @@
 // Packs the Super packages this example uses from local checkouts into .tarballs/, under names without a version.
 // Build each repository first. Checkouts are found next to this repository, or through these variables:
-//   SUPER_SOLUTION_ROOT, SUPER_PROTOCOL_DIR, SUPER_CHAT_DIR, SUPER_ROUTER_DIR, SUPER_CHART_DIR, SUPER_EDITOR_DIR
+//   SUPER_SOLUTION_ROOT, SUPER_PROTOCOL_DIR, SUPER_HARNESS_DIR, SUPER_CHAT_DIR, SUPER_ROUTER_DIR, SUPER_CHART_DIR, SUPER_EDITOR_DIR
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,11 +15,11 @@ const dir = (name, variable) => resolve(process.env[variable] ?? join(root, name
 
 const repos = [
   { dir: dir("super-protocol", "SUPER_PROTOCOL_DIR"), tool: "pnpm", packages: { "super-protocol": "implementations/typescript" } },
+  { dir: dir("super-harness", "SUPER_HARNESS_DIR"), tool: "pnpm", packages: { "super-harness-core": "packages/core" } },
   {
     dir: resolve(process.env.SUPER_CHAT_DIR ?? join(example, "../..")),
     tool: "pnpm",
     packages: {
-      "super-chat-core": "packages/core",
       "super-chat-client": "packages/client",
       "super-chat-ui-core": "packages/ui-core",
       "super-chat-react": "packages/bindings/react",

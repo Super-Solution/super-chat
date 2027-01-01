@@ -2,7 +2,7 @@
 
 ## Release checkpoint (updated 2026-12-16)
 
-All nine public packages, `@supersolutions/super-chat-{core,client,server,ui-core,router,react,ui,plugin,react-native}`,
+All public packages, `@supersolutions/super-chat-*`,
 are on npm at **0.9.0** (Apache-2.0, SUPER SOLUTION LABS INC as copyright holder). Earlier versions under
 `@super-solution/*` or the former `@zzyzxlabs/*` scope are superseded. Releases are cut with the manual
 **Publish npm packages** workflow; see [`NPM-PUBLISHING.md`](NPM-PUBLISHING.md). What has landed since 0.9.0
@@ -24,10 +24,8 @@ what you need to know to *change it safely*.
 ## Orientation, in 60 seconds
 
 ```
-packages/core                    the whole engine. isomorphic, no React, no LLM SDK.
 packages/client                  AgentClient and its store: threads, run control. no React.
 packages/ui-core                 headless UI logic: markdown, formatting, export. no React, no DOM.
-backends/typescript/server       createProxyHandler, the allowlisting proxy route.
 packages/bindings/react          hooks over an AgentClient store. thin.
 packages/bindings/react-ui       card renderers, chat and composer primitives, context inspector.
 packages/bindings/react-native   native thread, composer and card host.
@@ -37,7 +35,9 @@ apps/playground                  Next.js experiences and dev panels. runs with N
 apps/site                        the project site.
 ```
 
-Nine public packages; [`PACKAGES.md`](PACKAGES.md) has the layers and `scripts/check-architecture.mjs` enforces them.
+The engine (`super-harness-core`) and the server (`super-harness-server`, whose `/host` has `createProxyHandler`)
+are in [Super Harness](https://github.com/Super-Solution/super-harness). A path below under `core/` is there.
+[`PACKAGES.md`](PACKAGES.md) has the layers and `scripts/check-architecture.mjs` enforces them.
 
 ```bash
 pnpm install && pnpm build && pnpm dev     # → http://localhost:3210
@@ -83,7 +83,7 @@ These were chosen deliberately, some of them against the obvious alternative.
 Changing one is fine — reversing it *by accident* is not.
 
 **Hand-rolled provider adapters, no Vercel AI SDK.** The explicit ask was to own
-the request shape. `packages/core/src/providers/openai/map-in.ts` is the heart of
+the request shape. `core/src/providers/openai/map-in.ts` is the heart of
 the project. Two builders, sharing no object literals, because Responses and Chat
 Completions disagree about nearly every field and conflating them is the single
 largest source of 400s. If you ever feel like factoring out "the common parts",
@@ -112,12 +112,12 @@ out "diffing, CRDT, bidirectional sync". That last exclusion is right for UI
 state and wrong for documents, because **for a document the diff IS the
 product** — it is what the user approves. Don't merge the two into a "general
 state seam" later; the reasoning is written down in
-`packages/core/src/documents/types.ts` for exactly that reason.
+`core/src/documents/types.ts` for exactly that reason.
 
 **Block indices are anchors, and `splitBlocks` is their only definition.** A
 quote resolves a DOM selection to a block index; an edit resolves that same
 index back to text it may rewrite. Both call
-`packages/core/src/content/blocks.ts`, which is why it lives in core rather than
+`core/src/content/blocks.ts`, which is why it lives in core rather than
 beside the renderer. Changing how it splits changes what every existing anchor
 points at, and the damage is silent — a quote pointing at block 4 and an edit
 landing in block 5 both look correct until someone reads the result. The
@@ -205,7 +205,7 @@ has a regression test now; the test names spell out the failure.
   Inside `apps/playground/src`, import without the extension. The workspace
   packages are fine because they resolve to built `dist`.
 - **Typecheck order matters.** `packages/bindings/react` and `packages/bindings/react-ui` resolve
-  `@supersolutions/super-chat-core` through its built `dist`, so build core before typechecking
+  `@supersolutions/super-harness-core` through its built `dist`, so build core before typechecking
   them. `pnpm -r typecheck` after `pnpm build` is the safe order.
 - **Some checkouts live on slow drives.** Scope searches; avoid unscoped
   recursive `find`/`du` over the repo (and its `node_modules`).

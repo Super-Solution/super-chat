@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import type { ChartCard } from "@supersolutions/super-chat-core";
+import type { ChartCard } from "@supersolutions/super-harness-core";
 import { displayNumber, evenlySpaced, fraction, keepExtrema, modelChart, type NativeChart } from "./chart-model.js";
 import { useChatLayout, type ChatTheme } from "./theme.js";
 import type { NativeCardLabels } from "./native-card-labels.js";

@@ -22,7 +22,7 @@ import {
   type SurfaceComponent,
   type SurfaceCondition,
   type SurfaceSpec,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { deltaTone, toneClass } from "@supersolutions/super-chat-ui-core";
 import { h, view, type Child, type VNode, type ViewApi } from "./dom.js";
 import { delta, value, type CardProps } from "./card.js";

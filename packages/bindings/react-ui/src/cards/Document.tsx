@@ -17,8 +17,8 @@
 // different DOM, not a different width.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { DocumentCard } from "@supersolutions/super-chat-core";
-import type { MarkdownBlock } from "@supersolutions/super-chat-core";
+import type { DocumentCard } from "@supersolutions/super-harness-core";
+import type { MarkdownBlock } from "@supersolutions/super-harness-core";
 import { renderMarkdownWithAnchors } from "@supersolutions/super-chat-ui-core";
 import type { CardRendererProps } from "../renderer-registry.js";
 import { useDocumentQuotes } from "../quotes.js";

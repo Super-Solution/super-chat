@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Pressable, Switch, Text, TextInput, View } from "react-native";
-import type { BuiltinCard } from "@supersolutions/super-chat-core";
+import type { BuiltinCard } from "@supersolutions/super-harness-core";
 import type { CardViewProps } from "./card.js";
 import { useChatLayout, type ChatTheme } from "./theme.js";
 

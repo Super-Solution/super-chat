@@ -3,7 +3,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { FlatList, Pressable, Text, TextInput, View } from "react-native";
-import type { MemoryStore, MemorySuggestionQueue } from "@supersolutions/super-chat-core";
+import type { MemoryStore, MemorySuggestionQueue } from "@supersolutions/super-harness-core";
 import { createMemoryManager, memoryTime, type LabelsOverride, type MemoryManager } from "@supersolutions/super-chat-ui-core";
 import { nativeLabels } from "./labels.js";
 import { useChatLayout, useChatTheme, type ChatTheme } from "./theme.js";

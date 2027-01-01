@@ -7,7 +7,7 @@
 // thing this deliberately omits: per-user scoping in `authorize`, so thread ids
 // are not a shared namespace.
 
-import { applyMetaPatch, type StoredThread, type ThreadMeta, type ThreadMetaPatch } from "@supersolutions/super-chat-core";
+import { applyMetaPatch, type StoredThread, type ThreadMeta, type ThreadMetaPatch } from "@supersolutions/super-harness-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

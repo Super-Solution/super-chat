@@ -11,7 +11,7 @@ import {
   type ThreadSort,
   type ThreadStatus,
   type ThreadStatusSet,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { enLabels, mergeLabels, type LabelsOverride, type ThreadListLabels } from "@supersolutions/super-chat-ui-core";
 import { h, view, type VNode } from "./dom.js";
 import { threadListState } from "./headless.js";

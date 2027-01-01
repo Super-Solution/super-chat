@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { Message } from "@supersolutions/super-chat-core";
+import type { Message } from "@supersolutions/super-harness-core";
 import { AgentClient, serverRunConfig } from "@supersolutions/super-chat-client";
 import { AgentProvider } from "@supersolutions/super-chat-react";
 import { FeedbackForm, feedbackFormLabelsEn, feedbackFormLabelsZhTW } from "./feedback.js";

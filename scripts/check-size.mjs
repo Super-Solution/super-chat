@@ -26,7 +26,6 @@ const UI = "packages/bindings/react-ui";
 
 /** `budget` is gzip KB (1 KB = 1024 bytes). `note` says where the number came from when it is not the review's. */
 const CASES = [
-  { name: "core: runAgent", dir: "packages/core", code: `export { runAgent } from "@supersolutions/super-chat-core";`, budget: 15 },
   {
     name: "ui-core: renderMarkdown",
     dir: "packages/ui-core",

@@ -19,7 +19,7 @@
 
 import { createElement, forwardRef, useContext, type FormEventHandler, type HTMLAttributes, type ReactNode } from "react";
 import { CardSourceSlotContext } from "../card-source-slot.js";
-import type { CardSpec, CardTone } from "@supersolutions/super-chat-core";
+import type { CardSpec, CardTone } from "@supersolutions/super-harness-core";
 import { formatValue } from "@supersolutions/super-chat-ui-core";
 import { useLabels } from "../labels.js";
 import { useCardRegistry } from "../renderer-registry.js";

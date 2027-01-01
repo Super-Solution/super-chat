@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_CARDS, SURFACE_CARD_KIND } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, SURFACE_CARD_KIND } from "@supersolutions/super-harness-core";
 import { BUILTIN_RENDERERS } from "./index.js";
 
 describe("card registry / renderer sync", () => {

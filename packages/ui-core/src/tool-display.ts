@@ -4,7 +4,7 @@
 // returned, so each result is held to being a short plain string, and a function that throws or
 // answers with something else is as if it were absent: the row falls back to the tool's name.
 
-import type { ToolDefinition } from "@supersolutions/super-chat-core";
+import type { ToolDefinition } from "@supersolutions/super-harness-core";
 
 /** A row is one line; past this a label is a paragraph. */
 const MAX = 140;

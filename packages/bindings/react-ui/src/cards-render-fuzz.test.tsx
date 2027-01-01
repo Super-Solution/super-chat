@@ -4,7 +4,7 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { BUILTIN_CARDS } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS } from "@supersolutions/super-harness-core";
 import { BUILTIN_RENDERERS } from "./cards/index.js";
 
 let seed = 5;

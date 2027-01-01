@@ -24,7 +24,7 @@ the first two.
 `visualize` takes a `placement` only when the host says it has a panel:
 
 ```ts
-import { createBuiltinTools } from "@supersolutions/super-chat-core";
+import { createBuiltinTools } from "@supersolutions/super-harness-core";
 
 const tools = createBuiltinTools({ cards, placements: ["inline", "panel"] });
 ```

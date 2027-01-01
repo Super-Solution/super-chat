@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ContentPart, ContextClip, DocumentQuoteRef } from "@supersolutions/super-chat-core";
+import type { ContentPart, ContextClip, DocumentQuoteRef } from "@supersolutions/super-harness-core";
 import { AgentClient, serverRunConfig } from "@supersolutions/super-chat-client";
 import { AgentProvider } from "@supersolutions/super-chat-react";
 import {

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { Animated, Text, View, useAnimatedValue } from "react-native";
-import type { MediaCard } from "@supersolutions/super-chat-core";
+import type { MediaCard } from "@supersolutions/super-harness-core";
 import { SUPERCHAT_MOBILE_AGENT_LOADING } from "@supersolutions/super-chat-ui/mobile-agent";
 import type { ChatTheme } from "./theme.js";
 import type { NativeCardLabels } from "./native-card-labels.js";

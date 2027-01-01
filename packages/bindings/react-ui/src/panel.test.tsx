@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { Card, Message } from "@supersolutions/super-chat-core";
+import type { Card, Message } from "@supersolutions/super-harness-core";
 import { ChatPanel, ChatPanelProvider } from "./panel.js";
 import { MessageView } from "./Thread.js";
 import { AgentClient, serverRunConfig } from "@supersolutions/super-chat-client";

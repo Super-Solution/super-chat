@@ -3,7 +3,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
-import type { Card } from "@supersolutions/super-chat-core";
+import type { Card } from "@supersolutions/super-harness-core";
 import { useAgentClient } from "@supersolutions/super-chat-react";
 import { initialPanelState, panelReducer, type LabelsOverride } from "@supersolutions/super-chat-ui-core";
 import { CardHost } from "./card.js";

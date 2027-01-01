@@ -5,7 +5,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { AppState, Pressable, Text, View } from "react-native";
-import { CARD_SOURCE_LIMITS, getCardSource, type Card, type CardRegistry, type CardSourceRunner, type CardSpec } from "@supersolutions/super-chat-core";
+import { CARD_SOURCE_LIMITS, getCardSource, type Card, type CardRegistry, type CardSourceRunner, type CardSpec } from "@supersolutions/super-harness-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { CardSourceStore, clientCardSourceRunner, refreshCardSource, type CardSourceCheck, type CardSourceRuntime, type CardSourceState, type Labels } from "@supersolutions/super-chat-ui-core";
 import { useChatLayout, type ChatTheme } from "./theme.js";

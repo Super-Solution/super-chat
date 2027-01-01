@@ -9,7 +9,7 @@ import {
   CardRendererProvider,
   SurfaceHostProvider,
 } from "@supersolutions/super-chat-ui";
-import type { SurfaceSpec } from "@supersolutions/super-chat-core";
+import type { SurfaceSpec } from "@supersolutions/super-harness-core";
 import { createComposedDemo, type ComposedDemo as Demo } from "./demo";
 import { SCENARIOS } from "./scenarios";
 import styles from "./composed.module.css";

@@ -3,7 +3,7 @@
 Super Chat for Vue: a `<SuperChat>` component with the thread, the composer and every built-in card, and components for the thread list, memory panel, side chat and the rest. Your own cards are Vue components. No React is installed or used.
 
 ```bash
-npm install @supersolutions/super-chat-vue @supersolutions/super-chat-client @supersolutions/super-chat-core
+npm install @supersolutions/super-chat-vue @supersolutions/super-chat-client @supersolutions/super-harness-core
 ```
 
 Vue 3.5 or newer.
@@ -13,7 +13,7 @@ Vue 3.5 or newer.
 import { AgentClient } from "@supersolutions/super-chat-client";
 import {
   BUILTIN_CARDS, CardRegistry, ContextBuilder, createBuiltinTools, createOpenAIProvider, createProxyTransport, SkillRegistry, ToolRegistry,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 
 // What the model can draw, know and call. Add your own skills and tools here.
 const skills = new SkillRegistry([]);
@@ -52,7 +52,7 @@ The chat fills the element around it, so give that one a height. It draws in the
 Name the kind once, so the agent can produce it and the client validates it:
 
 ```ts
-import { BUILTIN_CARDS, CardRegistry, defineCardKind } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, defineCardKind } from "@supersolutions/super-harness-core";
 
 export const vendorQuote = defineCardKind({
   kind: "vendorQuote",

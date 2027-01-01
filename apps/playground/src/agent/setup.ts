@@ -31,7 +31,7 @@ import {
   createEmailDraftTool,
   createLocalDocumentStore,
   memoryPreset,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { createDemoTransport } from "./demo-transport";
 import { createDemoMemoryExtractor } from "./demo-memory";
 import { DOMAIN_TOOLS } from "./tools";

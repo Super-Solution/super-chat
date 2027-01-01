@@ -29,9 +29,9 @@ The packages depend only downward: core <- client / server / ui-core <- react <-
 
 ## Packages
 
-- [@supersolutions/super-chat-core](packages/core/README.md): the provider-agnostic engine; isomorphic, no React
+- [@supersolutions/super-harness-core](https://github.com/Super-Solution/super-harness/tree/main/packages/core#readme): the engine, in Super Harness; isomorphic, no React
 - [@supersolutions/super-chat-client](packages/client/README.md): framework-agnostic AgentClient and store
-- [@supersolutions/super-chat-server](backends/typescript/server/README.md): createProxyHandler, the allowlisting proxy route, with upstreamTimeoutMs
+- [@supersolutions/super-harness-server/host](https://github.com/Super-Solution/super-harness/tree/main/backends/typescript/server#readme): createProxyHandler, the allowlisting proxy route, and resumable runs
 - [@supersolutions/super-chat-ui-core](packages/ui-core/README.md): headless UI logic: Markdown, formatting, export
 - [@supersolutions/super-chat-react](packages/bindings/react/README.md): React hooks over the client
 - [@supersolutions/super-chat-ui](packages/bindings/react-ui/README.md): card renderers, chat and composer primitives, context inspector

@@ -10,7 +10,7 @@
 //     what the user actually chose.
 
 import { useState } from "react";
-import type { ChoiceCard, ConfirmCard, FormCard, FormField } from "@supersolutions/super-chat-core";
+import type { ChoiceCard, ConfirmCard, FormCard, FormField } from "@supersolutions/super-harness-core";
 import type { CardRendererProps } from "../renderer-registry.js";
 import { formatValue, toneClass } from "@supersolutions/super-chat-ui-core";
 import { FormattedValue } from "./FormattedValue.js";

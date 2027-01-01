@@ -3,7 +3,7 @@
 Task-oriented docs for [superchat](../../README.md). The root README says what the
 framework *is*; these pages say how to build with it.
 
-Package READMEs ([core](../../packages/core/README.md), [react](../../packages/bindings/react/README.md),
+Package READMEs ([engine](https://github.com/Super-Solution/super-harness/tree/main/packages/core#readme), [react](../../packages/bindings/react/README.md),
 [ui](../../packages/bindings/react-ui/README.md)) are module-level reference — what lives where.
 This guide is the other axis: one page per subsystem, in the order you meet them.
 
@@ -25,7 +25,7 @@ This guide is the other axis: one page per subsystem, in the order you meet them
 | 12 | [Long runs](long-runs.md) | A run that cuts a silent model call, wraps up before its hard limit, hides the vendor's tool-call ids and hands long reading to a sub-agent |
 
 Still being written: requests & transports, skills, tools, cards, React. Until
-they land, the package READMEs ([core](../../packages/core/README.md),
+they land, the package READMEs ([engine](https://github.com/Super-Solution/super-harness/tree/main/packages/core#readme),
 [react](../../packages/bindings/react/README.md), [ui](../../packages/bindings/react-ui/README.md)) and
 the root [README](../../README.md) cover the same ground in less depth.
 

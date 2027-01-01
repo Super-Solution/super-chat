@@ -19,7 +19,7 @@ ships with that package for now.
 ## Install
 
 ```bash
-pnpm add @supersolutions/super-chat-core @supersolutions/super-chat-ui-core
+pnpm add @supersolutions/super-harness-core @supersolutions/super-chat-ui-core
 ```
 
 ## Develop

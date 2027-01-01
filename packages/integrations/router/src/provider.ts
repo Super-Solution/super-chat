@@ -11,7 +11,7 @@ import {
   type StreamEvent,
   type Transport,
   type Usage,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import {
   GatewayError,
   type InferenceContentPart,

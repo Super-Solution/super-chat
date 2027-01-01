@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { ContextBuilder, ToolRegistry, createMemoryThreadStore, createOpenAIProvider, type Transport } from "@supersolutions/super-chat-core";
+import { ContextBuilder, ToolRegistry, createMemoryThreadStore, createOpenAIProvider, type Transport } from "@supersolutions/super-harness-core";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { attachmentsState, branchState, composerState, temporaryChatState, threadListState, threadState } from "./headless.js";
 

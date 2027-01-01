@@ -1,5 +1,5 @@
 import type { AgentClient } from "@supersolutions/super-chat-client";
-import type { CardAction, CardRefHost, CardRegistry, DocumentQuoteRef, SurfaceCatalogue, SurfaceSpec } from "@supersolutions/super-chat-core";
+import type { CardAction, CardRefHost, CardRegistry, DocumentQuoteRef, SurfaceCatalogue, SurfaceSpec } from "@supersolutions/super-harness-core";
 import type { CardSourceRuntime, FormatOptions, Labels, MarkdownOptions } from "@supersolutions/super-chat-ui-core";
 import type { CardMount } from "@supersolutions/super-protocol";
 import type { Clips } from "./clips.js";

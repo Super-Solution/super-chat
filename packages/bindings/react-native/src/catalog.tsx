@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { BUILTIN_CARDS, CardRegistry, parsePartialJson, type CardAction, type CardKindDefinition, type CardSpec } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, parsePartialJson, type CardAction, type CardKindDefinition, type CardSpec } from "@supersolutions/super-harness-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { CardHost } from "./card.js";
 import { useChatLayout, useChatTheme, type ChatTheme } from "./theme.js";

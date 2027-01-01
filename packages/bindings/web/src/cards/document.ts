@@ -1,7 +1,7 @@
 // A document card: rendered markdown that can be opened larger, and a selection the reader can ask about.
 
-import type { DocumentCard } from "@supersolutions/super-chat-core";
-import type { MarkdownBlock } from "@supersolutions/super-chat-core";
+import type { DocumentCard } from "@supersolutions/super-harness-core";
+import type { MarkdownBlock } from "@supersolutions/super-harness-core";
 import { renderMarkdownWithAnchors } from "@supersolutions/super-chat-ui-core";
 import { h, view, type VNode } from "../dom.js";
 import { button, root, takeAway, type CardProps } from "../card.js";

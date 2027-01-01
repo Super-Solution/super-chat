@@ -9,7 +9,7 @@ export default defineConfig({
   clean: true,
   target: "es2022",
   external: [
-    "@supersolutions/super-chat-core",
+    "@supersolutions/super-harness-core",
     "@supersolutions/super-chat-client",
     "@supersolutions/super-chat-ui-core",
     "@supersolutions/super-protocol",

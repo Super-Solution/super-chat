@@ -22,7 +22,7 @@ import {
   type RunEvent,
   type RunMode,
   type StoredFile,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import {
   MODELS,
   PROVIDER_PROFILES,

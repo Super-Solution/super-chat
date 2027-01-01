@@ -3,7 +3,7 @@
 
 import { createContext, useCallback, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
-import { parseCardRef, type Card, type CardRefHost } from "@supersolutions/super-chat-core";
+import { parseCardRef, type Card, type CardRefHost } from "@supersolutions/super-harness-core";
 import { useAgentClient } from "@supersolutions/super-chat-react";
 import { citedIndex, type Labels } from "@supersolutions/super-chat-ui-core";
 import { CitedSource } from "./card-tools.js";

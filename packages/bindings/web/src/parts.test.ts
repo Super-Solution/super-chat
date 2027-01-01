@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { ContextBuilder, ToolRegistry, createOpenAIProvider } from "@supersolutions/super-chat-core";
+import { ContextBuilder, ToolRegistry, createOpenAIProvider } from "@supersolutions/super-harness-core";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { mountCard, mountCardCatalog, mountSuperChat, mountRollingCount } from "./index.js";
 

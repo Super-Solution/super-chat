@@ -9,10 +9,10 @@ import {
   type Card,
   type Message,
   type SurfaceSpec,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { AgentProvider } from "@supersolutions/super-chat-react";
-import { ContextBuilder, ToolRegistry, createOpenAIProvider, type Transport } from "@supersolutions/super-chat-core";
+import { ContextBuilder, ToolRegistry, createOpenAIProvider, type Transport } from "@supersolutions/super-harness-core";
 import { BUILTIN_RENDERERS } from "../cards/index.js";
 import { CardRenderer, CardRendererProvider, type CardRendererMap } from "../renderer-registry.js";
 import { MessageView } from "../Thread.js";

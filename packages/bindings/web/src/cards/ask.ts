@@ -1,6 +1,6 @@
 // Cards that wait for the person: choice, form, confirm, edit review, and the email draft.
 
-import { buildEml, buildMailto, emlFilename, type ChoiceCard, type ConfirmCard, type EditReviewCard, type EmailCard, type FormCard, type FormField } from "@supersolutions/super-chat-core";
+import { buildEml, buildMailto, emlFilename, type ChoiceCard, type ConfirmCard, type EditReviewCard, type EmailCard, type FormCard, type FormField } from "@supersolutions/super-harness-core";
 import { formatValue, toneClass } from "@supersolutions/super-chat-ui-core";
 import { h, view, type VNode } from "../dom.js";
 import { actions, body, button, copyText, download, footnote, header, prompt, root, value, type CardProps } from "../card.js";

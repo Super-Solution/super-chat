@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const manifests = execFileSync("git", ["ls-files", "packages/**/package.json", "backends/**/package.json"], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
+const manifests = execFileSync("git", ["ls-files", "packages/**/package.json"], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
 const problems = [];
 let files = 0;
 for (const path of manifests) {

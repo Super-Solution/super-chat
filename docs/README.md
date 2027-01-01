@@ -1,7 +1,7 @@
 # docs
 
 Project-level documentation for [superchat](../README.md). Package-level docs
-live next to their code: [packages/core](../packages/core/README.md),
+live next to their code: [the engine](https://github.com/Super-Solution/super-harness/tree/main/packages/core#readme),
 [packages/bindings/react](../packages/bindings/react/README.md),
 [packages/bindings/react-ui](../packages/bindings/react-ui/README.md),
 [apps/playground](../apps/playground/README.md).

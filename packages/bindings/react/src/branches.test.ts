@@ -14,7 +14,7 @@ import {
   createOpenAIProvider,
   type Message,
   type Transport,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { branchPosition, useBranches } from "./hooks.js";
 

@@ -5,7 +5,7 @@
 // The layout itself draws no frame: it is several cards placed together, not a card around cards.
 
 import type { CSSProperties } from "react";
-import type { LayoutCard } from "@supersolutions/super-chat-core";
+import type { LayoutCard } from "@supersolutions/super-harness-core";
 import { CardRenderer, type CardRendererProps } from "../renderer-registry.js";
 import { Card } from "./Card.js";
 

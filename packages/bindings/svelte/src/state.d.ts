@@ -1,6 +1,6 @@
 import type { Readable } from "svelte/store";
 import type { AgentClient, ThreadState } from "@supersolutions/super-chat-client";
-import type { Card, ContextTrace, PartialToolCall, RunState, SurfaceSpec, ActionDefinition } from "@supersolutions/super-chat-core";
+import type { Card, ContextTrace, PartialToolCall, RunState, SurfaceSpec, ActionDefinition } from "@supersolutions/super-harness-core";
 import type { ActionValue, AttachmentsValue, BranchValue, CardActionValue, ComposerStateOptions, ComposerValue, Readable as Source, SkillsValue, SurfaceValue, TemporaryChatValue, ThreadListValue, ThreadValue, ToolsValue } from "@supersolutions/super-chat-web";
 
 export { appState, select } from "@supersolutions/super-chat-web";

@@ -1,6 +1,6 @@
 // Reading the words selected in a conversation, for "Add to chat" and "Ask in side chat".
 
-import type { ExcerptClip } from "@supersolutions/super-chat-core";
+import type { ExcerptClip } from "@supersolutions/super-harness-core";
 
 /** Where the bar offers itself by default: the conversation. */
 export const DEFAULT_SELECTION_AREA = ".sc-thread";

@@ -1,7 +1,7 @@
 // A thread read back from storage is outside data. Opening one must cost at most the entries that are broken.
 
 import { describe, expect, it } from "vitest";
-import { createLocalThreadStore } from "@supersolutions/super-chat-core";
+import { createLocalThreadStore } from "@supersolutions/super-harness-core";
 import { AgentClient } from "./client.js";
 import { serverRunConfig } from "./server-run.js";
 

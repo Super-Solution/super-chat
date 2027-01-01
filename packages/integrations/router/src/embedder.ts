@@ -1,4 +1,4 @@
-import { createOpenAICompatibleEmbedder, type Embedder } from "@supersolutions/super-chat-core";
+import { createOpenAICompatibleEmbedder, type Embedder } from "@supersolutions/super-harness-core";
 
 export type SuperRouterEmbedderConfig = {
   /** Origin of the Super Router server, e.g. "https://router.example.com". */

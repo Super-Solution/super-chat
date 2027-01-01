@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createLocalThreadStore } from "@supersolutions/super-chat-core";
+import { createLocalThreadStore } from "@supersolutions/super-harness-core";
 import { AgentProvider, useAgentClient } from "@supersolutions/super-chat-react";
 import {
   BUILTIN_RENDERERS,

@@ -1,6 +1,6 @@
 // A surface component of the host's own (registered in its catalogue), drawn by the host's mount.
 
-import type { SurfaceComponent } from "@supersolutions/super-chat-core";
+import type { SurfaceComponent } from "@supersolutions/super-harness-core";
 import { h, render, unmount, view, type Child } from "./dom.js";
 
 export type SurfacePartProps = {

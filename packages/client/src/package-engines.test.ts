@@ -44,7 +44,7 @@ describe("engines", () => {
 
   it("every workspace package states the same one", () => {
     const dirs = manifestDirs();
-    expect(dirs).toEqual(expect.arrayContaining(["packages/core", "packages/bindings/react-ui", "backends/typescript/server", "apps/playground", "examples/full-stack"]));
+    expect(dirs).toEqual(expect.arrayContaining(["packages/client", "packages/bindings/react-ui", "apps/playground", "examples/full-stack"]));
     const off = dirs.map((d) => ({ d, node: read(d).engines?.node })).filter((m) => m.node !== root.engines?.node);
     expect(off).toEqual([]);
   });

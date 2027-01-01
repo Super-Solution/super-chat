@@ -22,7 +22,7 @@ AgentClient ── runAgent ── provider         AgentClient ── runner �
 
 ```ts
 import { AgentClient, serverRunConfig, type TurnRunner } from "@supersolutions/super-chat-client";
-import { parseSSE, type RunEvent } from "@supersolutions/super-chat-core";
+import { parseSSE, type RunEvent } from "@supersolutions/super-harness-core";
 
 const runner: TurnRunner = async function* (messages, config, turn) {
   const response = await fetch(`/api/threads/${turn.threadId}/turns`, {
@@ -63,7 +63,7 @@ A throw becomes the turn's error. If your server cannot do something the client 
 ## What to yield
 
 The same events `runAgent` yields, with the same ordering rules (they are at the top of
-`packages/core/src/runtime/events.ts`). A minimal turn is:
+`runtime/events.ts` in Super Harness). A minimal turn is:
 
 ```
 run-start → text-delta … → run-finish
@@ -163,7 +163,7 @@ nothing.
 
 ```ts
 // server
-import { createRunHandler, createRunHost, createSqlRunStore, runSqlSchema } from "@supersolutions/super-chat-server";
+import { createRunHandler, createRunHost, createSqlRunStore, runSqlSchema } from "@supersolutions/super-harness-server/host";
 
 await query(runSqlSchema(), []); // once; two tables, Postgres
 
@@ -282,7 +282,7 @@ A tool that searches the web or calls a vendor sends words the model wrote from 
 `withEgressGuard` and give the host's own rules:
 
 ```ts
-import { createEgressGuard, egressRules, withEgressGuard } from "@supersolutions/super-chat-core";
+import { createEgressGuard, egressRules, withEgressGuard } from "@supersolutions/super-harness-core";
 
 const guard = createEgressGuard({
   maxChars: 200,

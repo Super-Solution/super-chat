@@ -2,7 +2,7 @@
 // with the selected words already attached; nothing said there is added to the main conversation.
 
 import { AgentClient } from "@supersolutions/super-chat-client";
-import type { ExcerptClip } from "@supersolutions/super-chat-core";
+import type { ExcerptClip } from "@supersolutions/super-harness-core";
 import { enLabels, mergeLabels, sideChatConfigFrom, type Labels } from "@supersolutions/super-chat-ui-core";
 import { h, view, type VNode } from "./dom.js";
 import { mountSuperChat, type SuperChatHandle, type SuperChatOptions } from "./chat.js";

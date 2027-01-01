@@ -12,7 +12,7 @@ import {
   type CardSpec,
   type PartialToolCall,
   type Transport,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { AgentProvider } from "@supersolutions/super-chat-react";
 import { CardRenderer, CardRendererProvider, type CardRendererMap } from "../renderer-registry.js";

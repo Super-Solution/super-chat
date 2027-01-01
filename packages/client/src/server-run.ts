@@ -7,7 +7,7 @@
 // mistake (a surface tool action, a job resume) fails with a sentence instead of
 // reaching for a model that is not there.
 
-import { ContextBuilder, ToolRegistry, type Provider } from "@supersolutions/super-chat-core";
+import { ContextBuilder, ToolRegistry, type Provider } from "@supersolutions/super-harness-core";
 import type { AgentClientConfig, TurnRunner } from "./client.js";
 
 const NO_PROVIDER = "This client's turns run on a server: there is no model provider in this process.";

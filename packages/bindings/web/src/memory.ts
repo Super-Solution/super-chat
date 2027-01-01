@@ -2,7 +2,7 @@
 // deletable, with "clear all", an undo for both kinds of delete, and a memory extractor's suggestions to approve.
 // The rules are ui-core's `createMemoryManager`.
 
-import type { MemoryEntry, MemoryStore, MemorySuggestionQueue } from "@supersolutions/super-chat-core";
+import type { MemoryEntry, MemoryStore, MemorySuggestionQueue } from "@supersolutions/super-harness-core";
 import { createMemoryManager, enLabels, mergeLabels, memoryTime, type Labels, type LabelsOverride, type MemoryManager, type MemoryManagerSnapshot } from "@supersolutions/super-chat-ui-core";
 import { h, view, type VNode } from "./dom.js";
 import { mount, type MountHandle } from "./host.js";

@@ -13,7 +13,7 @@
 // citations card reads `cite=`), and nothing here reads them.
 
 import { useEffect, useRef } from "react";
-import type { CardRef, CardRefEvent, CardRefHost, CardRefResult } from "@supersolutions/super-chat-core";
+import type { CardRef, CardRefEvent, CardRefHost, CardRefResult } from "@supersolutions/super-harness-core";
 
 export type CardRefHandler = (ref: CardRef | null, event: CardRefEvent) => CardRefResult;
 

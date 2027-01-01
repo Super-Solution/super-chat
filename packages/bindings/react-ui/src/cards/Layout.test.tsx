@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { BUILTIN_CARDS, CardRegistry, defineCardKind, type Card as CardData, type CardSourceRunner, type CardSpec } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, defineCardKind, type Card as CardData, type CardSourceRunner, type CardSpec } from "@supersolutions/super-harness-core";
 import { Card } from "./Card.js";
 import { CardCatalog, catalogLabelsZhTW } from "./CardCatalog.js";
 import { defineCardView } from "./define-card-view.js";

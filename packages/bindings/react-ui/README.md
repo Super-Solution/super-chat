@@ -1,6 +1,6 @@
 # @supersolutions/super-chat-ui
 
-Card renderers and chat primitives for [@supersolutions/super-chat-core](../../core/README.md) +
+Card renderers and chat primitives for [@supersolutions/super-harness-core](../../core/README.md) +
 [@supersolutions/super-chat-react](../react/README.md). Ships a self-contained plain-CSS
 baseline — no Tailwind, no preprocessor, no build step imposed on the host.
 
@@ -12,7 +12,7 @@ theming and the full component spec live in
 ## What's in here
 
 - `Thread.tsx` — the main chat surface: message list, composer, live streaming turn.
-- `cards/` — one renderer per built-in card kind (table, chart, funnel, diff, confirm, …), registered in `cards/index.ts` and validated against `@supersolutions/super-chat-core`'s `BUILTIN_CARDS` (`cards/registry-sync.test.ts` keeps the two in sync).
+- `cards/` — one renderer per built-in card kind (table, chart, funnel, diff, confirm, …), registered in `cards/index.ts` and validated against `@supersolutions/super-harness-core`'s `BUILTIN_CARDS` (`cards/registry-sync.test.ts` keeps the two in sync).
 - `cards/Card.tsx` — the card primitives (`Card.Root`, `.Header`, `.Prompt`, `.Body`, `.Caption`, `.Actions`, `.Footnote`, `.Provenance`) every built-in renderer is drawn with; `cards/define-card-view.ts` — `defineCardView`, a custom kind and its view in one place ([guide](../../../docs/guide/custom-cards.md)); `cards/Layout.tsx` — the `layout` kind's view; `card-source.tsx` / `card-source-provider.tsx` — refreshing a bound card (`CardSourceProvider`); `cards/CardCatalog.tsx` — `CardCatalog`, every registered kind drawn from a sample.
 - `renderer-registry.tsx` — the `CardRenderer` dispatch + provider for host-supplied renderer overrides and `defineCardView` views (`cards`).
 - `panel.tsx` — the side panel: `ChatPanelProvider`, `ChatPanel`, `useChatPanel` and the line a panel card leaves in the thread ([guide](../../../docs/guide/panel.md)).
@@ -31,7 +31,7 @@ theming and the full component spec live in
 ## Install
 
 ```bash
-pnpm add @supersolutions/super-chat-core @supersolutions/super-chat-react @supersolutions/super-chat-ui
+pnpm add @supersolutions/super-harness-core @supersolutions/super-chat-react @supersolutions/super-chat-ui
 ```
 
 ```ts

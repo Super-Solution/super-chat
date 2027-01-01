@@ -1,7 +1,7 @@
 // What the person types into, with attachments and the passages they picked from documents. The rules (what can be
 // sent, what a key does, which files are taken) are ui-core's, shared with the React composer.
 
-import { estimateTokens } from "@supersolutions/super-chat-core";
+import { estimateTokens } from "@supersolutions/super-harness-core";
 import type { ThreadState } from "@supersolutions/super-chat-client";
 import {
   DEFAULT_ACCEPT,

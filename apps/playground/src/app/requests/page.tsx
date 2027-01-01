@@ -6,7 +6,7 @@ import {
   buildResponsesRequest,
   type Message,
   type NormalizedRequest,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { PanelHeader } from "@/components/Shell";
 
 // Scenarios chosen to expose the places the two dialects actually disagree.

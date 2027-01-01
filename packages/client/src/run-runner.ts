@@ -1,5 +1,5 @@
 // The client half of a durable run: a `TurnRunner` for the routes `createRunHandler` serves
-// (`@supersolutions/super-chat-server`).
+// (`@supersolutions/super-harness-server/host`).
 //
 //   const client = new AgentClient(serverRunConfig({ runner: createRunRunner(), threadStore }));
 //
@@ -7,7 +7,7 @@
 // number it saw, so nothing is shown twice or lost. `client.resume()` picks up a thread's live turn after a
 // reload. Cards are answered through `client.respond`; stop cancels the run, leaving the thread does not.
 
-import { AgentError, parseSSE, type AgentErrorKind, type CardAction, type RunEvent } from "@supersolutions/super-chat-core";
+import { AgentError, parseSSE, type AgentErrorKind, type CardAction, type RunEvent } from "@supersolutions/super-harness-core";
 import type { TurnRunner } from "./client.js";
 
 export type RunRunnerOptions = {

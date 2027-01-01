@@ -7,9 +7,7 @@ export default defineConfig({
   resolve: {
     // Point at source, not dist, so tests never run against a stale build.
     alias: {
-      "@supersolutions/super-chat-core": r("./packages/core/src/index.ts"),
       "@supersolutions/super-chat-ui-core": r("./packages/ui-core/src/index.ts"),
-      "@supersolutions/super-chat-server": r("./backends/typescript/server/src/index.ts"),
       "@supersolutions/super-chat-client": r("./packages/client/src/index.ts"),
       "@supersolutions/super-chat-react": r("./packages/bindings/react/src/index.ts"),
       "@supersolutions/super-chat-ui/mobile-agent": r("./packages/bindings/react-ui/src/mobile-agent.ts"),
@@ -24,7 +22,7 @@ export default defineConfig({
   esbuild: { jsx: "automatic" },
   test: {
     // The playground's experience agents are tested here too: they are the demos the README describes.
-    include: ["{packages,backends}/**/src/**/*.test.{ts,tsx}", "apps/playground/src/**/*.test.{ts,tsx}"],
+    include: ["packages/**/src/**/*.test.{ts,tsx}", "apps/playground/src/**/*.test.{ts,tsx}"],
     environment: "node",
   },
 });

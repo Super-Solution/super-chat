@@ -12,8 +12,8 @@ import {
   type Provider,
   type StreamEvent,
   type ToolDefinition,
-} from "@supersolutions/super-chat-core";
-import { createMemoryRunStore, createRunHandler, createRunHost, type RunHost } from "@supersolutions/super-chat-server";
+} from "@supersolutions/super-harness-core";
+import { createMemoryRunStore, createRunHandler, createRunHost, type RunHost } from "@supersolutions/super-harness-server/host";
 
 type Turn = { text?: string[]; call?: { callId: string; name: string; input: unknown }; hold?: Promise<void> };
 

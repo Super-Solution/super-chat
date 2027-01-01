@@ -6,7 +6,7 @@ import { useThreadList } from "@supersolutions/super-chat-react";
 import {
   createThreadStatuses, filterThreads, groupThreads, sortThreads,
   type ThreadMeta, type ThreadSort, type ThreadStatus,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import type { LabelsOverride } from "@supersolutions/super-chat-ui-core";
 import { nativeLabels } from "./labels.js";
 import { useChatLayout, useChatTheme, type ChatTheme } from "./theme.js";

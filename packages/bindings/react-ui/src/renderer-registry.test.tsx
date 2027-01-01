@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { Card } from "@supersolutions/super-chat-core";
+import type { Card } from "@supersolutions/super-harness-core";
 import { ConfirmCardView } from "./cards/Interactive.js";
 import { CardBoundary, CardRenderer, CardRendererProvider, warnUnrenderedKinds } from "./renderer-registry.js";
 

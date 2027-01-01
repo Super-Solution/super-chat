@@ -12,7 +12,7 @@
 // without one, with `set`, oldest first.
 
 import type { Labels } from "./labels.js";
-import type { ContentPart, MemoryEntry, MemoryStore, MemorySuggestion, MemorySuggestionQueue } from "@supersolutions/super-chat-core";
+import type { ContentPart, MemoryEntry, MemoryStore, MemorySuggestion, MemorySuggestionQueue } from "@supersolutions/super-harness-core";
 
 export type MemoryManagerFailure = "load" | "save" | "delete" | "restore" | "accept";
 

@@ -19,7 +19,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { BUILTIN_CARDS, CardRegistry, SURFACE_CARD_KIND, type Card, type CardAction, type CardKindDefinition, type CardPlacement, type CardSpec, type ToolLoadingHint } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, SURFACE_CARD_KIND, type Card, type CardAction, type CardKindDefinition, type CardPlacement, type CardSpec, type ToolLoadingHint } from "@supersolutions/super-harness-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { PanelCardLine, useOptionalChatPanel } from "./panel.js";
 import { CardSourceBar, useCardSourceBinding, useTimedRefresh } from "./card-source.js";
