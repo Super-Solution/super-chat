@@ -5,15 +5,15 @@ Packages depend only downward. Install the layers you need.
 | layer | package | depends on |
 | --- | --- | --- |
 | contract | `@supersolutions/super-protocol` | nothing |
-| engine | `@supersolutions/super-chat-core` | nothing |
-| client / server / headless UI | `-client`, `-server`, `-ui-core` | `core` |
-| gateway binding | `-router` | `core`, `super-protocol` |
-| React | `-react` → `-ui` | `client`, `core`, `ui-core` |
-| React Native | `-react-native` | `core`, `react`, platform-neutral `ui/mobile-agent` entries |
-| no framework | `-web` | `core`, `client`, `ui-core`, `super-protocol` |
-| Vue, Svelte, Solid | `-vue`, `-svelte`, `-solid` | `core`, `client`, `web` |
-| web component | `-element` | `core`, `client`, `web` |
-| plugin host | `-plugin` | `core`, `super-protocol`; `ui` and React only for its React views |
+| engine (Super Harness) | `@supersolutions/super-harness-core` | nothing |
+| client / headless UI | `-client`, `-ui-core` | the engine |
+| gateway binding | `-router` | engine, `super-protocol` |
+| React | `-react` → `-ui` | `client`, engine, `ui-core` |
+| React Native | `-react-native` | engine, `react`, platform-neutral `ui/mobile-agent` entries |
+| no framework | `-web` | engine, `client`, `ui-core`, `super-protocol` |
+| Vue, Svelte, Solid | `-vue`, `-svelte`, `-solid` | engine, `client`, `web` |
+| web component | `-element` | engine, `client`, `web` |
+| plugin host | `-plugin` | engine, `super-protocol`; `ui` and React only for its React views |
 
 Licence boundary: every package here is Apache-2.0 and none may depend on a GPL/AGPL Super package
 (super-editor, super-chart). Those plug in through `super-protocol`; `license-boundary.test.ts`
@@ -26,7 +26,7 @@ new top-level concept. npm names do not change.
 
 ```
 packages/
-  core/ client/ ui-core/   framework-free layers
+  client/ ui-core/     framework-free layers
   bindings/            one folder per UI framework
     react/             -react   (hooks)
     react-ui/          -ui      (card renderers and chat primitives)
@@ -37,9 +37,6 @@ packages/
   integrations/        plug into something else
     plugin/            -plugin  (chat plugin host)
     router/            -router  (Super Router / InferenceGateway binding)
-backends/
-  typescript/
-    server/            -server  (createProxyHandler)
 ```
 
 `-web` draws the thread, the composer and the cards into an element. It shares its logic (`ui-core`) and its
@@ -50,8 +47,7 @@ only the composable composer parts are React only.
 `super-protocol` (the
 shared contract, with its Go and Python ports and the language-neutral conformance data) now lives in
 [Super-Solution/super-protocol](https://github.com/Super-Solution/super-protocol) and is installed from npm.
-A Go or Rust backend goes in `backends/<language>/`; it implements the same contract instead of
-importing the TypeScript one, and is tested against that repository's `conformance/`. Rust backends are closed source and live in a private repository, not here.
+Backends are not here: the TypeScript, Go and Rust servers are in [Super Harness](https://github.com/Super-Solution/super-harness).
 
 The React Native binding owns native presentation. Hosts supply safe areas,
 attachment picking, media loading, and transport availability signals. Native
@@ -80,7 +76,7 @@ status without output (the router never stores completions), which the provider 
 ## Installing a plugin
 
 ```ts
-import { CardRegistry, BUILTIN_CARDS } from "@supersolutions/super-chat-core";
+import { CardRegistry, BUILTIN_CARDS } from "@supersolutions/super-harness-core";
 import { installChatPlugin, pluginRenderers } from "@supersolutions/super-chat-plugin";
 import { CardRendererProvider } from "@supersolutions/super-chat-ui";
 

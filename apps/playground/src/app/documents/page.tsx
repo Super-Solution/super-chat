@@ -24,7 +24,7 @@ import {
   type DocumentEdit,
   type EditReviewCard,
   type EmailCard,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import {
   DocumentCardView,
   DocumentQuoteProvider,

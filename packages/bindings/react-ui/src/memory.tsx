@@ -20,7 +20,7 @@
 // except the fades, which carry the feedback without moving anything. Durations are styles.css tokens.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import type { ContentPart, MemoryEntry, MemoryStore, MemorySuggestionQueue } from "@supersolutions/super-chat-core";
+import type { ContentPart, MemoryEntry, MemoryStore, MemorySuggestionQueue } from "@supersolutions/super-harness-core";
 import {
   createMemoryManager,
   memoryNotesOf,

@@ -24,7 +24,7 @@ import {
   createAppStateSource,
   createBuiltinTools,
   type AppStateBinding,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { PanelHeader } from "@/components/Shell";
 import { buildProvider, buildTransport, cards, skills } from "@/agent/setup";
 

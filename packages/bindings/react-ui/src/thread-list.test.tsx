@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { ThreadMeta } from "@supersolutions/super-chat-core";
+import type { ThreadMeta } from "@supersolutions/super-harness-core";
 import { ThreadListView } from "./thread-list.js";
 import { LabelsProvider, zhTW } from "./labels.js";
 

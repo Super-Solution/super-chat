@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.13.0
+
+### Breaking: the engine and the server are Super Harness
+
+Super Chat draws the conversation; [Super Harness](https://github.com/Super-Solution/super-harness) runs the agent. The two packages below are no longer built
+here, and there is no adapter layer: change the name in your imports and `package.json`.
+
+| Before | Now |
+| --- | --- |
+| `@supersolutions/super-chat-core` (and `/openai`, `/anthropic`, `/gemini`) | `@supersolutions/super-harness-core` |
+| `@supersolutions/super-chat-server` | `@supersolutions/super-harness-server/host` |
+
+The exported names are the same. Versions already published keep working.
+
+### Added
+
+- `super-chat-router` re-exports the Super Router provider, which now lives in
+  `@supersolutions/super-harness-core/super-router`. The names and behaviour are the same; a 429 or 503 is now sent
+  again under the same idempotency key.
+- Retry and Edit work for an agent on a server: `createRunRunner` sends `userTurn`, which of the person's messages
+  is replaced.
+- An agent on a server can use tools on the person's screen: `createRunRunner({ clientTools })`, and
+  `pluginCardKinds` / `pluginClientTools` / `runPluginTools` for a plugin, both ends from one.
+
 ## 0.12.0
 
 ### Added

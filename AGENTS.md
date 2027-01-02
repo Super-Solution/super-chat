@@ -15,24 +15,25 @@ Anthropic and Gemini adapters, no LLM SDK) and gives the agent cards to answer w
 Packages depend only downward:
 
 ```
-core  <-  client / server / ui-core  <-  react  <-  ui
+engine  <-  client / ui-core  <-  react  <-  ui
                                      react, ui  <-  react-native   (ui's platform-neutral mobile-agent entries)
-core  <-  router                     core, ui   <-  plugin
+engine  <-  router               engine, ui   <-  plugin
 ```
 
-`core` is isomorphic: no React, no DOM, no LLM SDK. `router`, `plugin` and `react-native` also depend on
+The engine is not here: it is `@supersolutions/super-harness-core` from [Super Harness](https://github.com/Super-Solution/super-harness), and the server
+is `@supersolutions/super-harness-server`. Super Chat draws. A change to messages, tools, models or memory goes there. `router`, `plugin` and `react-native` also depend on
 `@supersolutions/super-protocol` (from npm, pinned exactly, all at the same version). `pnpm check:architecture`
 (`scripts/check-architecture.mjs`) enforces the table; a new public package must be given a layer there.
 
-Folders: `packages/{core,client,ui-core}`, `packages/bindings/{react,react-ui,react-native}`,
-`packages/integrations/{plugin,router}`, `backends/typescript/server`, `apps/playground`, `apps/site`,
+Folders: `packages/{client,ui-core}`, `packages/bindings/{react,react-ui,react-native}`,
+`packages/integrations/{plugin,router}`, `apps/playground`, `apps/site`,
 `examples/`, browser specs in `tests/`.
 
 ## The gate
 
 Run `pnpm verify` before you call work done. It runs, in order:
 `pnpm check:architecture` → `pnpm build` → `pnpm check:size` (bundle budgets per import) → `pnpm typecheck` →
-`pnpm test` (vitest). Build before typecheck: the bindings resolve `core` through its built `dist`.
+`pnpm test` (vitest). Build before typecheck: the packages resolve each other through their built `dist`.
 
 `pnpm test:rwd` runs the Playwright specs in `tests/` at four viewports. It needs a launchable Chromium
 (see `playwright.config.ts`); it is not part of `pnpm verify`.

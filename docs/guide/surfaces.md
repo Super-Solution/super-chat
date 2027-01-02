@@ -15,7 +15,7 @@ import { AgentClient } from "@supersolutions/super-chat-client";
 import {
   BUILTIN_CARDS, CardRegistry, ContextBuilder, SkillRegistry, SurfaceCatalogue, ToolRegistry,
   createLoadSkillTool, createSurfaceContextSource, createSurfaceSkill, createSurfaceTools,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 
 const cards = new CardRegistry(BUILTIN_CARDS);
 const catalogue = new SurfaceCatalogue({ cards });

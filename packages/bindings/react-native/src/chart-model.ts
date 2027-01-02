@@ -1,4 +1,4 @@
-import type { CardValueFormat, ChartAnnotation, ChartCard, ChartSeries } from "@supersolutions/super-chat-core";
+import type { CardValueFormat, ChartAnnotation, ChartCard, ChartSeries } from "@supersolutions/super-harness-core";
 import { nativeCardLabels, type NativeCardLabels } from "./native-card-labels.js";
 
 type Candle = NonNullable<ChartCard["candles"]>[number];

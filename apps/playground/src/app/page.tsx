@@ -23,10 +23,10 @@ import styles from "@/components/home/home.module.css";
 // The custom kind registers beside the built-ins, exactly as a host would.
 const RENDERERS: CardRendererMap = { ...BUILTIN_RENDERERS, vendorQuote: VendorQuoteView };
 
-const INSTALL = "pnpm add @supersolutions/super-chat-core @supersolutions/super-chat-react @supersolutions/super-chat-ui";
+const INSTALL = "pnpm add @supersolutions/super-harness-core @supersolutions/super-chat-react @supersolutions/super-chat-ui";
 
 const PROXY_CODE = `// app/api/agent/route.ts
-import { createProxyHandler } from "@supersolutions/super-chat-server";
+import { createProxyHandler } from "@supersolutions/super-harness-server/host";
 
 export const POST = createProxyHandler({
   providers: {
@@ -233,7 +233,7 @@ export default function Home() {
               <div><span className={styles.mono}>superchat</span><small>Apache-2.0 · v0.7.1</small><small>Sample data on this site is synthetic.</small></div>
               <div><strong>Library</strong><a href="#cards">Cards</a><a href="#materials">Materials</a><a href="#backend">Backend</a><a href="#flavors">Flavors</a></div>
               <div><strong>Build</strong><Link href="/install">Install</Link><Link href="/docs">Guide</Link><Link href={playgroundPath("/cards")}>Playground</Link><a href={`${REPO_URL}/blob/main/CHANGELOG.md`}>Changelog</a></div>
-              <div><strong>Project</strong><a href={REPO_URL}>GitHub</a><a href="https://www.npmjs.com/package/@supersolutions/super-chat-core">npm</a><a href={`${REPO_URL}/blob/main/LICENSE`}>License</a></div>
+              <div><strong>Project</strong><a href={REPO_URL}>GitHub</a><a href="https://www.npmjs.com/package/@supersolutions/super-harness-core">npm</a><a href={`${REPO_URL}/blob/main/LICENSE`}>License</a></div>
             </div>
           </div>
         </footer>

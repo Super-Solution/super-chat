@@ -23,7 +23,7 @@ import {
   type Skill,
   type ThreadStore,
   type ToolDefinition,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { createDemoTransport, type DemoScript, type DemoStep } from "../demo-transport";
 
 export type ExperienceId = "legal" | "companion" | "defi";

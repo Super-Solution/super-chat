@@ -7,7 +7,7 @@ gives the agent a **flexible visual vocabulary** to answer with.
 Not a chat app. The thing chat apps leave to you.
 
 ```bash
-npm install @supersolutions/super-chat-core @supersolutions/super-chat-react @supersolutions/super-chat-ui
+npm install @supersolutions/super-harness-core @supersolutions/super-chat-react @supersolutions/super-chat-ui
 ```
 
 ```ts
@@ -20,14 +20,14 @@ downward: `core` ← `client` / `server` / `ui-core` ← `react` ← `ui`, with
 `react-native` on top of `react` (and `ui`'s platform-neutral Mobile Agent
 entries), and the `router` and `plugin`
 integrations on `core` (the plugin host also on `ui`). Install only the layers
-you need (for example `core` + `server` for a headless proxy, or `core` +
+you need (for example `super-harness-server` for a headless proxy, or `super-harness-core` +
 `client` for a non-React front end). See [docs/PACKAGES.md](docs/PACKAGES.md).
 
 | package | what it is |
 | --- | --- |
-| [`@supersolutions/super-chat-core`](packages/core/README.md) | provider-agnostic engine — no React, isomorphic |
+| [`@supersolutions/super-harness-core`](https://github.com/Super-Solution/super-harness/tree/main/packages/core#readme) | the engine, from Super Harness: no React, isomorphic |
 | [`@supersolutions/super-chat-client`](packages/client/README.md) | framework-agnostic `AgentClient` and store — threads, run control, no React |
-| [`@supersolutions/super-chat-server`](backends/typescript/server/README.md) | `createProxyHandler` — the allowlisting BFF route for Next.js, Hono, Workers |
+| [`@supersolutions/super-harness-server/host`](https://github.com/Super-Solution/super-harness/tree/main/backends/typescript/server#readme) | `createProxyHandler`, the allowlisting BFF route for Next.js, Hono, Workers, and resumable runs |
 | [`@supersolutions/super-chat-ui-core`](packages/ui-core/README.md) | headless UI logic — markdown, formatting, export — no React or DOM |
 | [`@supersolutions/super-chat-router`](packages/integrations/router/README.md) | routes calls through Super Router or any `InferenceGateway`, with idempotency and typed errors |
 | [`@supersolutions/super-chat-plugin`](packages/integrations/plugin/README.md) | installs a `ChatPlugin` (editor, chart, ...) into the card registry and renders its cards |
@@ -334,7 +334,7 @@ The server half is ~10 lines and **allowlists paths**, because a proxy that
 forwards any path is an open relay for your API key:
 
 ```ts
-import { createProxyHandler } from "@supersolutions/super-chat-server";
+import { createProxyHandler } from "@supersolutions/super-harness-server/host";
 
 export const POST = createProxyHandler({
   providers: {
@@ -355,7 +355,7 @@ The handler does no rate limiting or quota accounting itself; that belongs in
 `authorize`, which runs before anything is forwarded and can return a `429`.
 `upstreamTimeoutMs` (off by default) answers `504` when the provider sends no
 response headers in time, and never cuts a stream that has started. See the
-[server README](backends/typescript/server/README.md#limits).
+[server README](https://github.com/Super-Solution/super-harness/tree/main/backends/typescript/server#readme).
 
 ### Provider profiles: official and compatible endpoints
 
@@ -507,7 +507,7 @@ proxy streaming are all exercised with no key and no network.
 
 ## Status
 
-v0.12.0. Working and tested; API not frozen.
+v0.13.0. Working and tested; API not frozen.
 
 **Built:** OpenAI adapter (Responses + Chat Completions + background jobs) and
 Anthropic adapter (`/v1/messages`, thinking-signature replay), Gemini adapter

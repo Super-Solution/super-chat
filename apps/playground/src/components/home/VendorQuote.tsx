@@ -1,4 +1,4 @@
-import type { CardSpec } from "@supersolutions/super-chat-core";
+import type { CardSpec } from "@supersolutions/super-harness-core";
 import type { CardRendererProps } from "@supersolutions/super-chat-ui";
 
 // A host-defined card kind, rendered through the same registry as the 23

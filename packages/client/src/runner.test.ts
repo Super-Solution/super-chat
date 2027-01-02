@@ -12,7 +12,7 @@ import {
   type Message,
   type RunConfig,
   type RunEvent,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { AgentClient, type TurnContext, type TurnRunner } from "./client.js";
 import { serverRunConfig } from "./server-run.js";
 

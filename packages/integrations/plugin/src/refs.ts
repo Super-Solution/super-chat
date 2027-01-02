@@ -1,4 +1,4 @@
-import type { CardRef, CardRefEvent, CardRefHost, CardRefResult } from "@supersolutions/super-chat-core";
+import type { CardRef, CardRefEvent, CardRefHost, CardRefResult } from "@supersolutions/super-harness-core";
 import type { MountController } from "./controller.js";
 
 // The cards on screen, by the id a reference names.

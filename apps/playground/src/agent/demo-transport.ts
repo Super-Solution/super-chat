@@ -10,7 +10,7 @@
 // a check that the request we build is one a real endpoint would accept, since
 // the script reads the request to decide what to answer.
 
-import { estimateJsonTokens, estimateTokens, type Transport, type TransportRequest } from "@supersolutions/super-chat-core";
+import { estimateJsonTokens, estimateTokens, type Transport, type TransportRequest } from "@supersolutions/super-harness-core";
 
 type ResponsesItem = {
   type: string;

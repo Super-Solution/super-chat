@@ -11,7 +11,7 @@ import {
   type CardSourceRunner,
   type ToolDefinition,
   type Transport,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { AgentProvider } from "@supersolutions/super-chat-react";
 import { CardSourceStore, useCardSourceBinding, type CardSourceBinding } from "./card-source.js";

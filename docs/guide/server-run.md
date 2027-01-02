@@ -22,7 +22,7 @@ AgentClient ── runAgent ── provider         AgentClient ── runner �
 
 ```ts
 import { AgentClient, serverRunConfig, type TurnRunner } from "@supersolutions/super-chat-client";
-import { parseSSE, type RunEvent } from "@supersolutions/super-chat-core";
+import { parseSSE, type RunEvent } from "@supersolutions/super-harness-core";
 
 const runner: TurnRunner = async function* (messages, config, turn) {
   const response = await fetch(`/api/threads/${turn.threadId}/turns`, {
@@ -57,13 +57,16 @@ The runner is called with:
 | `turn.kind` | What started the turn: `send`, `regenerate`, `edit`, `surface-event` or `resume`. |
 | `turn.stopRequested` | Whether the person asked for the stop. See [Stop is not leave](#stop-is-not-leave). |
 
+`createRunRunner` also sends `userTurn` with `regenerate` and `edit`: which of the person's messages is replaced,
+counted from 0. Super Harness's run routes redo the conversation from there.
+
 A throw becomes the turn's error. If your server cannot do something the client offers, such as
 `regenerate` on a history it does not fork, throw from that kind and hide the control.
 
 ## What to yield
 
 The same events `runAgent` yields, with the same ordering rules (they are at the top of
-`packages/core/src/runtime/events.ts`). A minimal turn is:
+`runtime/events.ts` in Super Harness). A minimal turn is:
 
 ```
 run-start → text-delta … → run-finish
@@ -163,7 +166,7 @@ nothing.
 
 ```ts
 // server
-import { createRunHandler, createRunHost, createSqlRunStore, runSqlSchema } from "@supersolutions/super-chat-server";
+import { createRunHandler, createRunHost, createSqlRunStore, runSqlSchema } from "@supersolutions/super-harness-server/host";
 
 await query(runSqlSchema(), []); // once; two tables, Postgres
 
@@ -198,6 +201,26 @@ const client = new AgentClient(serverRunConfig({ runner: createRunRunner(), card
 `createRunRunner` starts the turn, follows its events and, when the connection drops, asks again from the last number
 it saw. `resume()` picks a live turn up after a reload, a waiting card included. Stop cancels the run; opening another
 thread does not.
+
+### Tools on the person's screen
+
+An agent's declared tool with `client: true` acts on what the person has open, so the server waits and the app runs
+it. Give the runner what runs them; a call it answers shows no card. With a plugin, both ends come from the plugin:
+
+```ts
+// server: the agent shows the plugin's cards and declares its tools
+import { pluginCardKinds, pluginClientTools } from "@supersolutions/super-chat-plugin/headless";
+const agent = { id: "analyst", model, instructions, tools: ["cards"], cardKinds: pluginCardKinds(chartPlugin), customTools: pluginClientTools(chartPlugin) };
+
+// browser: the screen runs them
+import { runPluginTools } from "@supersolutions/super-chat-plugin/headless";
+createRunRunner({ url: "/api/agents/analyst/runs", clientTools: runPluginTools(chartPlugin) });
+```
+
+A tool the plugin marks `confirm` asks on an approval card first. Your own `clientTools` is a function of
+`{ callId, name, input, approved, resumed, signal }` that returns the result, or `undefined` for a call that is not
+its own. `resumed` is a turn picked up after a reload, where the call may have run already: `runPluginTools` then
+runs only tools that read, and any other waits until the person stops the turn.
 
 What holds:
 
@@ -282,7 +305,7 @@ A tool that searches the web or calls a vendor sends words the model wrote from 
 `withEgressGuard` and give the host's own rules:
 
 ```ts
-import { createEgressGuard, egressRules, withEgressGuard } from "@supersolutions/super-chat-core";
+import { createEgressGuard, egressRules, withEgressGuard } from "@supersolutions/super-harness-core";
 
 const guard = createEgressGuard({
   maxChars: 200,

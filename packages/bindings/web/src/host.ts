@@ -2,9 +2,9 @@
 // in it read.
 
 import type { AgentClient } from "@supersolutions/super-chat-client";
-import { BUILTIN_CARDS, CardRegistry, type CardRefHost } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, type CardRefHost } from "@supersolutions/super-harness-core";
 import { CardSourceStore, clientCardSourceRunner, enLabels, mergeLabels, type CardSourceCheck, type FormatOptions, type LabelsOverride, type MarkdownOptions } from "@supersolutions/super-chat-ui-core";
-import type { CardSourceRunner } from "@supersolutions/super-chat-core";
+import type { CardSourceRunner } from "@supersolutions/super-harness-core";
 import type { CardMount } from "@supersolutions/super-protocol";
 import { render, unmount, type Child } from "./dom.js";
 import { createClips, type Clips } from "./clips.js";

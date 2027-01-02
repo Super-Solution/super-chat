@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Card, CardSpec } from "@supersolutions/super-chat-core";
+import type { Card, CardSpec } from "@supersolutions/super-harness-core";
 import { CardRenderer, CardRendererProvider } from "../renderer-registry.js";
 import { BUILTIN_RENDERERS } from "./index.js";
 

@@ -1,7 +1,7 @@
 // Every card kind a registry knows, each drawn live from a sample beside the spec that made it, with a replay of the
 // card arriving. For your own docs page or development tools.
 
-import { BUILTIN_CARDS, CardRegistry, parsePartialJson, type CardAction, type CardKindDefinition, type CardSpec } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, parsePartialJson, type CardAction, type CardKindDefinition, type CardSpec } from "@supersolutions/super-harness-core";
 import { h, view, type Child, type VNode } from "./dom.js";
 import { createEnvBase, makeEnv, mount, type CardOptions, type MountHandle } from "./host.js";
 import { cardView, skeleton } from "./renderer.js";

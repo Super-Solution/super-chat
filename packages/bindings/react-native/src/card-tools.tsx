@@ -3,7 +3,7 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, Share, Text, TextInput, View } from "react-native";
-import { buildMailto, type BuiltinCard, type EmailCard } from "@supersolutions/super-chat-core";
+import { buildMailto, type BuiltinCard, type EmailCard } from "@supersolutions/super-harness-core";
 import { citedDate, diffLines, formatDelta, formatValue, safeHref, sortRows, tableToTsv, type Labels } from "@supersolutions/super-chat-ui-core";
 import { MarkdownActions } from "./markdown.js";
 import { useChatLayout, type ChatTheme } from "./theme.js";

@@ -28,7 +28,7 @@ export type { FeedbackFormConfig } from "./feedback.js";
 export type { MessageFeedback } from "./env.js";
 export type { CardMount } from "@supersolutions/super-protocol";
 export { zhTW, enLabels, createMemoryManager, type Labels, type LabelsOverride, type MemoryManager } from "@supersolutions/super-chat-ui-core";
-export { createThreadStatuses, type ThreadStatus } from "@supersolutions/super-chat-core";
+export { createThreadStatuses, type ThreadStatus } from "@supersolutions/super-harness-core";
 export {
   actionState, appState, attachmentsState, branchState, cardActionState, cardsState, contextTraceState, jobsState,
   partialToolsState, runState, select, skillsState, streamingTextState, surfaceState, surfacesState,

@@ -1,4 +1,4 @@
-import type { CardRef, CardRefEvent, CardRefResult } from "@supersolutions/super-chat-core";
+import type { CardRef, CardRefEvent, CardRefResult } from "@supersolutions/super-harness-core";
 import type { CardMount, CardMountContext, CardMountHandle } from "@supersolutions/super-protocol";
 
 /** A card handle that may answer references (`ref()` is optional in super-protocol 0.3.0); one without it does not answer. */

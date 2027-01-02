@@ -1,6 +1,6 @@
 {
   "name": "@supersolutions/super-chat-react",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "engines": { "node": ">=20" },
   "description": "React bindings for superchat: hooks over the framework-agnostic AgentClient (thread state, run control, card actions, context inspection).",
   "license": "Apache-2.0",
@@ -54,7 +54,7 @@
   },
   "dependencies": {
     "@supersolutions/super-chat-client": "workspace:*",
-    "@supersolutions/super-chat-core": "workspace:*"
+    "@supersolutions/super-harness-core": "0.1.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.2",

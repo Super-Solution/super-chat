@@ -3,7 +3,7 @@
 Super Chat's screens with no UI framework: the thread, composer and cards, the thread list, memory panel, side chat and the rest. `-element`, `-vue`, `-svelte` and `-solid` are built on it; use it directly for plain TypeScript or a framework without a package. It looks and behaves like the React views and shares their stylesheet.
 
 ```bash
-npm install @supersolutions/super-chat-web @supersolutions/super-chat-client @supersolutions/super-chat-core
+npm install @supersolutions/super-chat-web @supersolutions/super-chat-client @supersolutions/super-harness-core
 ```
 
 ```ts
@@ -11,7 +11,7 @@ npm install @supersolutions/super-chat-web @supersolutions/super-chat-client @su
 import { AgentClient } from "@supersolutions/super-chat-client";
 import {
   BUILTIN_CARDS, CardRegistry, ContextBuilder, createBuiltinTools, createOpenAIProvider, createProxyTransport, SkillRegistry, ToolRegistry,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 
 // What the model can draw, know and call. Add your own skills and tools here.
 const skills = new SkillRegistry([]);
@@ -50,7 +50,7 @@ The chat fills the element around it, so give that one a height. To follow the c
 Name the kind once, so the agent can produce it and the client validates it:
 
 ```ts
-import { BUILTIN_CARDS, CardRegistry, defineCardKind } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, defineCardKind } from "@supersolutions/super-harness-core";
 
 export const vendorQuote = defineCardKind({
   kind: "vendorQuote",

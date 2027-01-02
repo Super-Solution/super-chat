@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@supersolutions/super-chat-core": "file:.tarballs/super-chat-core.tgz",
+    "@supersolutions/super-harness-core": "file:.tarballs/super-harness-core.tgz",
     "@supersolutions/super-chat-client": "file:.tarballs/super-chat-client.tgz",
     "@supersolutions/super-chat-react": "file:.tarballs/super-chat-react.tgz",
     "@supersolutions/super-chat-ui": "file:.tarballs/super-chat-ui.tgz",
@@ -41,7 +41,7 @@
   "pnpm": {
     "overrides": {
       "@supersolutions/super-protocol": "file:.tarballs/super-protocol.tgz",
-      "@supersolutions/super-chat-core": "file:.tarballs/super-chat-core.tgz",
+      "@supersolutions/super-harness-core": "file:.tarballs/super-harness-core.tgz",
       "@supersolutions/super-chat-client": "file:.tarballs/super-chat-client.tgz",
       "@supersolutions/super-chat-react": "file:.tarballs/super-chat-react.tgz",
       "@supersolutions/super-chat-ui": "file:.tarballs/super-chat-ui.tgz",

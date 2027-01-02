@@ -1,5 +1,5 @@
 import { AgentClient } from "@supersolutions/super-chat-client";
-import { BUILTIN_CARDS, CardRegistry, ContextBuilder, ToolRegistry, createBuiltinTools } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, ContextBuilder, ToolRegistry, createBuiltinTools } from "@supersolutions/super-harness-core";
 import { installChatPlugin } from "@supersolutions/super-chat-plugin";
 import { createSuperRouterGateway, createSuperRouterProvider } from "@supersolutions/super-chat-router";
 import { createChartChatPlugin } from "@supersolutions/super-chart-chat-plugin";

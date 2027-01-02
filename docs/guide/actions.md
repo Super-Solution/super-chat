@@ -24,7 +24,7 @@ All four go through `executeToolCall`, so there is one gate, not four:
 ## Define
 
 ```ts
-import { defineAction } from "@supersolutions/super-chat-core";
+import { defineAction } from "@supersolutions/super-harness-core";
 
 export const requestPurchase = defineAction<{ vendor: string; amount: number }>({
   name: "requestPurchase",
@@ -58,7 +58,7 @@ export const requestPurchase = defineAction<{ vendor: string; amount: number }>(
 ## The agent
 
 ```ts
-import { ToolRegistry, registerActions } from "@supersolutions/super-chat-core";
+import { ToolRegistry, registerActions } from "@supersolutions/super-harness-core";
 
 const tools = registerActions(new ToolRegistry(), [requestPurchase, lookupVendor]);
 // each action lands in its own presets; toolResolution: { presets: ["observer", "executor"] }
@@ -102,7 +102,7 @@ transcript entry, no turn. See [Custom cards](custom-cards.md).
 ## HTTP
 
 ```ts
-import { createActionHandler } from "@supersolutions/super-chat-server";
+import { createActionHandler } from "@supersolutions/super-harness-server/host";
 
 const actions = createActionHandler({
   actions: [requestPurchase, lookupVendor],
@@ -145,7 +145,7 @@ was made is checked again on each call: a non-read tool with no `authorize` answ
 ## MCP
 
 ```ts
-import { createMcpServer } from "@supersolutions/super-chat-server";
+import { createMcpServer } from "@supersolutions/super-harness-server/host";
 
 const mcp = createMcpServer({
   name: "purchasing",
@@ -209,7 +209,7 @@ the MCP server the tokens' `authenticate`.
 ```ts
 import {
   accessTokenSqlSchema, createAccessTokenHandler, createAccessTokens, createMcpServer, createSqlAccessTokenStore,
-} from "@supersolutions/super-chat-server";
+} from "@supersolutions/super-harness-server/host";
 
 // Run accessTokenSqlSchema() once. `query` is your driver's: (text, params) => pool.query(text, params).
 const tokens = createAccessTokens({ store: createSqlAccessTokenStore({ query }) });
@@ -280,7 +280,7 @@ and no funds move.
 To check it without a model, call it with the repo's own client:
 
 ```ts
-import { McpClient, createHttpTransport } from "@supersolutions/super-chat-core";
+import { McpClient, createHttpTransport } from "@supersolutions/super-harness-core";
 
 const client = new McpClient({
   transport: createHttpTransport({ baseUrl: "http://localhost:3210/api/supwallet/mcp" }),

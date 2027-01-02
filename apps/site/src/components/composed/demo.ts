@@ -17,7 +17,7 @@ import {
   createSurfaceSkill,
   createSurfaceTools,
   type ToolDefinition,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { createDemoTransport, type DemoScript } from "@/agent/demo-transport";
 import { SCENARIOS } from "./scenarios";
 

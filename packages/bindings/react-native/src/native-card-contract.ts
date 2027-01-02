@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { Card, CardAction, CardKindDefinition, CardRefHost, CardRegistry } from "@supersolutions/super-chat-core";
+import type { Card, CardAction, CardKindDefinition, CardRefHost, CardRegistry } from "@supersolutions/super-harness-core";
 import type { ChatTheme } from "./theme.js";
 
 type Mode = "light" | "dark";

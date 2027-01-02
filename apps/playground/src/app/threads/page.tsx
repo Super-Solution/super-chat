@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { AgentProvider } from "@supersolutions/super-chat-react";
-import { assistantMessage, createMemoryThreadStore, threadSnapshot, userMessage, type ThreadStatus } from "@supersolutions/super-chat-core";
+import { assistantMessage, createMemoryThreadStore, threadSnapshot, userMessage, type ThreadStatus } from "@supersolutions/super-harness-core";
 import { BUILTIN_RENDERERS, CardRendererProvider, Composer, Thread, ThreadList } from "@supersolutions/super-chat-ui";
 import { buildContextBuilder, buildProvider, buildTransport, toolRegistry } from "@/agent/setup";
 import { PanelHeader } from "@/components/Shell";

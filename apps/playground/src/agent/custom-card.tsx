@@ -4,7 +4,7 @@
 // file. The /cards page registers both and shows the card live, answered, rejected by its validator and
 // expired. docs/guide/custom-cards.md walks through the same file.
 
-import { defineCardKind } from "@supersolutions/super-chat-core";
+import { defineCardKind } from "@supersolutions/super-harness-core";
 import { Card, defineCardView, type CardExpiredProps, type CardRendererProps } from "@supersolutions/super-chat-ui";
 
 /** The spec, as the model sends it. A custom kind may name its domain: it belongs to one. */

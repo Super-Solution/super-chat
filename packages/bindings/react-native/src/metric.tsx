@@ -1,5 +1,5 @@
 import { Text, View } from "react-native";
-import type { FunnelCard, GaugeCard } from "@supersolutions/super-chat-core";
+import type { FunnelCard, GaugeCard } from "@supersolutions/super-harness-core";
 import type { ChatTheme } from "./theme.js";
 import type { NativeCardLabels } from "./native-card-labels.js";
 import { fraction, displayNumber } from "./chart-model.js";

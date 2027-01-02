@@ -262,7 +262,7 @@ A model can write a marker for a source that is not there, or list one that noth
 the thread and says which; what you do about it is yours.
 
 ```ts
-import { checkCitations, type BeforeFinish } from "@supersolutions/super-chat-core";
+import { checkCitations, type BeforeFinish } from "@supersolutions/super-harness-core";
 
 const beforeFinish: BeforeFinish = ({ text, messages }) => {
   const { invalid, unverified } = checkCitations(text, messages, {

@@ -3,14 +3,14 @@
 `<super-chat>`: the Super Chat thread and composer as a web component, for plain HTML, Angular or any framework. No UI framework is inside and none is installed with it. Vue, Svelte and Solid also have packages of their own (`@supersolutions/super-chat-vue`, `-svelte`, `-solid`), where your own cards are components of that framework.
 
 ```bash
-npm install @supersolutions/super-chat-element @supersolutions/super-chat-client @supersolutions/super-chat-core
+npm install @supersolutions/super-chat-element @supersolutions/super-chat-client @supersolutions/super-harness-core
 ```
 
 ```ts
 import { AgentClient } from "@supersolutions/super-chat-client";
 import {
   BUILTIN_CARDS, CardRegistry, ContextBuilder, createBuiltinTools, createOpenAIProvider, createProxyTransport, SkillRegistry, ToolRegistry,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { defineSuperChat } from "@supersolutions/super-chat-element";
 import "@supersolutions/super-chat-element/styles.css";
 

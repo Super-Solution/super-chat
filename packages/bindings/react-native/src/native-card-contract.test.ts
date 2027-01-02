@@ -1,4 +1,4 @@
-import { BUILTIN_CARDS, CardRegistry, defineCardKind, type Card } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, defineCardKind, type Card } from "@supersolutions/super-harness-core";
 import { describe, expect, it, vi } from "vitest";
 import { createNativeCardProps, resolveCardRules, type NativeCardResponse } from "./native-card-contract.js";
 import type { ChatTheme } from "./theme.js";

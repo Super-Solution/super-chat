@@ -11,7 +11,7 @@ import {
   type CardSource,
   type CardSourceRunner,
   type CardSpec,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 
 /** Where a bound card's data stands. */
 export type CardSourceState = {

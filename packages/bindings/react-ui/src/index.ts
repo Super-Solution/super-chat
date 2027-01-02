@@ -190,7 +190,7 @@ export {
   type ThreadListLabels,
 } from "./labels.js";
 export { MarkdownProvider, useMarkdownOptions, type MarkdownProviderProps } from "./markdown-options.js";
-export type { CardRef, CardRefEvent, CardRefHost, CardRefResult } from "@supersolutions/super-chat-core";
+export type { CardRef, CardRefEvent, CardRefHost, CardRefResult } from "@supersolutions/super-harness-core";
 export { DocumentQuoteProvider, useDocumentQuotes, type QuoteBus } from "./quotes.js";
 
 export {

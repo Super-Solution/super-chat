@@ -1,6 +1,6 @@
 # @supersolutions/super-chat-client
 
-The framework-agnostic client for [@supersolutions/super-chat-core](../core/README.md). One
+The framework-agnostic client for [@supersolutions/super-harness-core](../core/README.md). One
 `AgentClient` store per thread: it owns the state, drives `runAgent()`, and persists
 threads and jobs. It has no UI framework dependency, so React, Vue, Svelte, React Native or a
 plain script can all bind to the same client.
@@ -20,7 +20,7 @@ Framework bindings live in their own packages, for example
 ## Install
 
 ```bash
-pnpm add @supersolutions/super-chat-core @supersolutions/super-chat-client
+pnpm add @supersolutions/super-harness-core @supersolutions/super-chat-client
 ```
 
 ## Develop

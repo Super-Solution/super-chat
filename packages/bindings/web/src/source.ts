@@ -1,7 +1,7 @@
 // A card bound to a tool (`source`): the line at its foot saying how old its data is, the Refresh button, and the
 // timer of a card that refreshes itself. The rules are ui-core's, shared with the React binding.
 
-import { CARD_SOURCE_LIMITS, getCardSource, type Card, type CardSource } from "@supersolutions/super-chat-core";
+import { CARD_SOURCE_LIMITS, getCardSource, type Card, type CardSource } from "@supersolutions/super-harness-core";
 import { refreshCardSource, startTimedRefresh, type CardSourceState } from "@supersolutions/super-chat-ui-core";
 import { h, view, type VNode } from "./dom.js";
 import type { Env } from "./env.js";

@@ -8,7 +8,7 @@
 // theme colours instead of fighting them.
 
 import { useId, useMemo } from "react";
-import type { ChartCard } from "@supersolutions/super-chat-core";
+import type { ChartCard } from "@supersolutions/super-harness-core";
 import type { CardRendererProps } from "../renderer-registry.js";
 import { CHART_LAYOUTS, CHART_MAX_MARKS, CHART_PALETTE, axisLabels, buildChartModel, thin, type ChartModel } from "@supersolutions/super-chat-ui-core";
 import { useFormatOptions } from "./FormattedValue.js";

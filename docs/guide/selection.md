@@ -58,7 +58,7 @@ lays itself out around it.
 
 ## Clips
 
-What rides with a message is a **clip** (`ContextClip` in `super-chat-core`): an `excerpt` (words
+What rides with a message is a **clip** (`ContextClip` in `super-harness-core`): an `excerpt` (words
 selected in the conversation) or `annotations` (comments pinned on a document in an editor, see Super
 Editor's annotations). A clip is flattened into the message's own text for the model and kept
 structurally on `message.metadata.contextClips`, which never reaches a provider; `stripClips` takes the

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CardRegistry, defineCardKind } from "@supersolutions/super-chat-core";
+import { CardRegistry, defineCardKind } from "@supersolutions/super-harness-core";
 import { Card } from "./Card.js";
 import { CardRendererProvider } from "../renderer-registry.js";
 import { LabelsProvider, zhTW } from "../labels.js";

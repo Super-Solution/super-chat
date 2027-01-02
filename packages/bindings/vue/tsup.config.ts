@@ -7,5 +7,5 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   target: "es2022",
-  external: ["vue", "@supersolutions/super-chat-core", "@supersolutions/super-chat-client", "@supersolutions/super-chat-web"],
+  external: ["vue", "@supersolutions/super-harness-core", "@supersolutions/super-chat-client", "@supersolutions/super-chat-web"],
 });

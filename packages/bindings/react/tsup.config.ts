@@ -7,5 +7,5 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   target: "es2022",
-  external: ["react", "@supersolutions/super-chat-core", "@supersolutions/super-chat-client"],
+  external: ["react", "@supersolutions/super-harness-core", "@supersolutions/super-chat-client"],
 });

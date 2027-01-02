@@ -7,7 +7,7 @@
 // local process by definition), and refuses everything else. A real host checks
 // its signed-in person here instead, and passes their id on as `vars`.
 
-import type { ActionAuthorize } from "@supersolutions/super-chat-server";
+import type { ActionAuthorize } from "@supersolutions/super-harness-server/host";
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 

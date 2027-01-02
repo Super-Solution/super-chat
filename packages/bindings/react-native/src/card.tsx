@@ -1,6 +1,6 @@
 import { Component, createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
-import { BUILTIN_CARDS, CardRegistry, type BuiltinCard, type Card, type CardAction, type CardKindDefinition } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry, type BuiltinCard, type Card, type CardAction, type CardKindDefinition } from "@supersolutions/super-harness-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { DARK_THEME, LIGHT_THEME, useChatLayout, useChatTheme, type ChatTheme } from "./theme.js";
 import { Interactive } from "./interactive.js";

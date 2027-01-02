@@ -23,7 +23,7 @@ const program = ts.createProgram(files, {
   baseUrl: root,
   paths: {
     "@supersolutions/super-chat-client": ["packages/client/dist/index.d.ts"],
-    "@supersolutions/super-chat-core": ["packages/core/dist/index.d.ts"],
+    "@supersolutions/super-harness-core": ["packages/client/node_modules/@supersolutions/super-harness-core/dist/index.d.ts"],
     "@supersolutions/super-chat-web": ["packages/bindings/web/dist/index.d.ts"],
     "@supersolutions/super-chat-element": ["packages/bindings/element/dist/index.d.ts"],
   },

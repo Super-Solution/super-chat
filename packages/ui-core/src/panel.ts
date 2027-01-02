@@ -2,7 +2,7 @@
 // Every binding runs it; it is a separate file because the rules (what a close does to the tabs,
 // who takes over when the active tab is closed) are the part worth testing without a DOM.
 
-import type { Card } from "@supersolutions/super-chat-core";
+import type { Card } from "@supersolutions/super-harness-core";
 
 export type PanelState = {
   cards: Card[];

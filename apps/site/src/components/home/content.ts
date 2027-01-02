@@ -1,4 +1,4 @@
-export const PROXY_CODE = `import { createProxyHandler } from "@supersolutions/super-chat-server";
+export const PROXY_CODE = `import { createProxyHandler } from "@supersolutions/super-harness-server/host";
 
 export const POST = createProxyHandler({
   providers: {
@@ -21,12 +21,12 @@ export const TRACE = [
 ];
 
 export const PACKAGES = [
-  { name: "super-chat-core", description: "The provider-neutral engine. It runs without React." },
+  { name: "super-harness-core", description: "The provider-neutral engine. It runs without React." },
   { name: "super-chat-client", description: "Threads and run control for any front end." },
-  { name: "super-chat-server", description: "The proxy route that keeps your keys on your server." },
+  { name: "super-harness-server", description: "Keeps your keys on your server, and runs long tasks." },
   { name: "super-chat-react", description: "Hooks, thread state and card actions." },
   { name: "super-chat-ui", description: "Card renderers, chat parts and the context inspector." },
 ];
 
 export const CREATE_APP = "npx create-super-app@latest my-agent";
-export const INSTALL_ALL = "pnpm add @supersolutions/super-chat-core @supersolutions/super-chat-react @supersolutions/super-chat-ui";
+export const INSTALL_ALL = "pnpm add @supersolutions/super-harness-core @supersolutions/super-chat-react @supersolutions/super-chat-ui";

@@ -1,7 +1,7 @@
 // The form that opens when a reader marks an answer bad: the host's reasons, an optional note, and, only if the host
 // asks, a consent that starts unchecked and that only the reader checks.
 
-import { FEEDBACK_NOTE_LIMIT, normalizeFeedback, type FeedbackDetail, type FeedbackReason, type Message } from "@supersolutions/super-chat-core";
+import { FEEDBACK_NOTE_LIMIT, normalizeFeedback, type FeedbackDetail, type FeedbackReason, type Message } from "@supersolutions/super-harness-core";
 import { feedbackFormLabelsEn, type FeedbackFormLabels } from "@supersolutions/super-chat-ui-core";
 import { h, view, type VNode } from "./dom.js";
 

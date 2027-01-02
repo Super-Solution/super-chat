@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { type CardAction, type CardSpec } from "@supersolutions/super-chat-core";
+import { type CardAction, type CardSpec } from "@supersolutions/super-harness-core";
 import { BUILTIN_RENDERERS, CardCatalog, CardRenderer, CardRendererProvider, CardSourceProvider } from "@supersolutions/super-chat-ui";
 import { PanelHeader, SpecSplit } from "@/components/Shell";
 import { CARD_SAMPLES } from "@/agent/card-samples";

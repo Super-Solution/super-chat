@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { quotesOf, type Card, type DocumentQuoteRef, type Message } from "@supersolutions/super-chat-core";
+import { quotesOf, type Card, type DocumentQuoteRef, type Message } from "@supersolutions/super-harness-core";
 import { useAgentState, useCardAction } from "@supersolutions/super-chat-react";
 import { CardRenderer } from "@supersolutions/super-chat-ui";
 import { playgroundPath } from "@/agent/deployment";

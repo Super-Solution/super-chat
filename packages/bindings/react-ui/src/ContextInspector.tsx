@@ -8,7 +8,7 @@
 // request is what makes one debuggable.
 
 import { useContextTrace, useSkills, useTools } from "@supersolutions/super-chat-react";
-import type { TraceEntry } from "@supersolutions/super-chat-core";
+import type { TraceEntry } from "@supersolutions/super-harness-core";
 
 const STATUS_TONE: Record<TraceEntry["status"], string> = {
   included: "positive",

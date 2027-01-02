@@ -10,7 +10,7 @@
 // confirm action); this one is dev-only and refuses any request that did not
 // reach a loopback host. See docs/guide/actions.md.
 
-import { createMcpServer } from "@supersolutions/super-chat-server";
+import { createMcpServer } from "@supersolutions/super-harness-server/host";
 import { supWalletActions } from "../../../../agent/experiences/defi";
 import { supWalletDemoAuthorize } from "../../../../agent/experiences/supwallet-authorize";
 

@@ -4,7 +4,7 @@
 // Its own module so a host that never refreshes a card does not carry the runner wiring (card-source.tsx).
 
 import { useMemo, type ReactNode } from "react";
-import type { CardSourceRunner } from "@supersolutions/super-chat-core";
+import type { CardSourceRunner } from "@supersolutions/super-harness-core";
 import { clientCardSourceRunner } from "@supersolutions/super-chat-ui-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { CardSourceContext, CardSourceStore, type CardSourceCheck, type CardSourceRuntime } from "./card-source.js";

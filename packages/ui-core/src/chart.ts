@@ -1,6 +1,6 @@
 // The chart card's geometry (scales, ticks, candles and series), shared by every binding.
 
-import type { ChartCard } from "@supersolutions/super-chat-core";
+import type { ChartCard } from "@supersolutions/super-harness-core";
 import { formatValue, type FormatOptions } from "./format.js";
 
 export const CHART_PALETTE = ["var(--sc-series-1)", "var(--sc-series-2)", "var(--sc-series-3)", "var(--sc-series-4)", "var(--sc-series-5)"];

@@ -36,7 +36,7 @@
 // of rendering a block's interior through the same splitter, with a depth cap
 // so a pathological `> > > > …` cannot recurse without end.
 
-import { splitBlocks, type MarkdownBlock } from "@supersolutions/super-chat-core";
+import { splitBlocks, type MarkdownBlock } from "@supersolutions/super-harness-core";
 import { safeHref } from "./format.js";
 import { highlightCode } from "./highlight.js";
 

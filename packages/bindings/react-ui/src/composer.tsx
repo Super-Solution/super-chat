@@ -21,7 +21,7 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from "react";
-import { estimateTokens, type ContentPart, type DocumentQuoteRef } from "@supersolutions/super-chat-core";
+import { estimateTokens, type ContentPart, type DocumentQuoteRef } from "@supersolutions/super-harness-core";
 import { useAttachments, useSkills, useThread, useTools } from "@supersolutions/super-chat-react";
 import { AttachIcon } from "./cards/icons.js";
 import { useDocumentQuotes, type QuoteBus } from "./quotes.js";

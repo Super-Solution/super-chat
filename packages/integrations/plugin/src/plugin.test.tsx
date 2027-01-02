@@ -1,7 +1,7 @@
 import { createElement, type ComponentType } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { CardRegistry, BUILTIN_CARDS, ToolRegistry, executeToolCall, type ToolDefinition } from "@supersolutions/super-chat-core";
+import { CardRegistry, BUILTIN_CARDS, ToolRegistry, executeToolCall, type ToolDefinition } from "@supersolutions/super-harness-core";
 import { EDITOR_CARD_KIND, editorCardKind, type CardMountHandle, type ChatPlugin } from "@supersolutions/super-protocol";
 import { MountController, PluginCardFallback, PluginInstallError, installChatPlugin, pluginRenderers } from "./index.js";
 

@@ -15,7 +15,7 @@ import {
   type ThreadStore,
   type Transport,
   type TransportRequest,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { AgentClient } from "./client.js";
 
 const sse = (...chunks: unknown[]): ReadableStream<Uint8Array> =>

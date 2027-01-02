@@ -1,6 +1,6 @@
 // What a turn did to memory, beside its answer: "Remembered" when it saved a fact, "Forgot" when it removed one.
 
-import type { ContentPart } from "@supersolutions/super-chat-core";
+import type { ContentPart } from "@supersolutions/super-harness-core";
 import { memoryNotesOf, type Labels, type MemoryNote } from "@supersolutions/super-chat-ui-core";
 import { h, view, type VNode } from "./dom.js";
 

@@ -70,7 +70,7 @@ export function SiteFooter() {
       <nav className={styles.footerLinks} aria-label="Footer">
         <Link href="/docs">Docs</Link>
         <a href={REPO_URL}>GitHub</a>
-        <a href="https://www.npmjs.com/package/@supersolutions/super-chat-core">npm</a>
+        <a href="https://www.npmjs.com/package/@supersolutions/super-harness-core">npm</a>
         <a href={`${REPO_URL}/blob/main/LICENSE`}>License</a>
       </nav>
     </footer>

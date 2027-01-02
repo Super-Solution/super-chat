@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ContextBuilder, ToolRegistry, createOpenAIProvider, type Transport } from "@supersolutions/super-chat-core";
+import { ContextBuilder, ToolRegistry, createOpenAIProvider, type Transport } from "@supersolutions/super-harness-core";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { h, render, unmount, view } from "./dom.js";
 import { mountSuperChat } from "./index.js";

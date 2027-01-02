@@ -1,6 +1,6 @@
 {
   "name": "@supersolutions/super-chat-ui",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "engines": { "node": ">=20" },
   "description": "Card renderers and chat primitives for superchat. Bring your own styling; ships a self-contained CSS baseline.",
   "license": "Apache-2.0",
@@ -70,7 +70,7 @@
   },
   "dependencies": {
     "@supersolutions/super-chat-client": "workspace:*",
-    "@supersolutions/super-chat-core": "workspace:*",
+    "@supersolutions/super-harness-core": "0.1.0",
     "@supersolutions/super-chat-ui-core": "workspace:*",
     "@supersolutions/super-chat-react": "workspace:*"
   },

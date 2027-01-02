@@ -3,7 +3,7 @@
 // same results, same messages.
 
 import { describe, expect, it } from "vitest";
-import * as core from "@supersolutions/super-chat-core";
+import * as core from "@supersolutions/super-harness-core";
 import * as protocol from "@supersolutions/super-protocol";
 
 const repeat = (c: string, n: number) => c.repeat(n);

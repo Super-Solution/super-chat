@@ -9,7 +9,7 @@
 // which is presentation: the step it lands on is the settled spec.
 
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
-import type { Card } from "@supersolutions/super-chat-core";
+import type { Card } from "@supersolutions/super-harness-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import type { CardRendererProps } from "@supersolutions/super-chat-ui";
 import type { AgentActionKind, SupWalletActionSpec } from "../../../agent/experiences/defi";

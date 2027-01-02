@@ -16,7 +16,7 @@ import {
   type MeteringRecord,
   type ToolDefinition,
   type Transport,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { AgentClient } from "./client.js";
 
 const response = (output: unknown[]) => ({

@@ -13,7 +13,7 @@ import {
   isTemporaryChat,
   type RunConfig,
   type Transport,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { AgentClient, type TurnContext } from "./client.js";
 
 const respondText = (text: string) => ({

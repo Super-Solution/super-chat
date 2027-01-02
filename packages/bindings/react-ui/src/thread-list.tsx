@@ -23,7 +23,7 @@ import {
   type ThreadSort,
   type ThreadStatus,
   type ThreadStatusSet,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { useThreadList } from "@supersolutions/super-chat-react";
 import { useLabels, type ThreadListLabels } from "./labels.js";
 

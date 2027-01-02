@@ -25,7 +25,7 @@ import {
   type Message,
   type RunState,
   type SurfaceEventRecord,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import {
   useAgentClient,
   useBranches,

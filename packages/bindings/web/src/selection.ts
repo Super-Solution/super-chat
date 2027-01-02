@@ -2,7 +2,7 @@
 // made and never replaces it. The bar waits for the pointer to come up, sits below the words on a touch screen (the
 // system's own callout opens above), and both actions are on the keyboard too: Alt+Enter, Alt+Shift+Enter.
 
-import type { ExcerptClip } from "@supersolutions/super-chat-core";
+import type { ExcerptClip } from "@supersolutions/super-harness-core";
 import { DEFAULT_SELECTION_AREA, readSelectedWords, type Labels, type SelectedWords } from "@supersolutions/super-chat-ui-core";
 
 export type SelectionOptions = {

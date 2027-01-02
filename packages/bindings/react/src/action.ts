@@ -5,7 +5,7 @@
 // so it meets the same preset gate and the same approval card.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ActionDefinition } from "@supersolutions/super-chat-core";
+import type { ActionDefinition } from "@supersolutions/super-harness-core";
 import type { ToolInvocation } from "@supersolutions/super-chat-client";
 import { useAgentClient, useAgentState } from "./hooks.js";
 

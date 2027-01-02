@@ -1,4 +1,4 @@
-import { approvalCard, defineCardKind, type CardRegistry, type ToolDefinition, type ToolExecutionContext, type ToolRegistry, type ToolResult, type ToolSide } from "@supersolutions/super-chat-core";
+import { approvalCard, defineCardKind, type CardRegistry, type ToolDefinition, type ToolExecutionContext, type ToolRegistry, type ToolResult, type ToolSide } from "@supersolutions/super-harness-core";
 import { PLUGIN_TOOL_PRESETS, panelCardKinds, pluginToolAuthority as declaredAuthority, validateChatPlugin, type ChatPlugin, type Issue, type PluginTool, type PluginToolAuthority } from "@supersolutions/super-protocol";
 
 /**
@@ -66,6 +66,14 @@ function refusalOf(tool: DeclaredPluginTool, declared: ReadonlySet<string>): Ref
   if (typeof tool.description !== "string") return "invalid-description";
   if (typeof tool.run !== "function") return "invalid-run";
   return null;
+}
+
+/** The tools of a plugin that may be given to an agent, with the authority each declares. */
+export function installableTools(plugin: ChatPlugin): { tool: DeclaredPluginTool; authority: PluginToolAuthority }[] {
+  const declared = new Set((plugin.manifest?.capabilities ?? []).flatMap((c) => (c.surface === "tool" && c.toolName ? [c.toolName] : [])));
+  return ((plugin.tools ?? []) as DeclaredPluginTool[]).flatMap((tool) =>
+    typeof tool === "object" && tool !== null && !refusalOf(tool, declared) ? [{ tool, authority: pluginToolAuthority(tool)! }] : [],
+  );
 }
 
 function toToolDefinition(tool: DeclaredPluginTool, authority: PluginToolAuthority): ToolDefinition {

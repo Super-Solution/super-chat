@@ -6,8 +6,8 @@ answers with a card — wired the way a real host wires it, not a toy loop.
 ## Install
 
 ```bash
-pnpm add @supersolutions/super-chat-core @supersolutions/super-chat-client @supersolutions/super-chat-react @supersolutions/super-chat-ui
-pnpm add @supersolutions/super-chat-server   # the proxy route in step 1 (your server only)
+pnpm add @supersolutions/super-harness-core @supersolutions/super-chat-client @supersolutions/super-chat-react @supersolutions/super-chat-ui
+pnpm add @supersolutions/super-harness-server # the proxy route in step 1 (your server only)
 ```
 
 `core` is isomorphic and has no React and no LLM SDK dependency. `client`, `react` and `ui`
@@ -26,7 +26,7 @@ BYOK-direct.
 
 ```ts
 // app/api/agent/route.ts  (Next.js App Router)
-import { createProxyHandler } from "@supersolutions/super-chat-server";
+import { createProxyHandler } from "@supersolutions/super-harness-server/host";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";   // streaming must not be buffered or cached
@@ -82,7 +82,7 @@ a fresh registry per render looks identical in a table and is dead everywhere el
 import {
   BUILTIN_CARDS, CardRegistry, ContextBuilder, SkillRegistry, ToolRegistry,
   createBuiltinTools, createOpenAIProvider, createProxyTransport,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 
 export const cards  = new CardRegistry(BUILTIN_CARDS);
 export const skills = new SkillRegistry(MY_SKILLS, { maxMatched: 3 });
@@ -108,7 +108,7 @@ export const provider = createOpenAIProvider({ transport, dialect: "responses" }
 The second argument to `register` is the **preset list**. A tool registered with
 no preset is invisible until a skill unlocks it, and a tool in `["executor"]`
 stays invisible until that preset is enabled for the run. Presets are allowlists,
-never blocklists — see [`tools/types.ts`](../../packages/core/src/tools/types.ts).
+never blocklists — see [`tools/types.ts`](https://github.com/Super-Solution/super-harness/blob/main/packages/core/src/tools/types.ts).
 
 ## 3. Run a turn
 
@@ -116,7 +116,7 @@ never blocklists — see [`tools/types.ts`](../../packages/core/src/tools/types.
 or a queue worker.
 
 ```ts
-import { runAgent, userMessage } from "@supersolutions/super-chat-core";
+import { runAgent, userMessage } from "@supersolutions/super-harness-core";
 
 const messages = [userMessage("What's the weather in Taipei?")];
 
@@ -137,7 +137,7 @@ for await (const event of runAgent(messages, {
 }
 ```
 
-The full event union is in [`runtime/events.ts`](../../packages/core/src/runtime/events.ts);
+The full event union is in [`runtime/events.ts`](https://github.com/Super-Solution/super-harness/blob/main/packages/core/src/runtime/events.ts);
 `context-built` is the one worth wiring first, because it is the entire "why did
 it send that" answer.
 
@@ -190,7 +190,7 @@ own `validate` runs first and its error wins; leave it out when the types are th
 wrong shape then goes back to the model as an error it can fix instead of reaching a renderer that cannot draw it.
 
 ```ts
-import { defineCardKind } from "@supersolutions/super-chat-core";
+import { defineCardKind } from "@supersolutions/super-harness-core";
 
 cards.register(defineCardKind({
   kind: "ticket",
@@ -232,11 +232,11 @@ the pages for them are still being written:
 
 | subsystem | panel | reference for now |
 | --- | --- | --- |
-| Wire format, dialects, background jobs | `/requests` | [core README](../../packages/core/README.md) |
+| Wire format, dialects, background jobs | `/requests` | [engine README](https://github.com/Super-Solution/super-harness/tree/main/packages/core#readme) |
 | Why the model knew that | `/skills` | [Context assembly](context.md) |
-| Prompt units with triggers | `/skills` | [`skills/types.ts`](../../packages/core/src/skills/types.ts) |
-| Capability boundaries | `/tools` | [`tools/types.ts`](../../packages/core/src/tools/types.ts) |
-| Visual answers | `/cards` | [`cards/builtin.ts`](../../packages/core/src/cards/builtin.ts) |
+| Prompt units with triggers | `/skills` | [`skills/types.ts`](https://github.com/Super-Solution/super-harness/blob/main/packages/core/src/skills/types.ts) |
+| Capability boundaries | `/tools` | [`tools/types.ts`](https://github.com/Super-Solution/super-harness/blob/main/packages/core/src/tools/types.ts) |
+| Visual answers | `/cards` | [`cards/builtin.ts`](https://github.com/Super-Solution/super-harness/blob/main/packages/core/src/cards/builtin.ts) |
 | Hooks and the UI kit | `/run` | [react README](../../packages/bindings/react/README.md) · [ui README](../../packages/bindings/react-ui/README.md) |
 
 Both type files above are written to be read — the comment at the top of each is

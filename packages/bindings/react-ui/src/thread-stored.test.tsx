@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ContextBuilder, ToolRegistry, createOpenAIProvider, type Message, type Transport } from "@supersolutions/super-chat-core";
+import { ContextBuilder, ToolRegistry, createOpenAIProvider, type Message, type Transport } from "@supersolutions/super-harness-core";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { AgentProvider } from "@supersolutions/super-chat-react";
 import { CardRendererProvider } from "./renderer-registry.js";

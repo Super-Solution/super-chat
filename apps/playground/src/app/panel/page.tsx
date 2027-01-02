@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { AgentProvider } from "@supersolutions/super-chat-react";
-import { assistantMessage, makeCard, userMessage, type Card } from "@supersolutions/super-chat-core";
+import { assistantMessage, makeCard, userMessage, type Card } from "@supersolutions/super-harness-core";
 import {
   BUILTIN_RENDERERS,
   CardRendererProvider,

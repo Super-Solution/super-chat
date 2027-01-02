@@ -16,7 +16,7 @@ import {
   type CardSourceRunner,
   type CardSpec,
   type ToolDefinition,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 
 let tick = 0;
 const wobble = (base: number, spread: number) => Math.round((base + (Math.sin(++tick * 1.7) + Math.cos(tick * 0.9)) * spread) * 10) / 10;

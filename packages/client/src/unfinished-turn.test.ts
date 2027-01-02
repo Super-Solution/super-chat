@@ -2,7 +2,7 @@
 // connection is the ordinary failure, and the thread must come out of it able to take the next message.
 
 import { describe, expect, it } from "vitest";
-import type { RunEvent } from "@supersolutions/super-chat-core";
+import type { RunEvent } from "@supersolutions/super-harness-core";
 import { AgentClient, type TurnRunner } from "./client.js";
 import { serverRunConfig } from "./server-run.js";
 

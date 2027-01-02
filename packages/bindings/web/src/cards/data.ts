@@ -3,7 +3,7 @@
 import type {
   CalloutCard, ChecklistCard, ComparisonCard, FunnelCard, GaugeCard, KeyValueCard, ProgressCard, StatsCard,
   TableCard, TimelineCard, TreeCard, TreeNode,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { deltaTone, formatValue, sortRows, tableToTsv, toneClass } from "@supersolutions/super-chat-ui-core";
 import { h, view, type VNode } from "../dom.js";
 import { body, button, caption, delta, header, root, takeAway, value, type CardProps } from "../card.js";

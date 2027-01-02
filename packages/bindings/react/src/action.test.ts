@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ContextBuilder, ToolRegistry, createOpenAIProvider, defineAction, registerActions, type Card, type Transport } from "@supersolutions/super-chat-core";
+import { ContextBuilder, ToolRegistry, createOpenAIProvider, defineAction, registerActions, type Card, type Transport } from "@supersolutions/super-harness-core";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { useAction } from "./action.js";
 

@@ -20,7 +20,7 @@ import {
   createSurfaceTools,
   type MeteringRecord,
   type ToolDefinition,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { createDemoTransport, type DemoScript } from "./demo-transport";
 
 export const SURFACE_DEMO_THREAD = "surface-demo";

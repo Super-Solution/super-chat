@@ -12,7 +12,7 @@ const MANAGERS = [
 ] as const;
 
 const PACKAGES = [
-  { name: "@supersolutions/super-chat-core", what: "Runtime, provider adapters, cards and the proxy handler. No React, no LLM SDK.", core: true },
+  { name: "@supersolutions/super-harness-core", what: "Runtime, provider adapters, cards and the proxy handler. No React, no LLM SDK.", core: true },
   { name: "@supersolutions/super-chat-react", what: "Thread state and run control for React 18 and 19.", core: false },
   { name: "@supersolutions/super-chat-ui", what: "Card renderers, the composer and other parts, and styles.css.", core: false },
 ] as const;
@@ -28,7 +28,7 @@ const STEPS: Step[] = [
   {
     title: "Add the proxy route",
     code: `// app/api/agent/route.ts
-import { createProxyHandler } from "@supersolutions/super-chat-server";
+import { createProxyHandler } from "@supersolutions/super-harness-server/host";
 
 export const POST = createProxyHandler({
   providers: {
@@ -53,7 +53,7 @@ export const POST = createProxyHandler({
   },
   {
     title: "Run a turn",
-    code: `import { runAgent, userMessage } from "@supersolutions/super-chat-core";
+    code: `import { runAgent, userMessage } from "@supersolutions/super-harness-core";
 
 for await (const event of runAgent([userMessage("Summarise the contract")], {
   provider,

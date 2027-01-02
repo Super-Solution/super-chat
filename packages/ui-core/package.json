@@ -1,6 +1,6 @@
 {
   "name": "@supersolutions/super-chat-ui-core",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "engines": { "node": ">=20" },
   "description": "Framework-free helpers shared by superchat UI bindings: markdown rendering (incl. streaming), value formatting and thread export.",
   "license": "Apache-2.0",
@@ -35,7 +35,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@supersolutions/super-chat-core": "workspace:*"
+    "@supersolutions/super-harness-core": "0.1.0"
   },
   "devDependencies": {
     "tsup": "^8.3.5",

@@ -1,7 +1,7 @@
 // Markdown on screen: settled blocks stay put while a reply streams, code and table buttons work, and card links
 // (`[label](#card:...)`) point at the card they name.
 
-import { parseCardRef, type CardRef, type CardRefHost, type CardRefResult } from "@supersolutions/super-chat-core";
+import { parseCardRef, type CardRef, type CardRefHost, type CardRefResult } from "@supersolutions/super-harness-core";
 import { decorateActions, newProseState, runAction, showBlocks, type ProseState } from "@supersolutions/super-chat-ui-core";
 import { h, view } from "./dom.js";
 import type { Env } from "./env.js";

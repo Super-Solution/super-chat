@@ -1,5 +1,5 @@
 // The client half of a durable run: a `TurnRunner` for the routes `createRunHandler` serves
-// (`@supersolutions/super-chat-server`).
+// (`@supersolutions/super-harness-server/host`).
 //
 //   const client = new AgentClient(serverRunConfig({ runner: createRunRunner(), threadStore }));
 //
@@ -7,7 +7,7 @@
 // number it saw, so nothing is shown twice or lost. `client.resume()` picks up a thread's live turn after a
 // reload. Cards are answered through `client.respond`; stop cancels the run, leaving the thread does not.
 
-import { AgentError, parseSSE, type AgentErrorKind, type CardAction, type RunEvent } from "@supersolutions/super-chat-core";
+import { AgentError, CLIENT_TOOL_CARD, parseSSE, type AgentErrorKind, type CardAction, type ClientToolRunner, type RunEvent } from "@supersolutions/super-harness-core";
 import type { TurnRunner } from "./client.js";
 
 export type RunRunnerOptions = {
@@ -20,6 +20,11 @@ export type RunRunnerOptions = {
   retries?: number;
   /** The first wait before reconnecting; it doubles each time, to at most ten seconds. Default 500 ms. */
   retryDelayMs?: number;
+  /**
+   * Runs the tools the agent declares with `client: true`, on this screen, and answers for them. A call it returns
+   * `undefined` for is shown as a card, like any other question.
+   */
+  clientTools?: ClientToolRunner;
 };
 
 /** A refusal no retry can change. */
@@ -90,6 +95,29 @@ export function createRunRunner(options: RunRunnerOptions = {}): TurnRunner {
       decision.catch(() => {});
       decisions.set(event.callId, decision);
     };
+    // A tool for this screen is run and answered here: the person is not asked, so no card is shown for it.
+    const running = new Set<string>();
+    const runHere = (event: Extract<RunEvent, { type: "awaiting-user" }>, resumed: boolean) => {
+      const spec = event.card.spec as { kind: string; name?: unknown; input?: unknown; approved?: unknown };
+      if (!options.clientTools || spec.kind !== CLIENT_TOOL_CARD) return false;
+      const call = { callId: event.callId, name: String(spec.name), input: spec.input, approved: spec.approved === true, resumed, ...(signal ? { signal } : {}) };
+      let result: Promise<unknown> | undefined;
+      try {
+        result = options.clientTools(call);
+      } catch (e) {
+        result = Promise.reject(e);
+      }
+      if (!result) return false;
+      running.add(event.callId);
+      const said = (value: unknown): CardAction => ({ cardId: event.card.id, callId: event.callId, kind: CLIENT_TOOL_CARD, type: "submit", value, at: Date.now() });
+      // A tool that gives nothing back still ran; one that throws says why, to the model.
+      const decision = result.then(
+        (value) => said(value ?? { done: true }),
+        (e) => said({ error: e instanceof Error ? e.message : String(e) }),
+      );
+      decisions.set(event.callId, decision);
+      return true;
+    };
     const answer = async (action: CardAction) => {
       decisions.delete(action.callId!);
       // A stop also resolves the card, as "cancel": that is not the person's answer. The run is cancelled below.
@@ -97,8 +125,8 @@ export function createRunRunner(options: RunRunnerOptions = {}): TurnRunner {
       for (let attempt = 0; ; attempt += 1) {
         try {
           const response = await post(`/${id}/respond`, action);
-          // 409: answered already, from here or elsewhere.
-          if (response.ok || response.status === 409) return;
+          // 409: answered already, from here or elsewhere. 403 on a tool run here: the turn is someone else's.
+          if (response.ok || response.status === 409 || (response.status === 403 && action.kind === CLIENT_TOOL_CARD)) return;
           throw await refusal(response);
         } catch (e) {
           if (e instanceof Refused || attempt >= retries) throw e;
@@ -121,8 +149,10 @@ export function createRunRunner(options: RunRunnerOptions = {}): TurnRunner {
         yield { type: "run-snapshot", parts: seen.parts, cards: seen.cards, usage: seen.usage, steps: seen.steps };
         if (seen.pendingCard?.callId) {
           const event = { type: "awaiting-user" as const, callId: seen.pendingCard.callId, card: seen.pendingCard };
-          yield event;
-          ask(event);
+          if (!runHere(event, true)) {
+            yield event;
+            ask(event);
+          }
         }
       } else {
         // Not aborted by `signal`: a run queued with the reply lost could not be cancelled.
@@ -130,6 +160,11 @@ export function createRunRunner(options: RunRunnerOptions = {}): TurnRunner {
           threadId: turn.threadId,
           kind: turn.kind,
           message: messages.at(-1),
+          // The server keeps its own history: redoing or editing names which of the person's messages this one
+          // replaces. A reminder or a summary in their place is not one of theirs.
+          ...(turn.kind === "regenerate" || turn.kind === "edit"
+            ? { userTurn: messages.filter((m) => m.role === "user" && m.metadata?.superchat === undefined).length - 1 }
+            : {}),
           ...(config.forceSkillIds?.length ? { forceSkillIds: config.forceSkillIds } : {}),
           ...(turn.temporary ? { temporary: true } : {}),
         });
@@ -172,7 +207,11 @@ export function createRunRunner(options: RunRunnerOptions = {}): TurnRunner {
                 const sent = event.error as { kind?: AgentErrorKind; message?: string } | undefined;
                 event = { ...event, error: new AgentError(sent?.kind ?? "unknown", sent?.message ?? "The run failed.") };
               }
-              if (event.type === "user-responded") decisions.delete(event.callId);
+              if (event.type === "user-responded") {
+                decisions.delete(event.callId);
+                if (running.delete(event.callId)) continue;
+              }
+              if (event.type === "awaiting-user" && runHere(event, false)) continue;
               if (event.type === "run-finish") over = true;
               yield event;
               if (over) return;

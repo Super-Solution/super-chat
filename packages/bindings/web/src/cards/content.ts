@@ -1,6 +1,6 @@
 // Cards that show content: markdown, code, diff, media, chart, citations.
 
-import type { ChartCard, CitationsCard, CodeCard, DiffCard, MarkdownCard, MediaCard } from "@supersolutions/super-chat-core";
+import type { ChartCard, CitationsCard, CodeCard, DiffCard, MarkdownCard, MediaCard } from "@supersolutions/super-harness-core";
 import {
   CHART_LAYOUTS, CHART_MAX_MARKS, CHART_PALETTE, axisLabels, buildChartModel, citedDate, citedIndex, diffLines,
   newMarkdownStream, renderMarkdown, renderMarkdownBlocks, safeHref, thin, type ChartModel,

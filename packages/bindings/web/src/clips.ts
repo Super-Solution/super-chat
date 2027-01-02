@@ -1,7 +1,7 @@
 // What the person pointed at, on its way to the composer: "Add to chat" on a selection, or clips another component
 // owns and shows here (an editor's annotations). The same rules as the React binding's clip bus.
 
-import { clipPreview, type ContextClip } from "@supersolutions/super-chat-core";
+import { clipPreview, type ContextClip } from "@supersolutions/super-harness-core";
 import type { Labels } from "@supersolutions/super-chat-ui-core";
 import { h, type VNode } from "./dom.js";
 import { createStore } from "./store.js";

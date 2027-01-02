@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CardRenderer, CardRendererProvider, type CardRendererMap } from "@supersolutions/super-chat-ui";
-import { CardRegistry, BUILTIN_CARDS, type Card } from "@supersolutions/super-chat-core";
+import { CardRegistry, BUILTIN_CARDS, type Card } from "@supersolutions/super-harness-core";
 import { SUPWALLET_ACTION_CARD, SUPWALLET_ACTION_KIND, proposalSpec, type SupWalletActionSpec } from "../../../agent/experiences/defi";
 import { SupWalletActionCardView, phaseOf } from "./SupWalletAgentCard";
 

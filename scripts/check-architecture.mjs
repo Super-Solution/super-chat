@@ -19,10 +19,8 @@ const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 
 /** Lower layers know nothing of higher ones. Edit this table when the architecture changes. */
 const LAYERS = {
-  "@supersolutions/super-chat-core": 0,
   "@supersolutions/super-chat-client": 1,
   "@supersolutions/super-chat-ui-core": 1,
-  "@supersolutions/super-chat-server": 1,
   "@supersolutions/super-chat-router": 1,
   "@supersolutions/super-chat-react": 2,
   "@supersolutions/super-chat-web": 2,

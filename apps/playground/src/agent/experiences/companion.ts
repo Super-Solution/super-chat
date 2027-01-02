@@ -16,7 +16,7 @@ import {
   type MemoryStore,
   type MemoryWiring,
   type Skill,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import type { DemoScript, DemoStep } from "../demo-transport";
 import { createExperienceAgent, wait, type ExperienceAgent, type ExperienceAgentOptions } from "./agent";
 

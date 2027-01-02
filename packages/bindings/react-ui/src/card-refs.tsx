@@ -12,7 +12,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { parseCardRef, type CardRef, type CardRefHost, type CardRefResult } from "@supersolutions/super-chat-core";
+import { parseCardRef, type CardRef, type CardRefHost, type CardRefResult } from "@supersolutions/super-harness-core";
 import { useLabels } from "./labels.js";
 import { newProseState, showBlocks, type ProseState } from "@supersolutions/super-chat-ui-core";
 import { decorateActions, runAction } from "@supersolutions/super-chat-ui-core";

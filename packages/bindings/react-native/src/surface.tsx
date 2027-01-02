@@ -23,7 +23,7 @@ import {
   type SurfaceComponent,
   type SurfaceCondition,
   type SurfaceSpec,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { useOptionalAgentClient } from "@supersolutions/super-chat-react";
 import { deltaTone, enLabels, formatDelta, formatValue, type Labels } from "@supersolutions/super-chat-ui-core";
 import { CardHost } from "./card.js";

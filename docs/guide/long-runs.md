@@ -11,7 +11,7 @@ A run that calls tools for minutes needs a few valves that the model does not co
 They are all off until you wrap with them. `wrapProvider(provider, { stream?, generate? })` is the primitive they are built on; use it for a valve of your own.
 
 ```ts
-import { createRunMeter, withUsageMeter, withIdleTimeout, withAnonymousCallIds, wrapUpTools } from "@supersolutions/super-chat-core";
+import { createRunMeter, withUsageMeter, withIdleTimeout, withAnonymousCallIds, wrapUpTools } from "@supersolutions/super-harness-core";
 
 const meter = createRunMeter({ maxMs: 6 * 60_000, maxTokens: 400_000 }); // one per run
 const provider = withAnonymousCallIds(
@@ -72,7 +72,7 @@ Reading twenty sources to answer one question fills the context with text the re
 `createSubAgentTool` gives the model a tool that runs a second `runAgent` on one task and hands back only the answer:
 
 ```ts
-import { createSubAgentTool } from "@supersolutions/super-chat-core";
+import { createSubAgentTool } from "@supersolutions/super-harness-core";
 
 const research = createSubAgentTool({
   name: "research",

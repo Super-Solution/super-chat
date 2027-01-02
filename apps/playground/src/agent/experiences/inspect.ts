@@ -13,7 +13,7 @@ import {
   type Message,
   type MeteringRecord,
   type RunState,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 
 export type RunInspection = {
   status: RunState["status"];

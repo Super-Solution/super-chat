@@ -6,7 +6,7 @@
 // required here (the handler exposes a confirm action); this one is dev-only and
 // refuses any request that did not reach a loopback host.
 
-import { createActionHandler } from "@supersolutions/super-chat-server";
+import { createActionHandler } from "@supersolutions/super-harness-server/host";
 import { supWalletActions } from "../../../../../agent/experiences/defi";
 import { supWalletDemoAuthorize } from "../../../../../agent/experiences/supwallet-authorize";
 

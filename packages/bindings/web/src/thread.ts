@@ -20,7 +20,7 @@ import {
   type Message,
   type RunState,
   type SurfaceEventRecord,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import type { ThreadState, TurnMeta } from "@supersolutions/super-chat-client";
 import {
   describeCall,

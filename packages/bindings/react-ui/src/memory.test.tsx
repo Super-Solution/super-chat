@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createMemoryMemoryStore, scopedMemoryStore, type Message } from "@supersolutions/super-chat-core";
+import { createMemoryMemoryStore, scopedMemoryStore, type Message } from "@supersolutions/super-harness-core";
 import { createMemoryManager } from "@supersolutions/super-chat-ui-core";
 import { AgentClient, serverRunConfig } from "@supersolutions/super-chat-client";
 import { AgentProvider } from "@supersolutions/super-chat-react";
@@ -214,7 +214,7 @@ describe("memory notes in the conversation", () => {
 
 describe("MemoryPanel suggestions", () => {
   async function queue() {
-    const { createMemoryExtractor } = await import("@supersolutions/super-chat-core");
+    const { createMemoryExtractor } = await import("@supersolutions/super-harness-core");
     const store = createMemoryMemoryStore();
     await store.set("answer-length", "Prefers short answers.");
     const replies = [{ key: "pet", value: "Has a cat named Mochi." }, { key: "answer-length", value: "Prefers detailed answers." }];

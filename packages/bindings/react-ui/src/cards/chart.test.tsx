@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { ChartCard } from "@supersolutions/super-chat-core";
+import type { ChartCard } from "@supersolutions/super-harness-core";
 import { ChartCardView } from "./Chart.js";
 
 const spend: ChartCard = {

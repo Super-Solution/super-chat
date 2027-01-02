@@ -6,7 +6,7 @@
 // The "model" here reads the last thing the person said and proposes a fact for a few plain
 // patterns ("I'm a…", "I live in…", "I work at…", "我是…", "我住在…"). Anything else: no facts.
 
-import { createMemoryExtractor, createOpenAIProvider, type MemoryStore, type Transport } from "@supersolutions/super-chat-core";
+import { createMemoryExtractor, createOpenAIProvider, type MemoryStore, type Transport } from "@supersolutions/super-harness-core";
 
 type Fact = { key: string; value: string };
 

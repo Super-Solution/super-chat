@@ -18,7 +18,7 @@ import {
   QUOTES_METADATA_KEY,
   type Transport,
   type TransportRequest,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { AgentClient } from "./client.js";
 
 function mockTransport(responses: unknown[], opts: { delayMs?: number } = {}): Transport {
@@ -65,7 +65,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe("AgentClient + ThreadStore", () => {
   it("passes the full metering controls through to runAgent", async () => {
-    const records: import("@supersolutions/super-chat-core").MeteringRecord[] = [];
+    const records: import("@supersolutions/super-harness-core").MeteringRecord[] = [];
     const client = makeClient([respondText("metered")], {
       meter: { record: (record) => { records.push(record); } },
       meteringMetadata: { tenantId: "tenant-1" },

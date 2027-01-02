@@ -16,7 +16,7 @@ decisions.
 ## Install
 
 ```bash
-pnpm add @supersolutions/super-chat-core @supersolutions/super-chat-client @supersolutions/super-chat-react
+pnpm add @supersolutions/super-harness-core @supersolutions/super-chat-client @supersolutions/super-chat-react
 ```
 
 ## Develop

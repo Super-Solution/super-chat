@@ -15,7 +15,7 @@ playground's `/cards` page, Custom section). Tests to copy from:
 
 ## Before you write code
 
-1. Check the 24 built-in kinds first (`packages/core/src/cards/builtin.ts`, or `/cards` in the playground):
+1. Check the 24 built-in kinds first (`cards/builtin.ts` in Super Harness, or `/cards` in the playground):
    `table`, `stats`, `chart`, `timeline`, `keyvalue`, `progress`, `media`, `markdown`, `document`, `editreview`,
    `email`, `code`, `diff`, `comparison`, `checklist`, `callout`, `citations`, `funnel`, `gauge`, `tree`, `layout`,
    `choice`, `form`, `confirm`. If one fits, use it. A custom kind is for a shape none of them has. Several cards
@@ -30,7 +30,7 @@ playground's `/cards` page, Custom section). Tests to copy from:
 ## 1. The kind (core, no React)
 
 ```ts
-import { defineCardKind } from "@supersolutions/super-chat-core";
+import { defineCardKind } from "@supersolutions/super-harness-core";
 
 export type Thing = { kind: "thing"; name: string; amount: number; notes?: string[] };
 
@@ -113,7 +113,7 @@ Rules:
 ## 3. Register both halves
 
 ```tsx
-import { BUILTIN_CARDS, CardRegistry } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, CardRegistry } from "@supersolutions/super-harness-core";
 import { BUILTIN_RENDERERS, CardRendererProvider } from "@supersolutions/super-chat-ui";
 
 const cards = new CardRegistry([...BUILTIN_CARDS, thingView.definition]);   // AgentClient({ …, cards })

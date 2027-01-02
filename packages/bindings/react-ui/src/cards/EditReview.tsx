@@ -10,7 +10,7 @@
 // carries its own anchor and is therefore independently applicable.
 
 import { useState } from "react";
-import type { EditReviewCard } from "@supersolutions/super-chat-core";
+import type { EditReviewCard } from "@supersolutions/super-harness-core";
 import type { CardRendererProps } from "../renderer-registry.js";
 import { useLabels } from "../labels.js";
 import { Card } from "./Card.js";

@@ -1,6 +1,6 @@
 // The card frame and what every card view takes.
 
-import type { Card, CardPlacement, CardSpec } from "@supersolutions/super-chat-core";
+import type { Card, CardPlacement, CardSpec } from "@supersolutions/super-harness-core";
 import { formatDelta, formatValue } from "@supersolutions/super-chat-ui-core";
 import { h, view, type Child, type VNode } from "./dom.js";
 import type { Env, Respond } from "./env.js";

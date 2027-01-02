@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Card } from "@supersolutions/super-chat-core";
+import type { Card } from "@supersolutions/super-harness-core";
 import { initialPanelState, panelReducer, type PanelAction, type PanelState } from "./panel-state.js";
 
 const card = (id: string, title = id): Card => ({ id, placement: "panel", spec: { kind: "x.board", title } }) as unknown as Card;

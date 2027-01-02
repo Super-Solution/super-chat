@@ -6,7 +6,7 @@
 // a conversation uses.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BUILTIN_CARDS, parsePartialJson, type CardAction, type CardKindDefinition, type CardSpec } from "@supersolutions/super-chat-core";
+import { BUILTIN_CARDS, parsePartialJson, type CardAction, type CardKindDefinition, type CardSpec } from "@supersolutions/super-harness-core";
 import { CardRenderer, CardSkeleton, useCardRegistry } from "../renderer-registry.js";
 
 /** The catalog's own words. A dev tool's, so they are not in the kit's `Labels` table: pass `labels` to change them. */

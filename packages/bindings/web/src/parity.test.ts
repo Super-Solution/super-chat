@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ContextBuilder, SurfaceCatalogue, ToolRegistry, createMemoryMemoryStore, createOpenAIProvider, type Card, type Transport,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import {
   createChatPanel, createSideChat, createToasts, mountChatPanel, mountCodeBlock, mountContextInspector, mountMemoryPanel,

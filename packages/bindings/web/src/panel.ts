@@ -2,7 +2,7 @@
 // where a panel card was (`panel` option), and `mountChatPanel` draws the panel wherever the host's layout puts it.
 
 import type { AgentClient } from "@supersolutions/super-chat-client";
-import type { Card } from "@supersolutions/super-chat-core";
+import type { Card } from "@supersolutions/super-harness-core";
 import {
   CHAT_PANEL_DEFAULT_WIDTH,
   CHAT_PANEL_MAX_WIDTH,

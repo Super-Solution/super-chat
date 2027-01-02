@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Card, ContentPart } from "@supersolutions/super-chat-core";
+import type { Card, ContentPart } from "@supersolutions/super-harness-core";
 import { savedCards, turnFlow } from "./turn-flow.js";
 
 const lead: ContentPart = { type: "text", text: "Before" };

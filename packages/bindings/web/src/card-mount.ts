@@ -1,7 +1,7 @@
 // One card with no conversation around it: in a panel, a report, or a page of your own.
 
 import type { AgentClient } from "@supersolutions/super-chat-client";
-import { SURFACE_CARD_KIND, type Card, type CardAction, type CardPlacement, type CardSpec } from "@supersolutions/super-chat-core";
+import { SURFACE_CARD_KIND, type Card, type CardAction, type CardPlacement, type CardSpec } from "@supersolutions/super-harness-core";
 import { createEnvBase, makeEnv, mount, type CardOptions, type MountHandle } from "./host.js";
 import { fallback } from "./mount.js";
 import { cardView } from "./renderer.js";

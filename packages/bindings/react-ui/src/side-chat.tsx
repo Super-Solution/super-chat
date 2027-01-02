@@ -22,7 +22,7 @@
 // passes `createClient` to say how.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { ExcerptClip } from "@supersolutions/super-chat-core";
+import type { ExcerptClip } from "@supersolutions/super-harness-core";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { sideChatConfigFrom } from "@supersolutions/super-chat-ui-core";
 

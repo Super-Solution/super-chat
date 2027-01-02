@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CardRef, CardRefResult } from "@supersolutions/super-chat-core";
+import type { CardRef, CardRefResult } from "@supersolutions/super-harness-core";
 import type { CardMountHandle } from "@supersolutions/super-protocol";
 import { MountController, pluginCardRefHost } from "./index.js";
 import { registerCardRefTarget } from "./refs.js";

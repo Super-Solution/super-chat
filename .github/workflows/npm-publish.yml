@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Exact version committed in all ten packages
+        description: Exact version committed in every package
         required: true
         type: string
       channel:
@@ -47,11 +47,25 @@ jobs:
           const version = process.env.RELEASE_VERSION;
           if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-next\.(0|[1-9]\d*))?$/.test(version)) throw new Error('Unsupported release version');
           if (process.env.RELEASE_CHANNEL !== (version.includes('-') ? 'next' : 'latest')) throw new Error('Release channel mismatch');
-          const dirs = { core: 'packages/core', client: 'packages/client', 'ui-core': 'packages/ui-core', react: 'packages/bindings/react', ui: 'packages/bindings/react-ui', plugin: 'packages/integrations/plugin', router: 'packages/integrations/router', server: 'backends/typescript/server', 'react-native': 'packages/bindings/react-native', element: 'packages/bindings/element', web: 'packages/bindings/web', vue: 'packages/bindings/vue', svelte: 'packages/bindings/svelte', solid: 'packages/bindings/solid' };
+          const dirs = { client: 'packages/client', 'ui-core': 'packages/ui-core', react: 'packages/bindings/react', ui: 'packages/bindings/react-ui', plugin: 'packages/integrations/plugin', router: 'packages/integrations/router', 'react-native': 'packages/bindings/react-native', element: 'packages/bindings/element', web: 'packages/bindings/web', vue: 'packages/bindings/vue', svelte: 'packages/bindings/svelte', solid: 'packages/bindings/solid' };
           for (const part of Object.keys(dirs)) {
             const p = JSON.parse(fs.readFileSync(`${dirs[part]}/package.json`, 'utf8'));
             if (p.name !== `@supersolutions/super-chat-${part}` || p.version !== version || p.private === true) throw new Error('Committed package/version mismatch');
           }
+          NODE
+      - name: Require the super-harness-core version these packages pack against on npm
+        # Super Harness is published separately, before Chat.
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+          const name = '@supersolutions/super-harness-core';
+          const { dependencies } = JSON.parse(readFileSync('packages/client/package.json', 'utf8'));
+          const version = dependencies?.[name];
+          if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-next\.(0|[1-9]\d*))?$/.test(version ?? '')) {
+            throw new Error(`packages/client must pin an exact published ${name} version`);
+          }
+          execFileSync('npm', ['view', `${name}@${version}`, 'version', '--registry=https://registry.npmjs.org/']);
           NODE
       - name: Require the super-protocol version these packages pack against on npm
         # Protocol is published separately. Chat React Native releases require
@@ -95,20 +109,19 @@ jobs:
           npm_config_ignore_scripts: 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/npm-release"
-          for part in core client server ui-core router react ui plugin react-native web element vue svelte solid; do
+          for part in client ui-core router react ui plugin react-native web element vue svelte solid; do
             case "$part" in
               react) dir=packages/bindings/react ;;
               ui) dir=packages/bindings/react-ui ;;
               react-native) dir=packages/bindings/react-native ;;
               element|web|vue|svelte|solid) dir="packages/bindings/$part" ;;
               plugin|router) dir="packages/integrations/$part" ;;
-              server) dir=backends/typescript/server ;;
               *) dir="packages/$part" ;;
             esac
             pnpm --dir "$dir" pack --pack-destination "$RUNNER_TEMP/npm-release"
           done
       - name: Publish in dependency order using OIDC
         run: |
-          for part in core client server ui-core router react ui plugin react-native web element vue svelte solid; do
+          for part in client ui-core router react ui plugin react-native web element vue svelte solid; do
             npm publish "$RUNNER_TEMP/npm-release/supersolutions-super-chat-$part-$RELEASE_VERSION.tgz" --registry=https://registry.npmjs.org/ --access=public --tag="$RELEASE_CHANNEL" --ignore-scripts
           done

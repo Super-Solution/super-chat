@@ -1,7 +1,7 @@
 // A surface drawn anywhere: beside the conversation, on a canvas. It is live from the client's state.
 
 import type { AgentClient } from "@supersolutions/super-chat-client";
-import type { SurfaceSpec } from "@supersolutions/super-chat-core";
+import type { SurfaceSpec } from "@supersolutions/super-harness-core";
 import { createEnvBase, makeEnv, mount, type CardOptions, type MountHandle } from "./host.js";
 import { surface } from "./surface.js";
 import type { Env } from "./env.js";

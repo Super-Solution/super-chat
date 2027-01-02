@@ -10,7 +10,7 @@
 import { useEffect, useMemo } from "react";
 import { AgentClient } from "@supersolutions/super-chat-client";
 import { AgentProvider } from "@supersolutions/super-chat-react";
-import { assistantMessage, userMessage } from "@supersolutions/super-chat-core";
+import { assistantMessage, userMessage } from "@supersolutions/super-harness-core";
 import {
   BUILTIN_RENDERERS,
   CardRendererProvider,

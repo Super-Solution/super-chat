@@ -4,9 +4,7 @@ Configure each package's npm Trusted Publisher with GitHub organization
 `Super-Solution`, repository `super-chat`, workflow filename `npm-publish.yml`,
 an empty environment, and permission for direct `npm publish`:
 
-- `@supersolutions/super-chat-core`
 - `@supersolutions/super-chat-client`
-- `@supersolutions/super-chat-server`
 - `@supersolutions/super-chat-ui-core`
 - `@supersolutions/super-chat-router`
 - `@supersolutions/super-chat-react`
@@ -21,6 +19,9 @@ an empty environment, and permission for direct `npm publish`:
 
 This is the order the workflow publishes in.
 
+`@supersolutions/super-harness-core` is released from `Super-Solution/super-harness` and must be on npm first, at
+the version these packages pin.
+
 `@supersolutions/super-protocol` is not released from this repository: it comes from
 `Super-Solution/super-protocol` (its own `npm-publish.yml`) and must be on npm first, because the
 packed packages depend on it. The workflow fails early if the version it packs against is missing
@@ -34,7 +35,7 @@ already exists, so a package that has never been published needs a placeholder v
 need to be republished. Configure near the next intended release: a new trust
 configuration expires if unused for two days.
 
-For a release, commit the same reviewed version in all ten package manifests,
+For a release, commit the same reviewed version in every package manifest,
 then manually run **Publish npm packages** on `main` with that exact version.
 Use `latest` for stable versions, or `next` for `X.Y.Z-next.N` versions. The workflow
 does not bump versions. It first checks that every manifest has the requested
@@ -47,7 +48,7 @@ Actions artifact upload. There are no push/PR publication triggers or new tests.
 
 Already published versions cannot be overwritten. A partial release requires
 inspection before another dispatch; this workflow does not unpublish, move tags,
-or silently skip existing versions. After publication, check all ten registry
+or silently skip existing versions. After publication, check every package on the registry
 versions and dist-tags. Keep existing tokens until any other consumers have been
 accounted for and the first OIDC release has succeeded. No paid usage or secret
 changes are authorized by this workflow setup.

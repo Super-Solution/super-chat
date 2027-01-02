@@ -75,7 +75,7 @@ import {
   surfaceCardId,
   createCardSourceRunner,
   type CardSourceRunner,
-} from "@supersolutions/super-chat-core";
+} from "@supersolutions/super-harness-core";
 import { Store } from "./store.js";
 
 /**

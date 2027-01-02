@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMemoryMemoryStore, userMessage, assistantMessage } from "@supersolutions/super-chat-core";
+import { createMemoryMemoryStore, userMessage, assistantMessage } from "@supersolutions/super-harness-core";
 import { createDemoMemoryExtractor, demoFacts } from "./demo-memory";
 
 describe("the playground's scripted memory extractor", () => {

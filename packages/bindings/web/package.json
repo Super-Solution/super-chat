@@ -1,6 +1,6 @@
 {
   "name": "@supersolutions/super-chat-web",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "engines": {
     "node": ">=20"
   },
@@ -55,7 +55,7 @@
   },
   "dependencies": {
     "@supersolutions/super-chat-client": "workspace:*",
-    "@supersolutions/super-chat-core": "workspace:*",
+    "@supersolutions/super-harness-core": "0.1.0",
     "@supersolutions/super-chat-ui-core": "workspace:*",
     "@supersolutions/super-protocol": "0.6.0"
   },

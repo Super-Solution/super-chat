@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitBlocks } from "@supersolutions/super-chat-core";
+import { splitBlocks } from "@supersolutions/super-harness-core";
 import { renderMarkdown, renderMarkdownWithAnchors } from "./markdown.js";
 
 describe("renderMarkdown", () => {
