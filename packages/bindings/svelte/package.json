@@ -1,6 +1,6 @@
 {
   "name": "@supersolutions/super-chat-svelte",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "engines": { "node": ">=20" },
   "description": "Super Chat for Svelte: a <SuperChat> component where your own cards are Svelte components. No React.",
   "license": "Apache-2.0",
