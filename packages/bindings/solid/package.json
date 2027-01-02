@@ -1,7 +1,9 @@
 {
   "name": "@supersolutions/super-chat-solid",
   "version": "0.12.0",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "description": "Super Chat for Solid: a <SuperChat> component where your own cards are Solid components. No React.",
   "license": "Apache-2.0",
   "author": "SUPER SOLUTION LABS INC",
@@ -59,6 +61,7 @@
   "dependencies": {
     "@supersolutions/super-chat-client": "workspace:*",
     "@supersolutions/super-chat-core": "workspace:*",
+    "@supersolutions/super-chat-ui-core": "workspace:*",
     "@supersolutions/super-chat-web": "workspace:*"
   },
   "devDependencies": {

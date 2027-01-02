@@ -18,7 +18,7 @@
     "typecheck": "pnpm -r typecheck",
     "check:architecture": "node scripts/check-architecture.mjs",
     "check:size": "node scripts/check-size.mjs",
-    "verify": "pnpm check:architecture && pnpm build && pnpm check:size && pnpm typecheck && pnpm test"
+    "verify": "pnpm check:architecture && pnpm build && node scripts/check-readme-imports.mjs && node scripts/check-dist-imports.mjs && node scripts/check-readme-types.mjs && pnpm check:size && pnpm typecheck && pnpm test"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

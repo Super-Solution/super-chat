@@ -8,15 +8,27 @@ npm install @supersolutions/super-chat-element @supersolutions/super-chat-client
 
 ```ts
 import { AgentClient } from "@supersolutions/super-chat-client";
-import { createOpenAIProvider, createProxyTransport } from "@supersolutions/super-chat-core";
+import {
+  BUILTIN_CARDS, CardRegistry, ContextBuilder, createBuiltinTools, createOpenAIProvider, createProxyTransport, SkillRegistry, ToolRegistry,
+} from "@supersolutions/super-chat-core";
 import { defineSuperChat } from "@supersolutions/super-chat-element";
 import "@supersolutions/super-chat-element/styles.css";
 
 defineSuperChat();
 
+// What the model can draw, know and call. Add your own skills and tools here.
+const skills = new SkillRegistry([]);
+const tools = new ToolRegistry();
+tools.registerAll(createBuiltinTools({ cards: new CardRegistry(BUILTIN_CARDS), skills }), ["observer"]);
+
 const client = new AgentClient({
   provider: createOpenAIProvider({ transport: createProxyTransport({ url: "/api/agent" }) }),
   model: "gpt-5.2",
+  contextBuilder: new ContextBuilder({
+    skills, contextWindow: 128_000, maxOutputTokens: 4_000, keepRecent: 8, identity: "You are a helpful assistant.",
+  }),
+  tools,
+  toolResolution: { presets: ["observer"] },
 });
 
 const chat = document.querySelector("super-chat")!;

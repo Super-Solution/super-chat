@@ -40,6 +40,8 @@ describe("createRestMemoryStore + createMemoryHandler", () => {
     const { fetchVia } = setup();
     const rest = createRestMemoryStore({ baseUrl: "/api/memory", fetch: fetchVia("ann") });
     await rest.set("preferred-language", "zh-TW", undefined, { source: "model" });
+    // The list is newest first; two writes in one millisecond have no order.
+    await new Promise((done) => setTimeout(done, 2));
     await rest.set("tone", "brief");
     let list = await rest.list();
     expect(list.map((e) => e.key)).toEqual(["tone", "preferred-language"]);
