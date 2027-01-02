@@ -187,8 +187,8 @@ importers:
         specifier: 0.1.0
         version: 0.1.0
       '@supersolutions/super-protocol':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.8.0
+        version: 0.8.0
     devDependencies:
       '@types/react':
         specifier: ^19.0.2
@@ -356,8 +356,8 @@ importers:
         specifier: 0.1.0
         version: 0.1.0
       '@supersolutions/super-protocol':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.8.0
+        version: 0.8.0
     devDependencies:
       '@supersolutions/super-chat-ui':
         specifier: workspace:*

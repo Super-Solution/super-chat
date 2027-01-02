@@ -38,7 +38,7 @@
     "@supersolutions/super-chat-react": "workspace:*",
     "@supersolutions/super-chat-ui": "workspace:*",
     "@supersolutions/super-chat-ui-core": "workspace:*",
-    "@supersolutions/super-protocol": "0.6.0"
+    "@supersolutions/super-protocol": "0.8.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.2",

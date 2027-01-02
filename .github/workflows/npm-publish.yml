@@ -76,7 +76,7 @@ jobs:
           import { readFileSync } from 'node:fs';
           const name = '@supersolutions/super-protocol';
           const nativeDir = 'packages/bindings/react-native';
-          const dirs = ['packages/integrations/plugin', 'packages/integrations/router', nativeDir];
+          const dirs = ['packages/integrations/plugin', nativeDir];
           const exactVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-next\.(0|[1-9]\d*))?$/;
           const lookup = (version, field) => execFileSync('npm', [
             'view', `${name}@${version}`, field, '--registry=https://registry.npmjs.org/', '--json',
