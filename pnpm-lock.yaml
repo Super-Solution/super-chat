@@ -38,21 +38,24 @@ importers:
       '@supersolutions/super-chat-client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@supersolutions/super-chat-core':
+      '@supersolutions/super-chat-plugin':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../packages/integrations/plugin
       '@supersolutions/super-chat-react':
         specifier: workspace:*
         version: link:../../packages/bindings/react
-      '@supersolutions/super-chat-server':
-        specifier: workspace:*
-        version: link:../../backends/typescript/server
       '@supersolutions/super-chat-ui':
         specifier: workspace:*
         version: link:../../packages/bindings/react-ui
       '@supersolutions/super-chat-ui-core':
         specifier: workspace:*
         version: link:../../packages/ui-core
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
+      '@supersolutions/super-harness-server':
+        specifier: 0.1.0
+        version: 0.1.0
       gsap:
         specifier: ^3.15.0
         version: 3.15.0
@@ -87,9 +90,6 @@ importers:
       '@supersolutions/super-chat-client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@supersolutions/super-chat-react':
         specifier: workspace:*
         version: link:../../packages/bindings/react
@@ -99,6 +99,9 @@ importers:
       '@supersolutions/super-chat-ui-core':
         specifier: workspace:*
         version: link:../../packages/ui-core
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
       marked:
         specifier: 16.4.0
         version: 16.4.0
@@ -125,30 +128,17 @@ importers:
         specifier: ^5.7.2
         version: 5.9.3
 
-  backends/typescript/server:
-    dependencies:
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../../../packages/core
-    devDependencies:
-      tsup:
-        specifier: ^8.3.5
-        version: 8.5.1(postcss@8.5.25)(typescript@5.9.3)
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-
   packages/bindings/element:
     dependencies:
       '@supersolutions/super-chat-client':
         specifier: workspace:*
         version: link:../../client
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../../core
       '@supersolutions/super-chat-web':
         specifier: workspace:*
         version: link:../web
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
     devDependencies:
       tsup:
         specifier: ^8.3.5
@@ -162,9 +152,9 @@ importers:
       '@supersolutions/super-chat-client':
         specifier: workspace:*
         version: link:../../client
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../../core
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
     devDependencies:
       '@types/react':
         specifier: ^19.0.2
@@ -184,9 +174,6 @@ importers:
       '@supersolutions/super-chat-client':
         specifier: workspace:*
         version: link:../../client
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../../core
       '@supersolutions/super-chat-react':
         specifier: workspace:*
         version: link:../react
@@ -196,6 +183,9 @@ importers:
       '@supersolutions/super-chat-ui-core':
         specifier: workspace:*
         version: link:../../ui-core
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
       '@supersolutions/super-protocol':
         specifier: 0.6.0
         version: 0.6.0
@@ -221,15 +211,15 @@ importers:
       '@supersolutions/super-chat-client':
         specifier: workspace:*
         version: link:../../client
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../../core
       '@supersolutions/super-chat-react':
         specifier: workspace:*
         version: link:../react
       '@supersolutions/super-chat-ui-core':
         specifier: workspace:*
         version: link:../../ui-core
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
     devDependencies:
       '@types/react':
         specifier: ^19.0.2
@@ -255,15 +245,15 @@ importers:
       '@supersolutions/super-chat-client':
         specifier: workspace:*
         version: link:../../client
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../../core
       '@supersolutions/super-chat-ui-core':
         specifier: workspace:*
         version: link:../../ui-core
       '@supersolutions/super-chat-web':
         specifier: workspace:*
         version: link:../web
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
     devDependencies:
       '@solidjs/web':
         specifier: 2.0.6
@@ -283,12 +273,12 @@ importers:
       '@supersolutions/super-chat-client':
         specifier: workspace:*
         version: link:../../client
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../../core
       '@supersolutions/super-chat-web':
         specifier: workspace:*
         version: link:../web
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
     devDependencies:
       svelte:
         specifier: 5.64.0
@@ -302,15 +292,15 @@ importers:
       '@supersolutions/super-chat-client':
         specifier: workspace:*
         version: link:../../client
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../../core
       '@supersolutions/super-chat-ui-core':
         specifier: workspace:*
         version: link:../../ui-core
       '@supersolutions/super-chat-web':
         specifier: workspace:*
         version: link:../web
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
     devDependencies:
       tsup:
         specifier: ^8.3.5
@@ -327,12 +317,12 @@ importers:
       '@supersolutions/super-chat-client':
         specifier: workspace:*
         version: link:../../client
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../../core
       '@supersolutions/super-chat-ui-core':
         specifier: workspace:*
         version: link:../../ui-core
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
       '@supersolutions/super-protocol':
         specifier: 0.6.0
         version: 0.6.0
@@ -349,18 +339,9 @@ importers:
 
   packages/client:
     dependencies:
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../core
-    devDependencies:
-      tsup:
-        specifier: ^8.3.5
-        version: 8.5.1(postcss@8.5.25)(typescript@5.9.3)
-      typescript:
-        specifier: ^5.7.2
-        version: 5.9.3
-
-  packages/core:
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
     devDependencies:
       tsup:
         specifier: ^8.3.5
@@ -371,9 +352,9 @@ importers:
 
   packages/integrations/plugin:
     dependencies:
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../../core
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
       '@supersolutions/super-protocol':
         specifier: 0.6.0
         version: 0.6.0
@@ -402,12 +383,9 @@ importers:
 
   packages/integrations/router:
     dependencies:
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../../core
-      '@supersolutions/super-protocol':
-        specifier: 0.6.0
-        version: 0.6.0
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
     devDependencies:
       tsup:
         specifier: ^8.3.5
@@ -418,9 +396,9 @@ importers:
 
   packages/ui-core:
     dependencies:
-      '@supersolutions/super-chat-core':
-        specifier: workspace:*
-        version: link:../core
+      '@supersolutions/super-harness-core':
+        specifier: 0.1.0
+        version: 0.1.0
     devDependencies:
       tsup:
         specifier: ^8.3.5
@@ -1268,8 +1246,21 @@ packages:
     peerDependencies:
       solid-js: ^2.0.6
 
+  '@supersolutions/super-harness-core@0.1.0':
+    resolution: {integrity: sha512-JHwzS91ECIi3csQLuyot79owyEyMvQSD9AYm4tXxhm+jGPHS8h5s4lYOiaCytZwsZw0oOcvQog3P5yTiuD2qtg==}
+    engines: {node: '>=20'}
+
+  '@supersolutions/super-harness-server@0.1.0':
+    resolution: {integrity: sha512-CfAsa4hCAMItsgoDzmMuX5J/y1r4wTqaoKZXKCrHk0cyRxMv56TDV+8mMaT7l3dQZPOXcjlNN8DvgyGorzd/hw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   '@supersolutions/super-protocol@0.6.0':
     resolution: {integrity: sha512-P+DAOuaRgrEDFmjCCVrzBvu52oEwxVFXT/zRz4turTbzgrk1ljsUc84ZnEiKxiFM/zcTQf0NI80UIWhxxkUzdQ==}
+    engines: {node: '>=20'}
+
+  '@supersolutions/super-protocol@0.8.0':
+    resolution: {integrity: sha512-K4074TyLKMEK4v6IU0hQ5sRwcE6h5+Fobj+Dr+60feaOTX5QX/Ox7qLeqd2pYwuUkusOeZvix8/EakWjsmvRhg==}
     engines: {node: '>=20'}
 
   '@sveltejs/acorn-typescript@1.0.13':
@@ -3295,7 +3286,17 @@ snapshots:
       seroval-plugins: 1.9.4(seroval@1.9.12)
       solid-js: 2.0.6
 
+  '@supersolutions/super-harness-core@0.1.0':
+    dependencies:
+      '@supersolutions/super-protocol': 0.8.0
+
+  '@supersolutions/super-harness-server@0.1.0':
+    dependencies:
+      '@supersolutions/super-harness-core': 0.1.0
+
   '@supersolutions/super-protocol@0.6.0': {}
+
+  '@supersolutions/super-protocol@0.8.0': {}
 
   '@sveltejs/acorn-typescript@1.0.13(acorn@8.18.0)':
     dependencies:
