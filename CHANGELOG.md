@@ -2,6 +2,9 @@
 
 ## 0.13.0
 
+Requires `@supersolutions/super-protocol` 0.8.0, the version Super Harness 0.1.0 uses (the plugin and React Native packages
+pin it).
+
 ### Breaking: the engine and the server are Super Harness
 
 Super Chat draws the conversation; [Super Harness](https://github.com/Super-Solution/super-harness) runs the agent. The two packages below are no longer built
